@@ -143,6 +143,64 @@ fn portuguese_table() -> &'static HashMap<&'static str, &'static str> {
 const MONTH_ES: [&str; 12] = ["enero", "febrero", "marzo", "abril", "mayo", "junio",
     "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 
+fn month_short(month: u32) -> &'static str {
+    const EN: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const ES: [&str; 12] = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+    const FR: [&str; 12] = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+    const PT: [&str; 12] = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+    const KO: [&str; 12] = ["1월", "2월", "3월", "4월", "5월", "6월", "7월", "8월", "9월", "10월", "11월", "12월"];
+    let names = match current_language() {
+        Language::Spanish => ES,
+        Language::French => FR,
+        Language::PortugueseBrazilian => PT,
+        Language::Korean => KO,
+        _ => EN,
+    };
+    names[(month.clamp(1, 12) - 1) as usize]
+}
+
+pub fn day_label(month: u32, day: u32) -> String {
+    match current_language() {
+        Language::Korean => format!("{} {day}일", month_short(month)),
+        Language::Spanish | Language::French | Language::PortugueseBrazilian => format!("{day} {}", month_short(month)),
+        _ => format!("{} {day}", month_short(month)),
+    }
+}
+
+pub fn month_span(from: u32, to: u32) -> String {
+    format!("{} – {}", month_short(from), month_short(to))
+}
+
+pub fn hour_label(hour: u32) -> String {
+    match current_language() {
+        Language::French => format!("{hour} h"),
+        Language::PortugueseBrazilian => format!("{hour}h"),
+        Language::Korean => format!("{hour}시"),
+        _ => {
+            let half = if hour < 12 { ["a. m.", "AM"] } else { ["p. m.", "PM"] };
+            let twelve = if hour % 12 == 0 { 12 } else { hour % 12 };
+            format!("{twelve} {}", half[usize::from(current_language() != Language::Spanish)])
+        }
+    }
+}
+
+pub fn grouped(count: usize) -> String {
+    let split = match current_language() {
+        Language::Spanish | Language::PortugueseBrazilian => '.',
+        Language::French => '\u{202f}',
+        _ => ',',
+    };
+    let digits = count.to_string();
+    let mut out = String::new();
+    for (i, d) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i) % 3 == 0 {
+            out.push(split);
+        }
+        out.push(d);
+    }
+    out
+}
+
 pub fn recap_month(label: &str) -> String {
     if current_language() == Language::Spanish {
         let names = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE",
@@ -655,6 +713,49 @@ const PT_BR_PATTERNS: &[(&str, &str)] = &[
 // ==================== TRANSLATION TABLES ====================
 
 const KO: &[(&str, &str)] = &[
+    ("{n} total plays", "{n}회 재생"),
+    ("A year can have a\nlot of stories", "한 해에는\n많은 이야기가 있죠"),
+    ("and this is", "그리고 이건"),
+    ("a small part\nof them", "그중\n작은 조각"),
+    ("MINUTES", "분"),
+    ("My minutes", "나의 감상 시간"),
+    ("my biggest\nlistening day", "가장 많이\n들은 날"),
+    ("Again and again\n\nYou listened to\nthis artist", "듣고 또 듣고\n\n이 아티스트를\n들었어요"),
+    ("{n} plays this year", "올해 {n}번 재생"),
+    ("{n} minutes", "{n}분"),
+    ("my top artists", "나의 최애 아티스트"),
+    ("{n} months in a row", "{n}개월 연속"),
+    ("your favorite from {span}", "{span}의 최애"),
+    ("In total you listened to", "모두 합쳐 들은 곡"),
+    ("songs this year", "곡, 올해"),
+    ("became your favorite", "최애가 됐어요"),
+    ("Top song", "1위 곡"),
+    ("{n} plays", "{n}회 재생"),
+    ("by {artist}", "{artist}"),
+    ("This album\nmade your year", "이 앨범이\n올해를 만들었어요"),
+    ("Top album", "1위 앨범"),
+    ("first play: {day}", "첫 재생: {day}"),
+    ("your favorite genre", "최애 장르"),
+    ("minutes of music", "분의 음악"),
+    ("{n} songs", "{n}곡"),
+    ("{n} artists", "아티스트 {n}명"),
+    ("My top songs", "나의 TOP 곡"),
+    ("My artists", "나의 아티스트"),
+    ("My genre", "나의 장르"),
+    ("My album", "나의 앨범"),
+    ("My biggest day", "최고의 하루"),
+    ("I listen most around {hour}", "주로 {hour}쯤에 들어요"),
+    ("Made with Vinyl", "Vinyl로 만듦"),
+    ("Save picture", "이미지 저장"),
+    ("Play my songs", "내 곡 재생"),
+    ("Watch again", "다시 보기"),
+    ("Listen to a few more songs to unlock your Rewind.", "곡을 조금 더 들으면 Rewind가 열려요."),
+    ("Watch your Rewind {year}", "Rewind {year} 보기"),
+    ("Your year in music is here", "올해의 음악이 도착했어요"),
+    ("Picture saved.", "이미지를 저장했어요."),
+    ("Couldn't save the picture.", "이미지를 저장하지 못했어요."),
+    ("Latin", "라틴"),
+    ("Alternative", "얼터너티브"),
     ("Delay time", "딜레이 시간"),
     ("Echoes", "에코"),
     ("Early width", "초기 반사 폭"),
@@ -1745,6 +1846,48 @@ const KO: &[(&str, &str)] = &[
 ];
 
 const ES: &[(&str, &str)] = &[
+    ("{n} total plays", "{n} reproducciones"),
+    ("A year can have a\nlot of stories", "Un año puede tener\nmuchas historias"),
+    ("and this is", "y esta es"),
+    ("a small part\nof them", "una pequeña\nparte de ellas"),
+    ("MINUTES", "MINUTOS"),
+    ("My minutes", "Mis minutos"),
+    ("my biggest\nlistening day", "mi día con\nmás música"),
+    ("Again and again\n\nYou listened to\nthis artist", "Una y otra vez\n\nEscuchaste a\neste artista"),
+    ("{n} plays this year", "{n} reproducciones este año"),
+    ("{n} minutes", "{n} minutos"),
+    ("my top artists", "mis artistas favoritos"),
+    ("{n} months in a row", "{n} meses seguidos"),
+    ("your favorite from {span}", "tu favorito de {span}"),
+    ("In total you listened to", "En total escuchaste"),
+    ("songs this year", "canciones este año"),
+    ("became your favorite", "se volvió tu favorita"),
+    ("Top song", "Tu canción del año"),
+    ("{n} plays", "{n} veces"),
+    ("by {artist}", "de {artist}"),
+    ("This album\nmade your year", "Este álbum\nhizo tu año"),
+    ("Top album", "Tu álbum del año"),
+    ("first play: {day}", "primera vez: {day}"),
+    ("your favorite genre", "tu género favorito"),
+    ("minutes of music", "minutos de música"),
+    ("{n} songs", "{n} canciones"),
+    ("{n} artists", "{n} artistas"),
+    ("My top songs", "Mis canciones"),
+    ("My artists", "Mis artistas"),
+    ("My genre", "Mi género"),
+    ("My album", "Mi álbum"),
+    ("My biggest day", "Mi mejor día"),
+    ("I listen most around {hour}", "Mi hora de más música: {hour}"),
+    ("Made with Vinyl", "Hecho con Vinyl"),
+    ("Save picture", "Guardar imagen"),
+    ("Play my songs", "Escuchar mis canciones"),
+    ("Watch again", "Ver otra vez"),
+    ("Listen to a few more songs to unlock your Rewind.", "Escucha algunas canciones más para desbloquear tu Rewind."),
+    ("Watch your Rewind {year}", "Ver tu Rewind {year}"),
+    ("Your year in music is here", "Tu año en música ya está aquí"),
+    ("Picture saved.", "Imagen guardada."),
+    ("Couldn't save the picture.", "No se pudo guardar la imagen."),
+    ("Alternative", "Alternativa"),
     ("Delay time", "Tiempo"),
     ("Echoes", "Ecos"),
     ("Early width", "Amplitud de tempranas"),
@@ -3160,6 +3303,46 @@ const ES: &[(&str, &str)] = &[
 ];
 
 const FR: &[(&str, &str)] = &[
+    ("{n} total plays", "{n} lectures"),
+    ("A year can have a\nlot of stories", "Une année peut avoir\nplein d'histoires"),
+    ("and this is", "et voici"),
+    ("a small part\nof them", "une petite\npartie d'elles"),
+    ("My minutes", "Mes minutes"),
+    ("my biggest\nlistening day", "ma plus grosse\njournée d'écoute"),
+    ("Again and again\n\nYou listened to\nthis artist", "Encore et encore\n\nVous avez écouté\ncet artiste"),
+    ("{n} plays this year", "{n} lectures cette année"),
+    ("my top artists", "mes meilleurs artistes"),
+    ("{n} months in a row", "{n} mois de suite"),
+    ("your favorite from {span}", "votre favori de {span}"),
+    ("In total you listened to", "Au total, vous avez écouté"),
+    ("songs this year", "titres cette année"),
+    ("became your favorite", "est devenu votre favori"),
+    ("Top song", "Titre n°1"),
+    ("{n} plays", "{n} lectures"),
+    ("by {artist}", "par {artist}"),
+    ("This album\nmade your year", "Cet album a\nmarqué votre année"),
+    ("Top album", "Album n°1"),
+    ("first play: {day}", "première écoute : {day}"),
+    ("your favorite genre", "votre genre favori"),
+    ("minutes of music", "minutes de musique"),
+    ("{n} songs", "{n} titres"),
+    ("{n} artists", "{n} artistes"),
+    ("My top songs", "Mes titres"),
+    ("My artists", "Mes artistes"),
+    ("My genre", "Mon genre"),
+    ("My album", "Mon album"),
+    ("My biggest day", "Ma grosse journée"),
+    ("I listen most around {hour}", "J'écoute surtout vers {hour}"),
+    ("Made with Vinyl", "Fait avec Vinyl"),
+    ("Save picture", "Enregistrer l'image"),
+    ("Play my songs", "Écouter mes titres"),
+    ("Watch again", "Revoir"),
+    ("Listen to a few more songs to unlock your Rewind.", "Écoutez encore quelques titres pour débloquer votre Rewind."),
+    ("Watch your Rewind {year}", "Voir votre Rewind {year}"),
+    ("Your year in music is here", "Votre année en musique est là"),
+    ("Picture saved.", "Image enregistrée."),
+    ("Couldn't save the picture.", "Impossible d'enregistrer l'image."),
+    ("Latin", "Latino"),
     ("Delay time", "Temps"),
     ("Echoes", "Échos"),
     ("Early width", "Larg. préc."),
@@ -4238,6 +4421,49 @@ const FR: &[(&str, &str)] = &[
 ];
 
 const PT_BR: &[(&str, &str)] = &[
+    ("{n} total plays", "{n} reproduções"),
+    ("A year can have a\nlot of stories", "Um ano pode ter\nmuitas histórias"),
+    ("and this is", "e esta é"),
+    ("a small part\nof them", "uma pequena\nparte delas"),
+    ("MINUTES", "MINUTOS"),
+    ("My minutes", "Meus minutos"),
+    ("my biggest\nlistening day", "meu dia com\nmais música"),
+    ("Again and again\n\nYou listened to\nthis artist", "De novo e de novo\n\nVocê ouviu\neste artista"),
+    ("{n} plays this year", "{n} reproduções neste ano"),
+    ("{n} minutes", "{n} minutos"),
+    ("my top artists", "meus artistas favoritos"),
+    ("{n} months in a row", "{n} meses seguidos"),
+    ("your favorite from {span}", "seu favorito de {span}"),
+    ("In total you listened to", "No total, você ouviu"),
+    ("songs this year", "músicas neste ano"),
+    ("became your favorite", "virou sua favorita"),
+    ("Top song", "Música do ano"),
+    ("{n} plays", "{n} vezes"),
+    ("by {artist}", "de {artist}"),
+    ("This album\nmade your year", "Este álbum\nfez seu ano"),
+    ("Top album", "Álbum do ano"),
+    ("first play: {day}", "primeira vez: {day}"),
+    ("your favorite genre", "seu gênero favorito"),
+    ("minutes of music", "minutos de música"),
+    ("{n} songs", "{n} músicas"),
+    ("{n} artists", "{n} artistas"),
+    ("My top songs", "Minhas músicas"),
+    ("My artists", "Meus artistas"),
+    ("My genre", "Meu gênero"),
+    ("My album", "Meu álbum"),
+    ("My biggest day", "Meu melhor dia"),
+    ("I listen most around {hour}", "Ouço mais por volta de {hour}"),
+    ("Made with Vinyl", "Feito com Vinyl"),
+    ("Save picture", "Salvar imagem"),
+    ("Play my songs", "Ouvir minhas músicas"),
+    ("Watch again", "Ver de novo"),
+    ("Listen to a few more songs to unlock your Rewind.", "Ouça mais algumas músicas para liberar seu Rewind."),
+    ("Watch your Rewind {year}", "Ver seu Rewind {year}"),
+    ("Your year in music is here", "Seu ano em música chegou"),
+    ("Picture saved.", "Imagem salva."),
+    ("Couldn't save the picture.", "Não foi possível salvar a imagem."),
+    ("Latin", "Latina"),
+    ("Alternative", "Alternativa"),
     ("Delay time", "Tempo"),
     ("Echoes", "Ecos"),
     ("Early width", "Largura inicial"),

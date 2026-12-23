@@ -99,6 +99,17 @@ impl Recommender {
         Arc::new(Self { innertube, gate: Semaphore::new(4), genres: genres::ArtistGenres::default() })
     }
 
+    pub async fn artist_genre(&self, name: &str) -> Option<String> {
+        let _permit = self.gate.acquire().await.ok()?;
+        self.genres.lookup(&self.innertube.http, name).await
+    }
+
+    pub async fn artist_face(&self, id: &str) -> Option<String> {
+        let _permit = self.gate.acquire().await.ok()?;
+        let page = self.innertube.artist(id).await.ok()?;
+        page.artist.thumbnail.filter(|url| !url.is_empty())
+    }
+
     // the pages of the artists you play most, shared by the artist rows, new releases and the video rows
     pub async fn artist_pages(&self, taste: &Taste) -> Vec<ArtistPage> {
         let pages = taste.top_artists.iter().take(ARTIST_PAGES).map(|(id, _, _)| async move {

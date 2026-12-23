@@ -156,7 +156,8 @@ impl Home {
                 // only build shelves overlapping the viewport plus a generous overscan, replacing far ones with exact-height spacers
                 let vis_top = scroll_y - 360.0;
                 let vis_bot = scroll_y + viewport_h + 360.0;
-                let mut y = hero_h;
+                let rewind = self.library.as_ref().and_then(|l| l.rewind).filter(|_| vinyl_core::library::yearly::in_season()).map(|year| rewind_banner(ui, frame, year));
+                let mut y = hero_h + if rewind.is_some() { REWIND_H + 26.0 } else { 0.0 };
                 let mut body = col();
                 if self.rows_built {
                     for (i, row) in self.rows.iter().enumerate() {
@@ -179,10 +180,36 @@ impl Home {
                         y += h;
                     }
                 }
-                page.child(hero).child(body)
+                page.child(hero).child_opt(rewind).child(body)
             }
         }
     }
+}
+
+const REWIND_H: f32 = 118.0;
+
+fn rewind_banner<'a>(ui: &mut Ui, frame: &Frame, year: i32) -> El<'a> {
+    let time = ui.time();
+    let sky = crate::ui::paint(move |p: &mut crate::ui::Painter<'_>, r: crate::gfx::Rect| {
+        let glow = crate::gfx::Fill::Linear { from: (r.x, r.y), to: (r.right(), r.bottom()), start: Color::hex(0x5e908c), end: Color::hex(0x8a5cc4) };
+        p.scene.fill(r, 22.0, glow);
+        p.scene.push_clip(r, 22.0);
+        for (k, color) in [0x514cab, 0xc76969, 0x3d3944].into_iter().enumerate() {
+            let k = k as f32;
+            let (x, y) = (r.x + r.w * (0.3 + 0.27 * k + 0.08 * (time * 0.3 + k * 2.0).sin()), r.y + r.h * (0.5 + 0.4 * (time * 0.23 + k).cos()));
+            p.scene.soft(crate::gfx::Rect::new(x - 90.0, y - 45.0, 180.0, 90.0), 45.0, 120.0, Color::hex(color).with_alpha(0.75));
+        }
+        p.scene.pop_clip();
+    });
+    let words = col()
+        .grow(1.0)
+        .min_w(0.0)
+        .gap(3.0)
+        .child(crate::ui::text_raw(format!("Rewind {year}"), bold(30.0, Color::WHITE).tracking(-0.04)))
+        .child(text("Your year in music is here", font(14.0, Color::WHITE.with_alpha(0.8))));
+    let inside = row().w_full().h_full().px(24.0).gap(16.0).align_center().child(words).child(super::library::rewind_button(ui, "home-rewind", year));
+    let card = div().w_full().h(REWIND_H).no_shrink().child(sky.absolute(Some(0.0), Some(0.0), Some(0.0), Some(0.0))).child(inside);
+    col().w_full().no_shrink().pad(14.0, frame.gutter, 12.0, frame.content_x).child(card)
 }
 
 // a shelf's shape in plain blocks while the real one is on its way
@@ -307,7 +334,7 @@ mod tests {
             on_repeat: None,
             forgotten_favorites: vec![song("f1")],
             gacha_pool: vec![],
-            recap: MonthRecap { month_label: "NOVEMBER".into(), plays: 5, minutes: 15, top_songs: vec![TopSongEntry { song: song("m1"), plays: 5 }], top_artists: vec![] },
+            recap: MonthRecap { month_label: "NOVEMBER".into(), plays: 5, minutes: 15, top_songs: vec![TopSongEntry { song: song("m1"), plays: 5 }], top_artists: vec![] }, rewind: None,
             device_playlists: vec![],
             lyrics_offsets: std::collections::HashMap::new(),
         };

@@ -2,9 +2,11 @@ use crate::backend::Wake;
 use crate::ui::icon_mask;
 use std::ffi::c_void;
 use std::sync::mpsc::{self, Receiver, Sender};
-use windows::core::w;
-use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+use windows::core::{w, GUID};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, PROPERTYKEY, WPARAM};
+use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
 use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
+use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow};
 use windows::Win32::UI::Shell::{
     DefSubclassProc, ITaskbarList3, SetWindowSubclass, TaskbarList, THBF_DISABLED, THBF_ENABLED, THB_FLAGS, THB_ICON, THB_TOOLTIP, THUMBBUTTON,
 };
@@ -92,6 +94,24 @@ fn picture(name: &str) -> Option<HICON> {
     }
     let clear = vec![0u8; size.div_ceil(16) * 2 * size];
     unsafe { CreateIcon(None, size as i32, size as i32, 1, 32, clear.as_ptr(), colors.as_ptr()) }.ok()
+}
+
+const IDENTITY: GUID = GUID::from_u128(0x9F4C2855_9F79_4B39_A8D0_E1D42DE1D5F3);
+
+pub fn introduce(hwnd: *mut c_void) {
+    let Ok(program) = std::env::current_exe() else { return };
+    let program = program.display().to_string();
+    let told = || -> windows::core::Result<()> {
+        let store: IPropertyStore = unsafe { SHGetPropertyStoreForWindow(HWND(hwnd)) }?;
+        let words = [(2, format!("\"{program}\"")), (3, format!("{program},0")), (4, "Vinyl".to_string()), (5, "Eduardo2506.Vinyl".to_string())];
+        for (pid, value) in words {
+            unsafe { store.SetValue(&PROPERTYKEY { fmtid: IDENTITY, pid }, &PROPVARIANT::from(value.as_str())) }?;
+        }
+        unsafe { store.Commit() }
+    };
+    if let Err(why) = told() {
+        crate::diag::log(&format!("taskbar identity: {why}"));
+    }
 }
 
 impl ThumbBar {

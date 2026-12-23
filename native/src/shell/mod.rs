@@ -59,6 +59,8 @@ mod tray_bridge;
 mod update;
 mod volume;
 mod window_controls;
+mod yearly;
+mod yearly_story;
 pub(crate) use integrations::DISCORD_APP;
 pub(crate) use settings_prefs::high_quality_stream;
 pub use phone::Insets;
@@ -258,6 +260,7 @@ pub struct Shell {
     mpris: mpris_bridge::MprisState,
     #[cfg(target_os = "windows")]
     smtc: smtc_bridge::SmtcState,
+    pub(crate) yearly: yearly::YearlyUi,
     #[cfg(any(target_os = "linux", windows))]
     tray: tray_bridge::TrayState,
 }
@@ -437,6 +440,7 @@ impl Shell {
             mpris: mpris_bridge::MprisState::default(),
             #[cfg(target_os = "windows")]
             smtc: smtc_bridge::SmtcState::default(),
+            yearly: yearly::YearlyUi::default(),
             #[cfg(any(target_os = "linux", windows))]
             tray: tray_bridge::TrayState::default(),
         })
@@ -618,6 +622,11 @@ impl Shell {
         if self.warp.is_none() && (self.full_open || self.full_progress.is_some() || self.floating_on()) {
             if let Ok(shader) = renderer.shader(gpu, include_str!("../shaders/warp.agsl")) {
                 self.warp = Some(shader);
+            }
+        }
+        if self.yearly.wants_sky() {
+            if let Ok(shader) = renderer.shader(gpu, include_str!("../shaders/yearly.agsl")) {
+                self.yearly.give_sky(shader);
             }
         }
         if self.vinyl.is_none() && (self.full_open || self.full_progress.is_some()) {
@@ -926,6 +935,9 @@ impl Shell {
                     }
                 }
             }
+            Reply::Year(data) => self.yearly.accept(data),
+            Reply::YearFace { name, url } => self.yearly.accept_face(&name, url),
+            Reply::YearGenres(genres) => self.yearly.accept_genres(genres),
             Reply::SongAbout { song_id, about } => self.song_about.accept(&song_id, about),
             gpu @ (Reply::Canvas { .. } | Reply::CollectionCanvas { .. } | Reply::ArtistClip { .. } | Reply::VideoStream { .. }) => {
                 // keep only the newest pending gpu reply of each kind while hidden
@@ -1473,7 +1485,7 @@ impl Shell {
             && settings_prefs::animations_enabled(&self.settings) || effects::listening(self));
 
         scene.background = BG;
-        if !self.onboarding.covers_app() {
+        if !self.onboarding.covers_app() && !(self.yearly.open && self.yearly.shown > 0.999) {
             // once the player covers everything, nothing under it is drawn at all
             if m.phone {
                 if full < 0.999 || phone_player::pulled(ui) > 0.0 {
@@ -1510,6 +1522,7 @@ impl Shell {
                 settings::draw(self, ui, scene, text, m.width, m.height);
             }
         }
+        yearly::draw(self, ui, scene, text, m.width, m.height);
         onboarding::draw(self, ui, scene, text, m.width, m.height, time);
         playlist_import::draw(self, ui, scene, text, m.width, m.height);
         alert::draw(self, ui, scene, text, m.width, m.height);
@@ -1552,6 +1565,9 @@ impl Shell {
         if self.profiles.gate {
             return false;
         }
+        if self.yearly.open && !cmd && !alt && self.year_key(key) {
+            return true;
+        }
         match (key, cmd, alt) {
             (",", true, false) => {
                 if self.settings_ui.open {
@@ -1589,7 +1605,9 @@ impl Shell {
 
     // escape, the mouse's back button and a two finger swipe right step back one layer at a time through settings, a menu, the remote, the queue, the player, then an open page
     fn step_back(&mut self) -> bool {
-        if self.playlist_import.is_open() {
+        if self.yearly.open {
+            self.yearly.open = false;
+        } else if self.playlist_import.is_open() {
             self.playlist_import.close();
         } else if self.onboarding.open {
             if self.onboarding.phone_modal != onboarding::PhoneModal::Closed {
@@ -1656,6 +1674,9 @@ impl Shell {
     }
 
     fn handle_clicks(&mut self, ui: &mut Ui) {
+        if ui.clicked(id("home-rewind")) || ui.clicked(id("lib-rewind")) {
+            self.open_year();
+        }
         let dragged = rail::dragged_destination(self, ui);
         let nav = |ui: &Ui, name| dragged == Some(id(name)) || ui.clicked(id(name));
         if ui.went_back() {
