@@ -215,7 +215,7 @@ impl LibraryPage {
         let width = frame.width - frame.content_x - frame.gutter;
         match this.filter {
             0 => {
-                page = page.child(stats_card(covers, snap, width).margin(18.0, 0.0, 0.0, 0.0));
+                page = page.child(stats_card(ui, covers, snap, width).margin(18.0, 0.0, 0.0, 0.0));
                 page = page.child(category_cards(ui, snap, &mut action).margin(12.0, 0.0, 0.0, 0.0));
                 let pinned: Vec<(usize, &PlaylistSummary)> = snap.playlists.iter().enumerate().filter(|(_, p)| p.is_pinned).collect();
                 if !pinned.is_empty() {
@@ -309,7 +309,7 @@ fn heading<'a>(words: &'static str) -> El<'a> {
 }
 
 // compact bento recap card: plays, minutes, top artists and small stacked covers
-fn stats_card<'a>(covers: &mut Covers<'_>, snap: &'a LibrarySnapshot, width: f32) -> El<'a> {
+fn stats_card<'a>(ui: &mut Ui, covers: &mut Covers<'_>, snap: &'a LibrarySnapshot, width: f32) -> El<'a> {
     let recap = &snap.recap;
     let hours = recap.minutes / 60;
     let time = if hours > 0 { format!("{hours}h {}m", recap.minutes % 60) } else { format!("{}m", recap.minutes) };
@@ -333,8 +333,27 @@ fn stats_card<'a>(covers: &mut Covers<'_>, snap: &'a LibrarySnapshot, width: f32
         .child(text(crate::i18n::tr(format!("{} so far", crate::i18n::recap_month(&recap.month_label)).into()), bold(12.0, TEXT_SECONDARY)))
         .child(numbers)
         .child_if(!artists.is_empty(), || text(crate::i18n::tr(format!("Most played: {artists}").into()), font(12.5, TEXT_SECONDARY).lines(1)));
+    let stack = col().gap(14.0).align_end().no_shrink().child(stack).child_opt(snap.rewind.map(|year| rewind_button(ui, "lib-rewind", year)));
     let body = if wide { row().w_full().gap(20.0).align_center().child(words).child(stack) } else { row().w_full().child(words) };
     col().w_full().p(16.0).radius(14.0).bg(SURFACE).stroke(1.0, BORDER_SUBTLE).child(body)
+}
+
+pub(crate) fn rewind_button<'a>(ui: &mut Ui, name: &str, year: i32) -> El<'a> {
+    let me = id(name);
+    let (lit, press) = (hover(ui, me), bounce(ui, me, 1.03, 0.95));
+    let words = crate::i18n::tr_str("Watch your Rewind {year}").replace("{year}", &year.to_string());
+    row()
+        .id(me)
+        .h(38.0)
+        .px(16.0)
+        .gap(9.0)
+        .radius(19.0)
+        .center()
+        .no_shrink()
+        .bg(Color::WHITE.lerp(Color::BLACK, 0.1 * lit))
+        .scale(press)
+        .child(crate::ui::icon("play", 12.0, Color::BLACK))
+        .child(crate::ui::text_raw(words, bold(13.5, Color::BLACK).lines(1)))
 }
 
 // 4 compact bento shortcut cards

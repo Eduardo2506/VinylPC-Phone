@@ -1,0 +1,23 @@
+uniform float2 resolution;
+uniform float4 glow;
+uniform float4 mid;
+uniform float4 low;
+uniform float4 bottom;
+uniform float4 stops;
+uniform float slant;
+uniform float scrim;
+uniform float time;
+
+half4 main(float2 fragCoord) {
+    float2 p = float2(fragCoord.x / resolution.x * 401.0, fragCoord.y / resolution.y * 874.0);
+    float wave = 26.0 * sin(p.x * 0.011 + time * 0.31) + 18.0 * sin(p.x * 0.019 - time * 0.23 + p.y * 0.004);
+    float v = p.y + slant * p.x + wave;
+    float3 col = mix(glow.rgb, mid.rgb, smoothstep(stops.x, stops.y, v));
+    col = mix(col, low.rgb, smoothstep(stops.y, stops.z, v));
+    col = mix(col, bottom.rgb, smoothstep(stops.z, stops.w, v));
+    float shade = scrim * (1.0 - smoothstep(0.0, 190.0, p.y));
+    col = mix(col, float3(0.118, 0.184, 0.227), shade * 0.75);
+    float grain = fract(sin(dot(fragCoord, float2(12.9898, 78.233))) * 43758.5453);
+    col += (grain - 0.5) / 128.0;
+    return half4(half3(col), 1.0);
+}

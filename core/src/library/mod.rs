@@ -1,3 +1,5 @@
+pub mod yearly;
+
 use crate::lyrics::models::LyricsProvider;
 use crate::youtube::models::SongItem;
 use chrono::{Datelike, Local, TimeZone, Utc};
@@ -400,6 +402,8 @@ pub struct LibrarySnapshot {
     pub forgotten_favorites: Vec<SongItem>,
     pub gacha_pool: Vec<SongItem>,
     pub recap: MonthRecap,
+    #[serde(default)]
+    pub rewind: Option<i32>,
     pub device_playlists: Vec<PlaylistSummary>,
     #[serde(default)]
     pub lyrics_offsets: HashMap<String, i32>,
@@ -1560,9 +1564,15 @@ impl Library {
             forgotten_favorites,
             gacha_pool,
             recap,
+            rewind: yearly::unlocked_year(&store.events, &store.songs),
             device_playlists,
             lyrics_offsets: store.lyrics_offsets.clone(),
         }
+    }
+
+    pub async fn year_recap(&self) -> Option<yearly::YearRecap> {
+        let store = self.data.read().await;
+        yearly::latest(&store.events, &store.songs)
     }
 
     // saves or clears a per-song lyrics timing offset in milliseconds

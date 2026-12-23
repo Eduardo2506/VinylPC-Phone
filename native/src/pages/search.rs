@@ -1311,7 +1311,7 @@ mod tests {
             on_repeat: None,
             forgotten_favorites: vec![],
             gacha_pool: vec![],
-            recap: MonthRecap { month_label: String::new(), plays: 0, minutes: 0, top_songs: vec![], top_artists: vec![] },
+            recap: MonthRecap { month_label: String::new(), plays: 0, minutes: 0, top_songs: vec![], top_artists: vec![] }, rewind: None,
             device_playlists: vec![],
             lyrics_offsets: std::collections::HashMap::new(),
         }

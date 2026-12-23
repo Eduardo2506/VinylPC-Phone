@@ -149,6 +149,9 @@ pub enum Reply {
     McpStatus(vinyl_core::mcp::McpStatus),
     ArtistClip { id: String, clip: Option<PathBuf> },
     SongAbout { song_id: String, about: vinyl_core::song_about::SongAbout },
+    Year(Option<vinyl_core::library::yearly::YearRecap>),
+    YearFace { name: String, url: String },
+    YearGenres(Vec<(String, usize)>),
     VideoStream { song_id: String, stream: Option<vinyl_core::youtube::models::VideoStreamInfo> },
     LocalTracks { tracks: Vec<vinyl_core::local::LocalTrack>, scanning: bool },
 }
@@ -370,6 +373,8 @@ enum Request {
     ModuleRemove(String),
     ArtistClip { id: String, url: String, high_quality: bool },
     SongAbout(SongItem),
+    Year,
+    KeepPicture { name: String, width: u32, height: u32, rgba: Vec<u8> },
     VideoStream { song: SongItem, high_quality: bool },
     DownloadUpdate(Release),
     McpRestart,
@@ -1444,6 +1449,11 @@ impl Backend {
                                     let clip = crate::canvas::save_clip(&innertube.http, format!("{tier}_artist_{id}"), url, side, 28).await;
                                     Some(Reply::ArtistClip { id, clip })
                                 }
+                                Request::Year => {
+                                    year(&recommender, &library, &outgoing, &wake).await;
+                                    None
+                                }
+                                Request::KeepPicture { name, width, height, rgba } => keep_picture(name, width, height, rgba).await.map(Reply::Toast),
                                 Request::SongAbout(song) => {
                                     let song_id = song.id.clone();
                                     let out = outgoing.clone();
@@ -2038,6 +2048,14 @@ impl Backend {
         let _ = self.requests.send(Request::ArtistClip { id: id.to_string(), url: url.to_string(), high_quality });
     }
 
+    pub fn year(&self) {
+        let _ = self.requests.send(Request::Year);
+    }
+
+    pub fn keep_picture(&self, name: String, width: u32, height: u32, rgba: Vec<u8>) {
+        let _ = self.requests.send(Request::KeepPicture { name, width, height, rgba });
+    }
+
     pub fn song_about(&self, song: SongItem) {
         let _ = self.requests.send(Request::SongAbout(song));
     }
@@ -2529,6 +2547,43 @@ async fn recommend(recommender: &Recommender, library: &Library, hide_explicit: 
         send(Reply::Recommended(RowKind::MoreLike, recommender.more_like(&taste, &pages, hide_explicit).await));
     };
     tokio::join!(songs, genres, artists);
+}
+
+async fn year(recommender: &Recommender, library: &Library, out: &mpsc::Sender<Reply>, wake: &Wake) {
+    let send = |reply: Reply| {
+        if out.send(reply).is_ok() {
+            wake();
+        }
+    };
+    let found = library.year_recap().await;
+    send(Reply::Year(found.clone()));
+    let Some(found) = found else { return };
+    let faces = futures_util::future::join_all(found.top_artists.iter().map(|artist| async {
+        let Some(id) = artist.id.as_deref() else { return };
+        if let Some(url) = recommender.artist_face(id).await {
+            send(Reply::YearFace { name: artist.name.clone(), url });
+        }
+    }));
+    let genres = async {
+        let looked = futures_util::future::join_all(found.top_artists.iter().take(10).map(|a| async { (recommender.artist_genre(&a.name).await, a.plays) })).await;
+        let mut weights: Vec<(String, usize)> = Vec::new();
+        for (genre, plays) in looked {
+            let Some(genre) = genre else { continue };
+            match weights.iter_mut().find(|w| w.0 == genre) {
+                Some(known) => known.1 += plays,
+                None => weights.push((genre, plays)),
+            }
+        }
+        weights.sort_by(|a, b| b.1.cmp(&a.1));
+        send(Reply::YearGenres(weights));
+    };
+    tokio::join!(faces, genres);
+}
+
+async fn keep_picture(name: String, width: u32, height: u32, rgba: Vec<u8>) -> Option<String> {
+    let Some(file) = crate::system::save_file("Save picture", &name, "PNG", &["png"]).await else { return None };
+    let kept = tokio::task::spawn_blocking(move || image::save_buffer_with_format(&file, &rgba, width, height, image::ColorType::Rgba8, image::ImageFormat::Png)).await;
+    Some(if matches!(kept, Ok(Ok(()))) { "Picture saved.".into() } else { "Couldn't save the picture.".into() })
 }
 
 async fn export_user_data(library: &Library, out: &mpsc::Sender<Reply>, wake: &Wake) {

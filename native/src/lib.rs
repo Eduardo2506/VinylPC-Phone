@@ -850,6 +850,9 @@ impl Running {
         #[cfg(target_os = "windows")]
         let shell = {
             let mut shell = shell;
+            if let Some(hwnd) = window_hwnd(&window) {
+                thumb_bar::introduce(hwnd);
+            }
             shell.start_smtc(window_hwnd(&window));
             shell
         };
@@ -1140,6 +1143,19 @@ impl Running {
         self.frame_inner();
     }
 
+    fn export_year(&mut self) {
+        self.dirty = true;
+        if !self.shell.year_card_ready() {
+            return;
+        }
+        self.shell.yearly.exporting = false;
+        let (width, height) = self.shell.year_export(&mut self.scene, &mut self.text);
+        self.renderer.render(&self.gpu, &mut self.scene, &mut self.text, width, height, None);
+        if let Some((width, height, rgba)) = self.renderer.read_pixels(&self.gpu) {
+            self.shell.year_picture(width, height, rgba);
+        }
+    }
+
     fn frame_inner(&mut self) {
         let Some(window) = self.window.clone().filter(|_| !self.is_hidden()) else { return };
         let size = surface_size(&window);
@@ -1189,6 +1205,9 @@ impl Running {
         let (lw, lh) = (size.width as f32 / scale, size.height as f32 / scale);
         self.shell.insets = safe_insets(&window);
         self.glide(dt);
+        if self.shell.yearly.exporting {
+            self.export_year();
+        }
         self.scene.begin(lw, lh, scale);
         self.ui.begin(time, dt);
         self.shell.frame(&mut self.ui, &mut self.scene, &mut self.text, time);
@@ -2054,6 +2073,43 @@ fn headless(args: &[String], gpu_prefs: &gfx::GpuPrefs) -> Result<(), String> {
         }
     }
 
+    if let Some(spots) = value("--year") {
+        let paint = |ui: &mut ui::Ui, shell: &mut shell::Shell, renderer: &mut gfx::Renderer, scene: &mut gfx::Scene, text: &mut gfx::TextSystem, t: f32| {
+            shell.pump_all(&gpu, renderer);
+            scene.begin(w, h, scale);
+            ui.begin(t, 1.0 / 60.0);
+            shell.frame(ui, scene, text, t);
+            ui.end();
+            renderer.render(&gpu, scene, text, pw, ph, None);
+            shell.end_frame(renderer);
+        };
+        shell.open_year();
+        let spots: Vec<f32> = spots.split(',').filter_map(|v| v.parse().ok()).collect();
+        let started = Instant::now();
+        while started.elapsed() < Duration::from_secs(12) {
+            let k = (started.elapsed().as_secs_f32() * 4.0) as usize;
+            shell.year_seek(spots[k % spots.len()]);
+            paint(&mut ui, &mut shell, &mut renderer, &mut scene, &mut text, time);
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        for (i, at) in spots.iter().enumerate() {
+            for k in 0..40 {
+                shell.year_seek(*at);
+                paint(&mut ui, &mut shell, &mut renderer, &mut scene, &mut text, time + (i * 40 + k) as f32 / 60.0);
+            }
+            if let (Some(path), Some((width, height, pixels))) = (value("--snapshot"), renderer.read_pixels(&gpu)) {
+                image::save_buffer(format!("{path}-{i}.png"), &pixels, width, height, image::ColorType::Rgba8).map_err(|e| e.to_string())?;
+            }
+        }
+        if flag("--year-card") {
+            while !shell.year_card_ready() && started.elapsed() < Duration::from_secs(25) {
+                std::thread::sleep(Duration::from_millis(50));
+                paint(&mut ui, &mut shell, &mut renderer, &mut scene, &mut text, time);
+            }
+            let (width, height) = shell.year_export(&mut scene, &mut text);
+            renderer.render(&gpu, &mut scene, &mut text, width, height, None);
+        }
+    }
     if flag("--floating") {
         let mut small = ui::Ui::new();
         small.input.pointer = pair("--pointer");
