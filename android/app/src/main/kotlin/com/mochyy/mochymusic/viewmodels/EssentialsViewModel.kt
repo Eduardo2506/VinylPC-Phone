@@ -14,7 +14,9 @@ import com.mochyy.mochymusic.modules.EssentialPack
 import com.mochyy.mochymusic.modules.EssentialPacks
 import com.mochyy.mochymusic.modules.ModuleRegistry
 import com.mochyy.mochymusic.modules.pack.InstalledPackInfo
+import com.mochyy.mochymusic.modules.pack.VinylEssentials
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -25,13 +27,21 @@ import javax.inject.Inject
 @HiltViewModel
 class EssentialsViewModel @Inject constructor(
     private val essentials: EssentialPacks,
-    registry: ModuleRegistry,
+    private val registry: ModuleRegistry,
 ) : ViewModel() {
 
     /** the pack that came with mochy, once it's in; it may still be going in on a very first start */
     val preinstalled: StateFlow<InstalledPackInfo?> = registry.installedPacks
         .map { packs -> packs.firstOrNull { it.preinstalled } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, registry.installedPacks.value.firstOrNull { it.preinstalled })
+
+    val preinstalledOn: StateFlow<Boolean> = registry.entries
+        .map { entries -> entries.any { it.id in VinylEssentials.ProviderIds && it.enabled } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
+    fun togglePreinstalled() {
+        viewModelScope.launch(Dispatchers.IO) { registry.setPackEnabled(VinylEssentials.PackId, !preinstalledOn.value) }
+    }
 
     /** null while the list is still on its way */
     var list by mutableStateOf<EssentialList?>(null)

@@ -99,7 +99,7 @@ private enum class Step {
     ImportAsk, Providers, ProviderSetup, WhatToSync, SyncOptions,
     WelcomeBack, Restoring,
     Profile, Hello, BlurWarning,
-    ModulePack, Essentials, TutorialEditor, TutorialGestures, TutorialMenu,
+    Essentials, TutorialEditor, TutorialGestures, TutorialMenu,
     Done,
 }
 
@@ -156,7 +156,8 @@ fun SetupWizardScreen(
     LaunchedEffect(Unit) {
         vm.reset()
         if (packOnly) {
-            history.add(Step.ModulePack)
+            essentials.load()
+            history.add(Step.Essentials)
             return@LaunchedEffect
         }
         if (!vm.resumingAfterRestore()) {
@@ -373,7 +374,8 @@ fun SetupWizardScreen(
 
     // someone who already has an essential pack (setup run again, say) goes straight on to the tutorial
     fun afterSettings(replaceCurrent: Boolean = false) {
-        scope.launch { go(Step.TutorialEditor, replaceCurrent = replaceCurrent) }
+        essentials.load()
+        go(Step.Essentials, replaceCurrent = replaceCurrent)
     }
 
     // after hello: the blur warning only on a phone that struggles with it, then on to the packs
@@ -556,17 +558,11 @@ fun SetupWizardScreen(
                                 onContinue = { afterSettings() },
                             )
 
-                            Step.ModulePack -> ModulePackPage(
-                                onContinue = {
-                                    essentials.load()
-                                    go(Step.Essentials)
-                                },
-                                onSkip = { if (packOnly) onModulePackDone() else go(Step.TutorialEditor) },
-                            )
-
                             Step.Essentials -> EssentialsPage(
                                 list = essentials.list,
                                 preinstalled = essentials.preinstalled.collectAsState().value,
+                                preinstalledOn = essentials.preinstalledOn.collectAsState().value,
+                                onTogglePreinstalled = essentials::togglePreinstalled,
                                 installing = essentials.installing,
                                 installed = essentials.installed,
                                 problem = essentials.problem?.let { stringResource(it) },

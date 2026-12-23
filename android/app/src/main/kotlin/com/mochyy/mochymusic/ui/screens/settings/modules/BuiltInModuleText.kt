@@ -22,6 +22,11 @@ internal fun builtInModuleDescription(entry: ModuleEntry): String {
         ServiceIds.SPOTIFY -> R.string.builtin_module_spotify_description
         MonochromeModule.Id -> R.string.builtin_module_monochrome_description
         JioSaavnModule.Id -> R.string.builtin_module_jiosaavn_description
+        com.mochyy.mochymusic.modules.youtube.YouTubeModule.Id -> R.string.vinyl_module_youtube
+        com.vinyl.essentials.EssentialLyrics.Id -> R.string.vinyl_module_lyrics
+        com.vinyl.essentials.EssentialCovers.Id -> R.string.vinyl_module_covers
+        com.vinyl.essentials.EssentialCanvas.Id -> R.string.vinyl_module_canvas
+        com.vinyl.essentials.EssentialInfo.Id -> R.string.vinyl_module_info
         else -> return entry.module.info.description
     }
     return stringResource(resource)

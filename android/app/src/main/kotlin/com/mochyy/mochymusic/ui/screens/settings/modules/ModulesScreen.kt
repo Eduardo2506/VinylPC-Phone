@@ -119,7 +119,7 @@ fun ModulesScreen(navController: NavController, viewModel: ModulesViewModel = hi
                 letterSpacing = (-0.03).em, color = Color.White,
                 modifier = Modifier.padding(top = 10.dp, bottom = 8.dp),
             )
-            HubShelves.chunked(columns).forEach { row ->
+            HubShelves.filter { it == ModuleCategory.Packs || (counts[it] ?: 0) > 0 }.chunked(columns).forEach { row ->
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     row.forEach { category ->
                         ShelfTile(

@@ -185,7 +185,6 @@
     <string name="onb_pack_note">Пакеты модулей создаются сторонними разработчиками, поэтому запросы на удаление направляйте их владельцам. Vinyl лишь предоставляет среду для их работы.</string>
     <string name="onb_pack_skip">не, пропустить. Останусь офлайн</string>
     <string name="essentials_title">Основные</string>
-    <string name="essentials_subtitle">Пока можно выбрать только один</string>
     <string name="essentials_by">от %1$s</string>
     <string name="essentials_by_version">от %1$s · %2$s</string>
     <string name="essentials_loading">Поиск основных пакетов…</string>

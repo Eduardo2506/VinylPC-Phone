@@ -177,7 +177,6 @@
     <string name="onb_pack_note">Les packs de modules proviennent de tiers : toute demande de retrait doit donc être adressée à leurs propriétaires. Vinyl se contente de leur offrir un environnement d\'exécution.</string>
     <string name="onb_pack_skip">non merci, je reste hors ligne</string>
     <string name="essentials_title">Essentiels</string>
-    <string name="essentials_subtitle">Pour l\'instant, vous ne pouvez en choisir qu\'un</string>
     <string name="essentials_by">par %1$s</string>
     <string name="essentials_by_version">par %1$s · %2$s</string>
     <string name="essentials_loading">Recherche des packs essentiels…</string>

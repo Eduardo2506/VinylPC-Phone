@@ -90,12 +90,14 @@ internal fun InstalledPackCard(pack: InstalledPackInfo, on: Boolean, onToggle: (
                 fontSize = 12.sp,
                 color = Color.White.copy(alpha = 0.8f),
             )
-            Text(
-                stringResource(R.string.modules_pack_fingerprint, pack.packSha256.take(16) + "…"),
-                fontFamily = InterFontFamily,
-                fontSize = 11.sp,
-                color = LabColors.Secondary,
-            )
+            if (pack.packSha256.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.modules_pack_fingerprint, pack.packSha256.take(16) + "…"),
+                    fontFamily = InterFontFamily,
+                    fontSize = 11.sp,
+                    color = LabColors.Secondary,
+                )
+            }
         }
         Spacer(Modifier.width(8.dp))
         // it comes with the app, so it's switched off rather than deleted

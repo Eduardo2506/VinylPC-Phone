@@ -141,7 +141,6 @@
     <string name="onb_pack_note">Gói mô-đun đến từ bên thứ ba, nên yêu cầu gỡ bỏ gửi đến chủ sở hữu của chúng. Vinyl chỉ cung cấp nơi để gói mô-đun chạy.</string>
     <string name="onb_pack_skip">thôi, bỏ qua. Tôi sẽ ở ngoại tuyến</string>
     <string name="essentials_title">Thiết yếu</string>
-    <string name="essentials_subtitle">Hiện tại bạn chỉ có thể chọn một</string>
     <string name="essentials_by">bởi %1$s</string>
     <string name="essentials_by_version">bởi %1$s · %2$s</string>
     <string name="essentials_loading">Đang tìm các gói thiết yếu…</string>

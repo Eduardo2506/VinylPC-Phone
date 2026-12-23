@@ -177,7 +177,6 @@
     <string name="onb_pack_note">模块包来自第三方，因此下架请求请联系其作者。Vinyl 只是为模块包提供运行场所。</string>
     <string name="onb_pack_skip">不了，跳过，我就离线用</string>
     <string name="essentials_title">必备</string>
-    <string name="essentials_subtitle">目前只能选一个</string>
     <string name="essentials_by">%1$s</string>
     <string name="essentials_by_version">%1$s · %2$s</string>
     <string name="essentials_loading">正在查找必备模块包…</string>
