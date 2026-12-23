@@ -17,6 +17,7 @@ pub(crate) struct Output {
     // which device this plays on, so a change of default output can be followed
     pub device: Option<cpal::DeviceId>,
     pub device_name: Option<String>,
+    pub speaker: bool,
 }
 
 // a speaker someone can pick, its id as text so it keeps in the settings, and its name
@@ -83,6 +84,8 @@ fn open_on(device: &cpal::Device, shared: Arc<Shared>, make_ring: &mut impl FnMu
     let rate = supported.sample_rate();
     let channels = supported.channels() as usize;
     let mut ring = make_ring(rate, channels);
+    shared.fx.stage.opened(rate);
+    super::prepare_stage(&shared);
     let mut level = 0.0f32;
     let mut gain = 1.0f32;
     let mut equalizer = super::eq::Equalizer::new(rate, channels);
@@ -211,6 +214,8 @@ fn open_on(device: &cpal::Device, shared: Arc<Shared>, make_ring: &mut impl FnMu
         .build_output_stream::<f32, _, _>(supported.config(), callback, errors, None)
         .map_err(|e| refused(device, "open", e, "Couldn't open the sound output. Check your speakers or headphones."))?;
     stream.play().map_err(|e| refused(device, "start", e, "Couldn't start the sound output. Check your speakers or headphones."))?;
-    let device_name = device.description().ok().map(|d| d.name().to_string());
-    Ok(Output { _stream: stream, rate, channels, device: device.id().ok(), device_name })
+    let about = device.description().ok();
+    let speaker = about.as_ref().is_some_and(|d| d.device_type() == cpal::DeviceType::Speaker || d.interface_type() == cpal::InterfaceType::Hdmi);
+    let device_name = about.map(|d| d.name().to_string());
+    Ok(Output { _stream: stream, rate, channels, device: device.id().ok(), device_name, speaker })
 }

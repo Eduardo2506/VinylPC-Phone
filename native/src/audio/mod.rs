@@ -6,6 +6,7 @@ pub mod fx;
 pub mod loudness;
 mod output;
 pub mod spatial;
+pub mod stage;
 pub mod stream;
 
 pub use output::{devices as output_devices, OutputChoice};
@@ -147,6 +148,13 @@ struct Song {
     gain: f32,
 }
 
+pub(crate) fn prepare_stage(shared: &Arc<Shared>) {
+    if let Some(rate) = shared.fx.stage.wants_engine() {
+        let shared = shared.clone();
+        std::thread::spawn(move || shared.fx.stage.deliver(Box::new(stage::Engine::new(rate))));
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct VolumeCurve {
     pub on: bool,
@@ -177,6 +185,7 @@ pub struct Player {
     transfer_muted: bool,
     eq: eq::EqSettings,
     fx: fx::FxSettings,
+    stage: stage::StageSound,
     curve: VolumeCurve,
     device_checked: Instant,
     // the speaker's beat count last seen and when it last moved
@@ -198,6 +207,20 @@ impl Player {
     pub fn set_fx(&mut self, settings: fx::FxSettings) {
         self.fx = settings;
         self.shared.fx.set(settings);
+    }
+
+    pub fn set_stage(&mut self, sound: stage::StageSound) {
+        self.stage = sound;
+        self.shared.fx.stage.set(sound);
+        prepare_stage(&self.shared);
+    }
+
+    pub(crate) fn stage_levels(&self) -> [f32; stage::KINDS] {
+        self.shared.fx.stage.levels()
+    }
+
+    pub(crate) fn heard_on(&self) -> Option<(&str, bool)> {
+        self.output.as_ref().and_then(|o| Some((o.device_name.as_deref()?, o.speaker)))
     }
 
     pub fn set_volume_curve(&mut self, curve: VolumeCurve) {
@@ -238,6 +261,7 @@ impl Player {
             transfer_muted: false,
             eq: eq::EqSettings::default(),
             fx: fx::FxSettings::default(),
+            stage: stage::StageSound::default(),
             curve: VolumeCurve::default(),
             device_checked: Instant::now(),
             heard: (0, Instant::now()),
@@ -576,6 +600,7 @@ impl Player {
         fresh.crossfade_ms.store(self.shared.crossfade_ms.load(Ordering::Acquire), Ordering::Release);
         fresh.eq.set(self.eq.clone());
         fresh.fx.set(self.fx);
+        fresh.fx.stage.set(self.stage);
         fresh.playback_rate.store(self.playback_rate().to_bits(), Ordering::Relaxed);
         fresh.measure_theme_audio.store(self.shared.measure_theme_audio.load(Ordering::Relaxed), Ordering::Relaxed);
         fresh

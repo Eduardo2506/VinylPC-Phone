@@ -1,5 +1,6 @@
 use super::loudness::{Loudness, Press};
 use super::spatial::{Ears, Spatial};
+use super::stage::{Stage, StageControl};
 use std::f32::consts::{PI, SQRT_2, TAU};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Mutex;
@@ -92,6 +93,7 @@ pub struct FxControl {
     version: AtomicU32,
     settings: Mutex<FxSettings>,
     pressed: AtomicU32,
+    pub stage: StageControl,
 }
 
 impl FxControl {
@@ -448,6 +450,7 @@ fn soft(sample: f32) -> f32 {
 }
 
 pub struct Effects {
+    rate: u32,
     channels: usize,
     seen: u32,
     now: FxSettings,
@@ -457,12 +460,14 @@ pub struct Effects {
     shifter: Shifter,
     ears: Ears,
     press: Press,
+    stage: Stage,
 }
 
 impl Effects {
-    pub fn new(rate: u32, channels: usize) -> Self {
-        let rate = rate as f32;
+    pub fn new(hz: u32, channels: usize) -> Self {
+        let rate = hz as f32;
         Self {
+            rate: hz,
             channels: channels.max(1),
             seen: 0,
             now: FxSettings::default(),
@@ -472,6 +477,7 @@ impl Effects {
             shifter: Shifter::new(rate),
             ears: Ears::new(rate),
             press: Press::new(rate),
+            stage: Stage::default(),
         }
     }
 
@@ -481,6 +487,7 @@ impl Effects {
         self.shifter.clear();
         self.ears.clear();
         self.press.clear();
+        self.stage.clear();
     }
 
     fn refresh(&mut self, control: &FxControl) {
@@ -496,14 +503,16 @@ impl Effects {
     pub fn process(&mut self, control: &FxControl, sound: &mut [f32], speed: f32) {
         self.refresh(control);
         self.shifter.run(self.now.shift(speed), sound, self.channels);
-        self.ears.run(&self.now.spatial, sound, self.channels);
+        self.stage.run(&control.stage, self.rate, sound, self.channels);
+        let spatial = Spatial { on: self.now.spatial.on && !self.stage.on(), ..self.now.spatial };
+        self.ears.run(&spatial, sound, self.channels);
         self.room.run(&self.now.reverb, sound, self.channels);
         let pressed = self.press.run(&self.now.loudness, sound, self.channels);
         control.pressed.store(pressed.to_bits(), Ordering::Relaxed);
         self.circle.run(&self.now.orbit, sound, self.channels);
         self.echo.run(&self.now.orbit.room(), sound, self.channels);
         let amounts = [self.shifter.amount, self.room.amount, self.press.amount, self.circle.amount, self.echo.amount];
-        if self.ears.active() || amounts.iter().any(|a| *a > 0.0) {
+        if self.stage.active() || self.ears.active() || amounts.iter().any(|a| *a > 0.0) {
             sound.iter_mut().for_each(|x| *x = soft(*x));
         }
     }

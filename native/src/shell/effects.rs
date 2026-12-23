@@ -17,8 +17,8 @@ use vinyl_core::library::AppSettings;
 const CARD: Color = Color::hex(0x1c1c1e);
 const ROW: Color = Color::hex(0x26262a);
 const CHIP: Color = Color::hex(0x29292e);
-const SOFT: Color = Color::hex(0x9a9aa0);
-const FAINT: Color = Color::hex(0x5c5c63);
+pub(super) const SOFT: Color = Color::hex(0x9a9aa0);
+pub(super) const FAINT: Color = Color::hex(0x5c5c63);
 const STAGE_H: f32 = 150.0;
 
 const REVERB: &str = "reverb";
@@ -28,7 +28,8 @@ const SPATIAL: &str = "spatial";
 const CURVE: &str = "curve";
 const PITCH: &str = "pitch";
 const KEEP: &str = "keepPitch";
-const PARTS: [&str; 7] = [REVERB, ORBIT, LOUD, SPATIAL, CURVE, PITCH, KEEP];
+const STAGE_3D: &str = "stage";
+const PARTS: [&str; 8] = [REVERB, ORBIT, LOUD, SPATIAL, CURVE, PITCH, KEEP, STAGE_3D];
 
 struct Space {
     id: &'static str,
@@ -139,6 +140,7 @@ fn active(settings: &AppSettings) -> Vec<(&'static str, &'static str)> {
     let fx = build_fx(settings);
     let moved = !same(speed_of(settings), 1.0) || (fx.keep_pitch && fx.semitones != 0.0);
     let all = [
+        (super::stage::room_of(settings).on, "face-stage", "3D"),
         (fx.reverb.on, "face-reverb", "Reverb"),
         (fx.loudness.on, "face-loud", "Loudness"),
         (settings.normalize_volume, "face-norm", "Normalization"),
@@ -156,7 +158,7 @@ pub(crate) fn effects_line(settings: &AppSettings) -> Option<String> {
     (!on.is_empty()).then(|| on.join(" · "))
 }
 
-fn percent(value: f32) -> String {
+pub(super) fn percent(value: f32) -> String {
     format!("{}%", (value * 100.0).round() as i32)
 }
 
@@ -192,7 +194,7 @@ impl Page<'_> {
     }
 }
 
-fn card<'a>() -> El<'a> {
+pub(super) fn card<'a>() -> El<'a> {
     col().w_full().no_shrink().radius(26.0).bg(CARD).p(14.0)
 }
 
@@ -200,11 +202,11 @@ fn stage<'a>(picture: El<'a>) -> El<'a> {
     div().w_full().h(STAGE_H).no_shrink().radius(18.0).bg(STAGE).stroke(1.0, STAGE_LINE).clip().child(picture.w_full().h_full())
 }
 
-fn panel<'a>() -> El<'a> {
+pub(super) fn panel<'a>() -> El<'a> {
     col().w_full().no_shrink().radius(18.0).bg(ROW).px(16.0).py(14.0).gap(12.0)
 }
 
-fn note<'a>(words: &'static str) -> El<'a> {
+pub(super) fn note<'a>(words: &'static str) -> El<'a> {
     text(words, font(12.0, SOFT).line_height(1.33))
 }
 
@@ -212,7 +214,7 @@ fn small_title<'a>(words: &'static str) -> El<'a> {
     text(words, font(11.0, SOFT).tracking(0.12)).margin(6.0, 0.0, 0.0, 0.0)
 }
 
-fn switch_row<'a>(ui: &mut Ui, me: Id, title: &'static str, on: bool, dot: bool) -> (El<'a>, bool) {
+pub(super) fn switch_row<'a>(ui: &mut Ui, me: Id, title: &'static str, on: bool, dot: bool) -> (El<'a>, bool) {
     let mark = Color::hex(0xd9d9de).lerp(Color::WHITE, if on { 1.0 } else { 0.0 });
     let line = row()
         .id(me)
@@ -228,7 +230,7 @@ fn switch_row<'a>(ui: &mut Ui, me: Id, title: &'static str, on: bool, dot: bool)
     (line, ui.clicked(me))
 }
 
-struct Knob {
+pub(super) struct Knob {
     me: Id,
     label: &'static str,
     value: String,
@@ -238,11 +240,11 @@ struct Knob {
     on: bool,
 }
 
-fn knob(name: &str, label: &'static str, value: String, at: f32, range: (f32, f32), step: f32) -> Knob {
+pub(super) fn knob(name: &str, label: &'static str, value: String, at: f32, range: (f32, f32), step: f32) -> Knob {
     Knob { me: id(name), label, value, at, range, step, on: true }
 }
 
-fn slide<'a>(ui: &mut Ui, k: Knob) -> (El<'a>, Option<f32>) {
+pub(super) fn slide<'a>(ui: &mut Ui, k: Knob) -> (El<'a>, Option<f32>) {
     let (min, max) = k.range;
     let mut moved = None;
     if k.on && (ui.dragging(k.me) || ui.clicked(k.me)) {
@@ -268,13 +270,13 @@ fn slide<'a>(ui: &mut Ui, k: Knob) -> (El<'a>, Option<f32>) {
     (col().w_full().gap(4.0).child(head).child(bar), moved)
 }
 
-fn chip<'a>(ui: &mut Ui, me: Id, words: El<'a>, on: bool) -> El<'a> {
+pub(super) fn chip<'a>(ui: &mut Ui, me: Id, words: El<'a>, on: bool) -> El<'a> {
     let lit = hover(ui, me);
     let back = if on { Color::WHITE } else { CHIP.lerp(Color::WHITE, 0.08 * lit) };
     row().id(me).h(36.0).px(16.0).radius(18.0).no_shrink().align_center().bg(back).child(words)
 }
 
-fn chips<'a>(ui: &mut Ui, name: &str, labels: &[&'static str], picked: Option<usize>) -> (El<'a>, Option<usize>) {
+pub(super) fn chips<'a>(ui: &mut Ui, name: &str, labels: &[&'static str], picked: Option<usize>) -> (El<'a>, Option<usize>) {
     let mut line = row().w_full().no_shrink().wrap().gap(8.0);
     let mut chosen = None;
     for (i, label) in labels.iter().enumerate() {
@@ -288,14 +290,14 @@ fn chips<'a>(ui: &mut Ui, name: &str, labels: &[&'static str], picked: Option<us
     (line, chosen)
 }
 
-fn link<'a>(ui: &mut Ui, me: Id, glyph: &'static str, words: &'static str, on: bool) -> (El<'a>, bool) {
+pub(super) fn link<'a>(ui: &mut Ui, me: Id, glyph: &'static str, words: &'static str, on: bool) -> (El<'a>, bool) {
     let lit = if on { hover(ui, me) } else { 0.0 };
     let ink = if on { Color::WHITE.with_alpha(0.8 + 0.2 * lit) } else { FAINT };
     let line = row().id(me).gap(6.0).px(8.0).py(4.0).align_center().no_shrink().child(icon(glyph, 15.0, ink)).child(text(words, font(14.0, ink)));
     (line, on && ui.clicked(me))
 }
 
-fn fold<'a>(ui: &mut Ui, me: Id, open: bool, guess: f32, inside: El<'a>) -> Option<El<'a>> {
+pub(super) fn fold<'a>(ui: &mut Ui, me: Id, open: bool, guess: f32, inside: El<'a>) -> Option<El<'a>> {
     let share = ui.flag(sub(me, 40), open, 0.34);
     if share <= 0.001 {
         return None;
@@ -308,8 +310,20 @@ fn fold<'a>(ui: &mut Ui, me: Id, open: bool, guess: f32, inside: El<'a>) -> Opti
     Some(col().w_full().h(tall * share).no_shrink().clip().opacity(share).child(inside))
 }
 
-fn options<'a>() -> El<'a> {
+pub(super) fn options<'a>() -> El<'a> {
     col().w_full().gap(10.0).pad(10.0, 0.0, 0.0, 0.0)
+}
+
+fn stage_card<'a>(page: &mut Page<'_>, ui: &mut Ui) -> El<'a> {
+    let room = super::stage::room_of(page.settings);
+    let on = room.on;
+    let (head, flip) = switch_row(ui, id("fx-stage"), "3D simulation", on, false);
+    if flip {
+        page.set(STAGE_3D, "on", !on);
+    }
+    let (open, _) = link(ui, id("fx-stage-open"), "arrowRight", "Open the room", true);
+    let picture = super::stage::small_picture(ui, room, page.beat).id(id("fx-stage-picture"));
+    card().child(stage(picture)).child(head.margin(10.0, 0.0, 0.0, 0.0)).child(row().w_full().no_shrink().justify_end().child(open))
 }
 
 fn reverb_card<'a>(page: &mut Page<'_>, ui: &mut Ui) -> El<'a> {
@@ -461,7 +475,8 @@ fn spatial_card<'a>(page: &mut Page<'_>, ui: &mut Ui) -> El<'a> {
     for (key, value) in changes {
         page.set(SPATIAL, key, value);
     }
-    card().child(stage(pictures::spatial(ui, &now, page.beat))).child(head.margin(10.0, 0.0, 0.0, 0.0)).child_opt(fold(ui, id("fx-spatial"), now.on, 290.0, inside))
+    let taken = super::stage::room_of(page.settings).on && now.on;
+    card().child(stage(pictures::spatial(ui, &now, page.beat))).child(head.margin(10.0, 0.0, 0.0, 0.0)).child_opt(fold(ui, id("fx-spatial"), now.on, 290.0, inside)).child_if(taken, || note("The 3D simulation is on, so it places the sound instead.").margin(10.0, 0.0, 0.0, 6.0))
 }
 
 fn mono_card<'a>(page: &mut Page<'_>, ui: &mut Ui) -> El<'a> {
@@ -589,7 +604,7 @@ fn picked_preset(settings: &AppSettings) -> Option<u64> {
     settings.prefs.pointer("/audioLab/fxPreset").and_then(Value::as_u64)
 }
 
-fn follow_changes(settings: &mut AppSettings) {
+pub(super) fn follow_changes(settings: &mut AppSettings) {
     let Some(picked) = picked_preset(settings) else { return };
     let (mut all, sound) = (saved(settings), sound_now(settings));
     if let Some(one) = all.iter_mut().find(|p| p["id"].as_u64() == Some(picked)) {
@@ -693,7 +708,7 @@ fn header<'a>(ui: &mut Ui, settings: &AppSettings, beat: Beat) -> El<'a> {
 }
 
 pub(super) fn listening(shell: &Shell) -> bool {
-    shell.settings_ui.open && shell.settings_ui.category == super::settings_prefs::Category::AudioLab && shell.settings_ui.audio_lab_sub == Some("effects")
+    shell.settings_ui.open && shell.settings_ui.category == super::settings_prefs::Category::AudioLab && matches!(shell.settings_ui.audio_lab_sub, Some("effects" | "stage"))
 }
 
 pub(super) fn render_effects<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'a> {
@@ -706,6 +721,7 @@ pub(super) fn render_effects<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut boo
     let chosen = presets(&mut page, &mut shell.settings_ui.effects, ui);
     *dirty |= std::mem::take(&mut page.changed);
     let cards = [
+        stage_card(&mut page, ui),
         reverb_card(&mut page, ui),
         orbit_card(&mut page, ui),
         loudness_card(&mut page, ui, pressed_db),
