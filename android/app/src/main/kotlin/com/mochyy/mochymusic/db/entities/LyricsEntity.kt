@@ -23,7 +23,7 @@ data class LyricsEntity(
         const val LYRICS_NOT_FOUND = "LYRICS_NOT_FOUND"
 
         // how long a song no source had lyrics for is left alone, long enough to spare the servers and short enough to pick up lyrics added later
-        const val MISS_KEPT_MS = 7L * 24 * 60 * 60 * 1000
+        const val MISS_KEPT_MS = 30L * 60 * 1000
 
         // a lookup's answer as a row, a "no lyrics" stamped with when it was asked
         fun fromLookup(id: String, lyrics: String, provider: String) = LyricsEntity(

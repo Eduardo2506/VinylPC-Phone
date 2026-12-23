@@ -170,14 +170,12 @@ constructor(
             // last-resort sources (such as auto-captions from a pack) only run when nothing else answered
             val (lastResort, regular) = providers.withIndex()
                 .partition { LyricsProviderRegistry.isLastResort(it.value.name) }
-            // ask the top provider first and stop as soon as a synced match lands, so fast hits never hit additional volunteer servers
             var candidates = fetchIndexed(mediaMetadata, regular.take(FIRST_WAVE))
             // picking parses every candidate's lyrics, so it runs off the main thread the player calls from
             var best = withContext(Dispatchers.Default) { pickBest(mediaMetadata, candidates, providers.size, orderFirst) }
-            for ((order, provider) in regular.drop(FIRST_WAVE)) {
+            for (wave in regular.drop(FIRST_WAVE).chunked(NEXT_WAVE)) {
                 if (isSettled(mediaMetadata, best)) break
-                val found = fetchCandidate(mediaMetadata, provider, order) ?: continue
-                candidates = candidates + found
+                candidates = candidates + fetchIndexed(mediaMetadata, wave)
                 best = withContext(Dispatchers.Default) { pickBest(mediaMetadata, candidates, providers.size, orderFirst) }
             }
             if (best == null && lastResort.isNotEmpty()) {
@@ -547,8 +545,8 @@ constructor(
         // the picked lyrics of the last songs, so going back to one doesn't ask anyone
         private const val BEST_CACHE_SIZE = 50
 
-        // ask the top provider first before touching secondary volunteer servers
-        private const val FIRST_WAVE = 1
+        private const val FIRST_WAVE = 4
+        private const val NEXT_WAVE = 3
 
         // caps simultaneous online lyrics waterfalls across background & foreground callers
         private const val MAX_CONCURRENT_LOOKUPS = 2
@@ -566,8 +564,7 @@ constructor(
         fun shouldCache(result: LyricsWithProvider): Boolean =
             result.provider != NoConnectionProvider && result.provider != NotReadyProvider
 
-        // one hung provider must not hold the whole lookup hostage, kept above the providers' own http timeouts since apple music alone allows 25s and it's the main source of duet tags
-        private const val ProviderTimeoutMs = 35_000L
+        private const val ProviderTimeoutMs = 9_000L
 
         // providers whose answer comes from this exact video and not a title search, so their language is the song's language
         private val LanguageReferenceProviders = setOf("YouTubeMusic", "YouTubeSubtitle")
