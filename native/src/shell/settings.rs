@@ -64,6 +64,7 @@ pub(crate) struct SettingsUi {
     pub headphones: super::settings_sound::HeadphonesUi,
     pub effects: super::effects::EffectsUi,
     pub stage: super::stage::StageUi,
+    pub mixer: super::mixer::MixerUi,
     pub eq: super::equalizer::EqualizerUi,
     // typing saves a moment after the last key, so each letter isn't a write to disk
     save_at: Option<f32>,
@@ -84,6 +85,7 @@ impl Default for SettingsUi {
             headphones: super::settings_sound::HeadphonesUi::default(),
             effects: super::effects::EffectsUi::default(),
             stage: super::stage::StageUi::default(),
+            mixer: super::mixer::MixerUi::default(),
             eq: super::equalizer::EqualizerUi::default(),
             save_at: None,
             phone_page: false,
@@ -710,6 +712,9 @@ fn render_audio_lab<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<
     if ui.clicked(id("fx-stage-open")) || ui.clicked(id("fx-stage-picture")) {
         shell.settings_ui.audio_lab_sub = Some("stage");
     }
+    if ui.clicked(id("fx-mixer-open")) || ui.clicked(id("fx-mixer-picture")) {
+        shell.settings_ui.audio_lab_sub = Some("mixer");
+    }
     if ui.clicked(id("alab-open-effects")) || ui.clicked(id("stage-back")) {
         shell.settings_ui.audio_lab_sub = Some("effects");
     }
@@ -724,6 +729,7 @@ fn render_audio_lab<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<
         Some("transition") => super::transition::render_transition(shell, ui, dirty),
         Some("effects") => super::effects::render_effects(shell, ui, dirty),
         Some("stage") => super::stage::render_stage(shell, ui, dirty),
+        Some("mixer") => super::mixer::render_mixer(shell, ui, dirty),
         _ => super::audio_menu::render_menu(shell, ui),
     }
 }

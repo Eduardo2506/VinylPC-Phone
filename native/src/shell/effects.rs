@@ -141,6 +141,7 @@ pub(super) fn active(settings: &AppSettings) -> Vec<(&'static str, &'static str)
     let moved = !same(speed_of(settings), 1.0) || (fx.keep_pitch && fx.semitones != 0.0);
     let all = [
         (super::stage::room_of(settings).on, "face-stage", "3D"),
+        (super::mixer::mix_of(settings).on, "face-mixer", "Mixer"),
         (fx.reverb.on, "face-reverb", "Reverb"),
         (fx.loudness.on, "face-loud", "Loudness"),
         (settings.normalize_volume, "face-norm", "Normalization"),
@@ -722,12 +723,13 @@ fn header<'a>(ui: &mut Ui, settings: &AppSettings, beat: Beat) -> El<'a> {
 }
 
 pub(super) fn listening(shell: &Shell) -> bool {
-    shell.settings_ui.open && shell.settings_ui.category == super::settings_prefs::Category::AudioLab && matches!(shell.settings_ui.audio_lab_sub, None | Some("effects" | "stage" | "eq"))
+    shell.settings_ui.open && shell.settings_ui.category == super::settings_prefs::Category::AudioLab && matches!(shell.settings_ui.audio_lab_sub, None | Some("effects" | "stage" | "eq" | "mixer"))
 }
 
 pub(super) fn render_effects<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'a> {
     ui.keep_moving();
     let beat = Beat::follow(ui, shell.player.theme_audio(), shell.playing() && shell.steer.is_none());
+    let mixer = super::mixer::meters_card(shell, ui, dirty);
     let (level, pressed_db) = (shell.player.volume(), shell.player.pressed_db());
     let mut page = Page { settings: &mut shell.settings, changed: false, beat };
     let back = back_button(ui, id("alab-back"), "Audio Lab");
@@ -736,6 +738,7 @@ pub(super) fn render_effects<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut boo
     *dirty |= std::mem::take(&mut page.changed);
     let cards = [
         stage_card(&mut page, ui),
+        mixer,
         reverb_card(&mut page, ui),
         orbit_card(&mut page, ui),
         loudness_card(&mut page, ui, pressed_db),
