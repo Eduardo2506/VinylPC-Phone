@@ -2,6 +2,7 @@
 
 mod decode;
 pub mod eq;
+pub mod fx;
 mod output;
 pub mod stream;
 
@@ -97,6 +98,7 @@ pub(crate) struct Shared {
     pub error: Mutex<Option<String>>,
     pub decoded: Mutex<DecodedMeta>,
     pub eq: eq::EqControl,
+    pub fx: fx::FxControl,
 }
 
 impl Default for Shared {
@@ -122,6 +124,7 @@ impl Default for Shared {
             error: Mutex::new(None),
             decoded: Mutex::new(DecodedMeta::default()),
             eq: eq::EqControl::default(),
+            fx: fx::FxControl::default(),
         }
     }
 }
@@ -168,6 +171,10 @@ impl Default for Player {
 }
 
 impl Player {
+    pub fn set_fx(&self, settings: fx::FxSettings) {
+        self.shared.fx.set(settings);
+    }
+
     pub fn set_playback_rate(&self, rate: f32) {
         let rate = if rate.is_finite() { rate.clamp(0.5, 2.0) } else { 1.0 };
         self.shared.playback_rate.store(rate.to_bits(), Ordering::Relaxed);

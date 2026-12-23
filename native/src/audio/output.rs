@@ -86,6 +86,7 @@ fn open_on(device: &cpal::Device, shared: Arc<Shared>, make_ring: &mut impl FnMu
     let mut level = 0.0f32;
     let mut gain = 1.0f32;
     let mut equalizer = super::eq::Equalizer::new(rate, channels);
+    let mut effects = super::fx::Effects::new(rate, channels);
     // frames taken out of the ring since it was made, played or dropped, matching the decoder's count of frames put in
     let mut consumed: u64 = 0;
     let mut source_phase = 0.0_f64;
@@ -109,6 +110,7 @@ fn open_on(device: &cpal::Device, shared: Arc<Shared>, make_ring: &mut impl FnMu
             consumed += (queued / ch) as u64;
             shared.played.store(0, Ordering::Release);
             source_phase = 0.0;
+            effects.clear();
             shared.flush.store(false, Ordering::Release);
         }
         let frames = out.len() / ch;
@@ -176,6 +178,7 @@ fn open_on(device: &cpal::Device, shared: Arc<Shared>, make_ring: &mut impl FnMu
             chunk.commit(taken as usize * ch);
         }
         equalizer.process(&shared.eq, &mut out[..n]);
+        effects.process(&shared.fx, &mut out[..n]);
         out[n..].fill(0.0);
         gain = target_gain;
         // the next song starts somewhere in these frames, and from there on the position counts it

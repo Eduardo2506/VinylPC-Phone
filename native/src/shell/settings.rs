@@ -64,6 +64,7 @@ pub(crate) struct SettingsUi {
     pub audio_lab_sub: Option<&'static str>,
     pub devices: devices::DevicesUi,
     pub integrations: IntegrationsUi,
+    pub headphones: super::settings_sound::HeadphonesUi,
     // typing saves a moment after the last key, so each letter isn't a write to disk
     save_at: Option<f32>,
     // on a phone the list of categories shows first and a tap opens one, and once settings cover the screen the page under them rests
@@ -80,6 +81,7 @@ impl Default for SettingsUi {
             audio_lab_sub: None,
             devices: devices::DevicesUi::default(),
             integrations: IntegrationsUi::default(),
+            headphones: super::settings_sound::HeadphonesUi::default(),
             save_at: None,
             phone_page: false,
             phone_covers: false,
@@ -695,6 +697,14 @@ fn bento_toggle_card<'a>(
     (bento_card_frame(me, h, false, motif, tint, inner), flipped)
 }
 
+fn bento_open_card<'a>(ui: &mut Ui, me: Id, icon_name: &'static str, title: &'static str, line: String, on: bool, tint: Color) -> El<'a> {
+    let lit = hover(ui, me);
+    let state = row().gap(7.0).align_center().child_if(on, || div().size(6.0, 6.0).radius(3.0).bg(GREEN)).child(icon("chevron", 14.0, TEXT_SECONDARY));
+    let head = row().w_full().justify_between().align_center().child(bento_badge(icon_name)).child(state);
+    let words = col().w_full().min_w(0.0).gap(2.0).child(text(title, bold(15.0, TEXT).lines(1))).child(text_raw(line, font(12.0, TEXT_SECONDARY).lines(1)));
+    bento_card_frame(me, lit, on, BentoMotif::Grid, tint, col().w_full().min_h(112.0).p(16.0).gap(14.0).justify_between().child(head).child(words))
+}
+
 // audio lab, with the 2-column bento hub, the equalizer, transition and audio quality
 
 fn render_audio_lab<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'a> {
@@ -710,11 +720,19 @@ fn render_audio_lab<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<
     if ui.clicked(id("alab-open-transition")) {
         shell.settings_ui.audio_lab_sub = Some("transition");
     }
+    if ui.clicked(id("alab-open-effects")) {
+        shell.settings_ui.audio_lab_sub = Some("effects");
+    }
+    if ui.clicked(id("alab-open-headphones")) {
+        shell.settings_ui.audio_lab_sub = Some("headphones");
+    }
 
     match shell.settings_ui.audio_lab_sub {
         Some("eq") => render_equalizer(shell, ui, dirty),
         Some("quality") => render_audio_quality(shell, ui, dirty),
         Some("transition") => render_transition_page(shell, ui, dirty),
+        Some("effects") => super::settings_sound::render_effects(shell, ui, dirty),
+        Some("headphones") => super::settings_sound::render_headphones(shell, ui, dirty),
         _ => {
             let eq = build_eq_settings(&shell.settings);
             let eq_on = eq.enabled;
@@ -893,11 +911,21 @@ fn render_audio_lab<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<
                 *dirty = true;
             }
 
+            let effects = super::settings_sound::effects_line(&shell.settings);
+            let fx_on = effects.is_some();
+            let fx_line = effects.unwrap_or_else(|| tr("Reverb, 8D audio and pitch".into()).into_owned());
+            let fx_card = bento_open_card(ui, id("alab-open-effects"), "sparkles", "Effects", fx_line, fx_on, MOTIF_ROSE);
+            let model = super::settings_sound::headphone_profile(&shell.settings).map(|p| p.name);
+            let hp_on = model.is_some() && super::settings_sound::headphones_on(&shell.settings);
+            let hp_line = model.unwrap_or_else(|| tr("Sound tuned to your model".into()).into_owned());
+            let hp_card = bento_open_card(ui, id("alab-open-headphones"), "music", "Headphones", hp_line, hp_on, MOTIF_SLATE);
+
             col()
                 .w_full()
                 .gap(12.0)
                 .child(page_title("Audio Lab"))
                 .child(bento_row(shell.phone, eq_card, tr_card))
+                .child(bento_row(shell.phone, fx_card, hp_card))
                 .child(bento_row(shell.phone, q_card, norm_card))
         }
     }

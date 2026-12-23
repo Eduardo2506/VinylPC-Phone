@@ -35,6 +35,7 @@ mod module_pages;
 mod module_motion;
 mod module_editor;
 mod settings_prefs;
+mod settings_sound;
 mod playlist_form;
 mod playlist_import;
 mod sheet;
@@ -437,6 +438,8 @@ impl Shell {
             match (target, s) {
                 (settings_prefs::Category::AudioLab, "eq") => self.settings_ui.audio_lab_sub = Some("eq"),
                 (settings_prefs::Category::AudioLab, "quality") => self.settings_ui.audio_lab_sub = Some("quality"),
+                (settings_prefs::Category::AudioLab, "effects") => self.settings_ui.audio_lab_sub = Some("effects"),
+                (settings_prefs::Category::AudioLab, "headphones") => self.settings_ui.audio_lab_sub = Some("headphones"),
                 (settings_prefs::Category::AudioLab, "transition") => self.settings_ui.audio_lab_sub = Some("transition"),
                 (settings_prefs::Category::Modules, page) => {
                     self.modules.theme_page = self.theme.module_id().map(|module| (module.to_owned(), page.to_owned()));
@@ -496,7 +499,8 @@ impl Shell {
     pub(crate) fn apply_settings(&mut self) {
         crate::i18n::set_choice(settings_prefs::language(&self.settings));
         romanize::HANGUL.store(settings_prefs::hangul_readings(&self.settings), std::sync::atomic::Ordering::Relaxed);
-        self.player.set_eq(settings_prefs::build_eq_settings(&self.settings));
+        self.player.set_eq(settings_sound::build_sound_eq(&self.settings));
+        self.player.set_fx(settings_sound::build_fx(&self.settings));
         self.player.set_crossfade(settings_prefs::crossfade_secs(&self.settings));
         self.player.set_playback_rate(settings_prefs::pref_f32(&self.settings, &["playback", "speed"], 1.0));
         self.player.set_output(play_on::picked_output(self));
@@ -860,6 +864,8 @@ impl Shell {
                 self.modules.list = list;
             }
             Reply::ModuleCatalog(result) => self.modules.accept_catalog(result),
+            Reply::Headphones(result) => self.headphones_arrived(result),
+            Reply::HeadphoneProfile(result) => self.headphone_profile_arrived(result),
             Reply::McpStatus(status) => {
                 self.mcp_status = status;
             }

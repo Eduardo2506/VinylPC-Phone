@@ -1,5 +1,6 @@
 // everything vinyl knows that isn't drawing
 
+pub mod headphones;
 pub mod import;
 pub mod integrations;
 pub mod library;
