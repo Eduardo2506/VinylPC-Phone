@@ -2,7 +2,8 @@
 
 use super::cover_fade;
 use super::player_square::{self, Card};
-use super::settings_prefs::{animations_enabled, blur_enabled, element_blur_enabled, high_bloom_enabled, romanize_enabled, square_player};
+use super::player_turntable::{self, Deck};
+use super::settings_prefs::{animations_enabled, blur_enabled, element_blur_enabled, high_bloom_enabled, player_style, romanize_enabled, PlayerStyle};
 use super::{lyrics, queue, volume, Shell};
 use crate::gfx::{Backdrop, Color, Edge, Fill, ImageId, Layer, Mask, Rect, Scene, TextSystem};
 use crate::theme::{bold, font, ACCENT, ACCENT_INK, BORDER_GLASS, GLASS_BLUR, GLASS_SATURATION, GLASS_TINT, SURFACE, SURFACE_HOVER, TEXT};
@@ -219,11 +220,17 @@ fn content(shell: &mut Shell, ui: &mut Ui, scene: &mut Scene, text_system: &mut 
 
     // auto-hide transport buttons until hovered over the bottom-left player area (or paused/menu open), gliding the title & seek bar down cleanly when hidden
     let cw = w * COVER_FRAC;
-    let square = square_player(&shell.settings);
+    let style = player_style(&shell.settings);
+    let square = style != PlayerStyle::Edge;
     let card = Card::new(w, h);
+    let deck = Deck::new(w, h);
     let pointer = ui.input.pointer;
     shell.fp_last_pointer = pointer;
-    let hovering_player = pointer.is_some_and(|(x, y)| if square { card.near_info(x, y) } else { x < cw && y > h * 0.62 });
+    let hovering_player = pointer.is_some_and(|(x, y)| match style {
+        PlayerStyle::Square => card.near_info(x, y),
+        PlayerStyle::Turntable => deck.near(x),
+        PlayerStyle::Edge => x < cw && y > h * 0.62,
+    });
     let hovering_corners = pointer.is_some_and(|(x, y)| {
         (x > w - 220.0 && y > h - 240.0)
             || (x > w - 160.0 && y < 100.0)
@@ -291,10 +298,10 @@ fn content(shell: &mut Shell, ui: &mut Ui, scene: &mut Scene, text_system: &mut 
 
     super::module_theme::player(shell, scene, full, &url, time);
     let stage = Stage { w, h, url: &url, song, anim, yt_active, yt_fade, edge_left, edge_bottom, controls_vis };
-    if square {
-        player_square::draw(shell, ui, scene, text_system, &stage, &card);
-    } else {
-        dissolve_column(shell, ui, scene, text_system, &stage);
+    match style {
+        PlayerStyle::Square => player_square::draw(shell, ui, scene, text_system, &stage, &card),
+        PlayerStyle::Turntable => player_turntable::draw(shell, ui, scene, text_system, &stage, &deck),
+        PlayerStyle::Edge => dissolve_column(shell, ui, scene, text_system, &stage),
     }
     super::module_theme::decorations(shell, scene, full, anim);
 

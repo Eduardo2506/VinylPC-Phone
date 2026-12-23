@@ -1,0 +1,64 @@
+uniform float2 resolution;
+uniform float radius;
+uniform float label;
+uniform float unit;
+
+float hash(float i) {
+    return fract(sin(i * 12.9898 + 78.233) * 43758.547);
+}
+
+float music(float i) {
+    float fine = hash(i);
+    float slow = 0.5 + 0.5 * sin(i * 0.23 + 1.7 * sin(i * 0.043));
+    return min(0.04 + 0.18 * fine * fine + 0.14 * slow, 0.4);
+}
+
+float stripe(float at, float middle, float wide) {
+    return clamp(wide * 0.5 + 0.5 - abs(at - middle), 0.0, 1.0);
+}
+
+float lighter(float v, float a) {
+    return v + (1.0 - v) * a;
+}
+
+float gap(float v, float at, float middle, float wide, float side) {
+    float dark = v * (1.0 - 0.42 * stripe(at, middle, wide));
+    return lighter(dark, 0.16 * pow(side, 140.0) * stripe(at, middle, wide * 0.55));
+}
+
+half4 main(float2 p) {
+    float2 d = p - resolution * 0.5;
+    float far = length(d);
+    float f = far / radius;
+    float side = abs(d.x) / max(far, 0.001);
+    float runout = label + 0.055;
+    float rim = 0.972;
+    float v = 0.036;
+
+    if (f > runout && f < rim) {
+        v = lighter(v, 0.012 + 0.188 * pow(side, 5.0));
+        float count = clamp((rim - runout) * radius / (2.4 * unit), 12.0, 200.0);
+        float i = (f - runout) / (rim - runout) * count;
+        v *= 1.0 - mix(music(floor(i)), music(floor(i) + 1.0), fract(i));
+        float groove = fract(far / max(3.0, 1.2 * unit));
+        v *= 1.0 - 0.14 * (1.0 - abs(groove * 2.0 - 1.0));
+        float wide = max(1.5, radius * 0.0045);
+        v = gap(v, far, 0.665 * radius, wide, side);
+        v = gap(v, far, 0.745 * radius, wide, side);
+        v = gap(v, far, 0.83 * radius, wide, side);
+        v = gap(v, far, 0.905 * radius, wide, side);
+    } else if (f <= runout) {
+        v = lighter(v, 0.06 * pow(side, 90.0));
+    } else {
+        v = lighter(v, 0.07 * pow(side, 5.0));
+    }
+    v *= 1.0 - 0.45 * stripe(far, runout * radius, max(1.0, radius * 0.003));
+    v = lighter(v, (0.04 + 0.28 * pow(side, 12.0)) * stripe(far, 0.991 * radius, max(1.0, radius * 0.0035)));
+    v *= 1.0 - 0.5 * stripe(far, radius - 0.75, 1.5);
+
+    float disc = clamp(radius - far + 0.5, 0.0, 1.0);
+    float below = length(d - float2(0.0, radius * 0.035)) / (radius * 1.09);
+    float shade = 0.55 * clamp((1.0 - below) / 0.14, 0.0, 1.0);
+    float shown = v * disc;
+    return half4(shown, shown, shown * 1.02, disc + shade * (1.0 - disc));
+}

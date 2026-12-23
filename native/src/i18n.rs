@@ -655,6 +655,7 @@ const PT_BR_PATTERNS: &[(&str, &str)] = &[
 // ==================== TRANSLATION TABLES ====================
 
 const KO: &[(&str, &str)] = &[
+    ("Turntable", "턴테이블"),
     ("Turned off", "꺼짐"),
     ("Relaxed", "편안하게"),
     ("Slight", "약하게"),
@@ -1545,6 +1546,7 @@ const KO: &[(&str, &str)] = &[
 ];
 
 const ES: &[(&str, &str)] = &[
+    ("Turntable", "Tocadiscos"),
     ("Turned off", "Apagado"),
     ("Relaxed", "Relax"),
     ("Slight", "Ligero"),
@@ -2775,6 +2777,7 @@ const ES: &[(&str, &str)] = &[
 ];
 
 const FR: &[(&str, &str)] = &[
+    ("Turntable", "Platine vinyle"),
     ("Turned off", "Désactivé"),
     ("Relaxed", "Détente"),
     ("Slight", "Léger"),
@@ -3665,6 +3668,7 @@ const FR: &[(&str, &str)] = &[
 ];
 
 const PT_BR: &[(&str, &str)] = &[
+    ("Turntable", "Toca-discos"),
     ("Turned off", "Desligado"),
     ("Relaxed", "Relax"),
     ("Slight", "Leve"),

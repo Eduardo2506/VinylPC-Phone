@@ -115,7 +115,7 @@ pub(crate) const SEARCH_INDEX: &[SearchEntry] = &[
     SearchEntry { title: "Autoplay", keywords: "endless radio infinite continue", cat: Category::Playback, sub: None },
     SearchEntry { title: "Crossfade", keywords: "transition gapless fade blend mix audio lab", cat: Category::AudioLab, sub: Some("transition") },
     SearchEntry { title: "Lyrics source", keywords: "provider auto apple musixmatch lrclib", cat: Category::NowPlaying, sub: None },
-    SearchEntry { title: "Player style", keywords: "square cover edge full player look lyrics fade estilo del reproductor cuadrado de borde a borde", cat: Category::NowPlaying, sub: None },
+    SearchEntry { title: "Player style", keywords: "turntable vinyl record disc tocadiscos disco square cover edge full player look lyrics fade estilo del reproductor cuadrado de borde a borde", cat: Category::NowPlaying, sub: None },
     SearchEntry { title: "Discord", keywords: "rich presence status rpc", cat: Category::Integrations, sub: Some("discord") },
     SearchEntry { title: "Last.fm", keywords: "scrobble lastfm audioscrobbler", cat: Category::Integrations, sub: Some("lastfm") },
     SearchEntry { title: "ListenBrainz", keywords: "scrobble listenbrainz", cat: Category::Integrations, sub: Some("listenbrainz") },
@@ -228,6 +228,33 @@ pub(crate) fn language(s: &AppSettings) -> &str {
 
 pub(crate) fn romanize_enabled(s: &AppSettings) -> bool {
     pref_bool(s, &["nowPlaying", "romanizeLyrics"], true)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PlayerStyle {
+    Square,
+    Edge,
+    Turntable,
+}
+
+pub(crate) fn player_style(s: &AppSettings) -> PlayerStyle {
+    if pref_str(s, &["nowPlaying", "playerStyle"], "") == "turntable" {
+        PlayerStyle::Turntable
+    } else if square_player(s) {
+        PlayerStyle::Square
+    } else {
+        PlayerStyle::Edge
+    }
+}
+
+pub(crate) fn set_player_style(s: &mut AppSettings, style: PlayerStyle) {
+    let name = match style {
+        PlayerStyle::Square => "square",
+        PlayerStyle::Edge => "edge",
+        PlayerStyle::Turntable => "turntable",
+    };
+    set_pref(s, &["nowPlaying", "squarePlayer"], json!(style != PlayerStyle::Edge));
+    set_pref(s, &["nowPlaying", "playerStyle"], json!(name));
 }
 
 // the full player's cover as a square card with softly fading lyrics, hardcoded default unless toggled off
@@ -419,6 +446,16 @@ mod tests {
         assert_eq!(num.len(), 11);
         assert!(num.chars().all(|c| c.is_ascii_digit()));
         assert!(!ensure_profile_card_meta(&mut s));
+    }
+
+    #[test]
+    fn each_player_style_is_remembered() {
+        let mut s = AppSettings::default();
+        assert_eq!(player_style(&s), PlayerStyle::Square);
+        for style in [PlayerStyle::Turntable, PlayerStyle::Edge, PlayerStyle::Turntable, PlayerStyle::Square] {
+            set_player_style(&mut s, style);
+            assert_eq!(player_style(&s), style);
+        }
     }
 
     #[test]
