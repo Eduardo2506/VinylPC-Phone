@@ -170,7 +170,7 @@ pub(crate) fn activity(settings: &AppSettings, song: &SongItem, position: f64, d
 }
 
 pub(crate) const DISCORD_APP: &str = "1585187223601414189";
-const DISCORD_BADGE: &str = "https://raw.githubusercontent.com/Eduardo2506/VinylPC-Phone/main/android/assets/discord/v1/vinyl_disc.png";
+const DISCORD_BADGE: &str = "https://raw.githubusercontent.com/Eduardo2506/VinylPC-Phone/main/android/assets/discord/v1/vinyl_badge.png";
 
 pub(crate) fn scrobbling_on(settings: &AppSettings) -> bool {
     pref_bool(settings, &["integrations", "scrobble"], true)

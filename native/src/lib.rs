@@ -21,6 +21,8 @@ mod pages;
 mod shell;
 #[cfg(target_os = "windows")]
 mod smtc;
+#[cfg(target_os = "windows")]
+mod thumb_bar;
 #[cfg(windows)]
 mod spotify_window;
 mod system;
@@ -1975,6 +1977,11 @@ fn headless(args: &[String], gpu_prefs: &gfx::GpuPrefs) -> Result<(), String> {
     // --scroll-collection moves the song list of an album or playlist page opened with --open-playlist
     ui.scroll_to(ui::id("collection-rows"), number("--scroll-collection", 0.0));
     draw(&mut ui, &mut shell, time - 1.0);
+    if flag("--press") {
+        ui.pointer_button(true);
+        draw(&mut ui, &mut shell, time - 0.5);
+        ui.input.pointer = pair("--drag-to").or(ui.input.pointer);
+    }
     draw(&mut ui, &mut shell, time);
 
     if let Some(n) = value("--bench").and_then(|v| v.parse::<u32>().ok()) {

@@ -50,6 +50,29 @@ fn squash_curve(t: f32) -> f32 {
     x * x * (1.2 - 0.2 * x)
 }
 
+#[derive(Clone, Copy, Default)]
+struct Landing {
+    at: f64,
+    duration: f64,
+    until: f32,
+}
+
+const LANDING_SECS: f32 = 1.5;
+
+pub fn scrubbed(ui: &mut Ui, me: Id, position: f64, duration: f64) -> f64 {
+    let (time, share) = (ui.time(), ui.scrub_fraction(me).filter(|_| duration > 0.0));
+    let landing = ui.memory::<Landing>(sub(me, 9));
+    if let Some(share) = share {
+        *landing = Landing { at: f64::from(share) * duration, duration, until: time + LANDING_SECS };
+        return landing.at;
+    }
+    if time < landing.until && landing.duration == duration && (position - landing.at).abs() > 1.0 {
+        return landing.at;
+    }
+    landing.until = 0.0;
+    position
+}
+
 // the play or pause glyph, size wide by tall, squashing and springing whenever playing flips
 pub fn play_glyph<'a>(ui: &mut Ui, me: Id, playing: bool, size: (f32, f32), color: Color) -> El<'a> {
     let (now, dt) = (ui.time(), ui.dt());

@@ -6,6 +6,7 @@ use souvlaki::{MediaControlEvent, MediaPosition, SeekDirection};
 
 use super::Shell;
 use crate::smtc::{Playback, SmtcService, Track};
+use crate::thumb_bar::{Look, Press, ThumbBar};
 
 // how close a seek has to land before the player's own position is trusted again
 const SEEK_SETTLE: f64 = 1.2;
@@ -17,6 +18,7 @@ const SEEK_STEP: f64 = 10.0;
 #[derive(Default)]
 pub(crate) struct SmtcState {
     service: Option<SmtcService>,
+    thumbs: Option<ThumbBar>,
     last_sent: Option<Published>,
     // where a seek is heading, shown until the player catches up so windows' bar doesn't snap back
     seek_hold: Option<(f64, Instant)>,
@@ -45,11 +47,22 @@ enum Playing {
 impl Shell {
     pub fn start_smtc(&mut self, hwnd: Option<*mut std::ffi::c_void>) {
         self.smtc.service = hwnd.and_then(|hwnd| SmtcService::start(hwnd, self.wake.clone()));
+        self.smtc.thumbs = hwnd.and_then(|hwnd| ThumbBar::start(hwnd, self.wake.clone()));
         self.sync_smtc();
     }
 
     // runs what windows' media controls asked for since the last frame
     pub(crate) fn poll_smtc(&mut self) {
+        let presses = self.smtc.thumbs.as_mut().map(ThumbBar::presses).unwrap_or_default();
+        for press in presses {
+            match press {
+                _ if self.profiles.gate => {}
+                Press::Like => self.toggle_like(),
+                Press::Previous => self.previous(),
+                Press::Play => self.toggle_play(),
+                Press::Next => self.next(),
+            }
+        }
         let Some(service) = self.smtc.service.as_ref() else { return };
         let events = service.events();
         for event in events {
@@ -79,6 +92,10 @@ impl Shell {
 
     // sends windows what it should show, only when something really changed
     pub(crate) fn sync_smtc(&mut self) {
+        let look = Look { song: self.current.is_some() && !self.profiles.gate, playing: self.playing(), liked: self.current_liked() };
+        if let Some(thumbs) = &mut self.smtc.thumbs {
+            thumbs.show(look);
+        }
         if self.smtc.service.is_none() {
             return;
         }

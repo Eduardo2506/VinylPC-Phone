@@ -7,7 +7,7 @@ use super::settings_prefs::{animations_enabled, blur_enabled, element_blur_enabl
 use super::{lyrics, queue, volume, Shell};
 use crate::gfx::{Backdrop, Color, Edge, Fill, ImageId, Layer, Mask, Rect, Scene, TextSystem};
 use crate::theme::{bold, font, ACCENT, ACCENT_INK, BORDER_GLASS, GLASS_BLUR, GLASS_SATURATION, GLASS_TINT, SURFACE, SURFACE_HOVER, TEXT};
-use crate::transport::{play_glyph, skip_glyph};
+use crate::transport::{play_glyph, scrubbed, skip_glyph};
 use crate::ui::{col, div, icon, id, row, sub, text, Curve, El, Id, Ui};
 use crate::video::VideoEdgeColors;
 use crate::widgets::{bounce, hover};
@@ -557,7 +557,8 @@ fn info_block<'a>(shell: &mut Shell, ui: &mut Ui, cw: f32, h: f32, controls_vis:
     };
     let pad_x = (cw * 0.11).clamp(36.0, 96.0);
     let title_size = (cw * 0.042).clamp(22.0, 34.0);
-    let (position, duration) = (shell.position(), shell.duration());
+    let duration = shell.duration();
+    let position = scrubbed(ui, id("fp-seek"), shell.position(), duration);
     let progress = if duration > 0.0 { (position / duration) as f32 } else { 0.0 };
 
     let line = seek_line(shell, ui, progress);
@@ -605,7 +606,6 @@ fn info_block<'a>(shell: &mut Shell, ui: &mut Ui, cw: f32, h: f32, controls_vis:
 // the seek line, thicker under the pointer and clicked anywhere along it to jump there
 pub(super) fn seek_line<'a>(shell: &Shell, ui: &mut Ui, progress: f32) -> El<'a> {
     let seek = id("fp-seek");
-    let progress = ui.scrub_fraction(seek).unwrap_or(progress);
     let thick = 4.0 + 2.0 * hover(ui, seek);
     let url = shell.current.as_ref().map(|song| shell.backend.downloads.song_cover(song)).unwrap_or_default();
     let accent = super::module_theme::accent(shell, &url);

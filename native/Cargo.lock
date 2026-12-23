@@ -5790,6 +5790,7 @@ dependencies = [
  "vinyl-core",
  "wgpu",
  "whoami",
+ "windows",
  "winit",
  "winresource",
  "wry",

@@ -6,7 +6,7 @@ use crate::gfx::{Color, Rect, Scene, TextSystem};
 use crate::theme::{
     font, ACCENT, ACCENT_INK, BORDER_SUBTLE, PANEL, PANEL_RADIUS, PILL_ACTIVE, SURFACE, SURFACE_HOVER, TEXT, TEXT_SECONDARY, TEXT_TERTIARY,
 };
-use crate::transport::{play_glyph, skip_glyph};
+use crate::transport::{play_glyph, scrubbed, skip_glyph};
 use crate::ui::{col, div, icon, id, paint, row, text_raw, El, Id, Ui};
 use crate::widgets::{bounce, hover};
 
@@ -119,18 +119,22 @@ pub(super) fn draw(shell: &mut Shell, ui: &mut Ui, scene: &mut Scene, text_syste
         .child(mode_button(ui, id("pill-repeat"), if shell.repeat == 1 { "repeatOne" } else { "repeat" }, 28.0, shell.repeat != 0, false));
 
     let duration = shell.duration();
-    let position = shell.position();
-    let progress = if duration > 0.0 { (position / duration) as f32 } else { 0.0 };
     let seek = id("pill-seek");
+    let position = scrubbed(ui, seek, shell.position(), duration);
+    let progress = if duration > 0.0 { (position / duration) as f32 } else { 0.0 };
     let seek_lit = hover(ui, seek).max(if ui.dragging(seek) { 1.0 } else { 0.0 });
     let thick = 3.0 + 2.0 * seek_lit;
-    let rail = div()
-        .absolute(Some((14.0 - thick) * 0.5), Some(0.0), None, Some(0.0))
-        .h(thick)
-        .radius(thick * 0.5)
-        .bg(Color::WHITE.with_alpha(0.14))
-        .clip()
-        .child(div().absolute(Some(0.0), None, Some(0.0), Some(0.0)).w_pct(progress.clamp(0.0, 1.0)).bg(Color::WHITE.with_alpha(0.92)));
+    let share = progress.clamp(0.0, 1.0);
+    let rail = paint(move |p, r| {
+        let (y, end) = (r.y + r.h * 0.5, r.x + r.w * share);
+        p.scene.fill(Rect::new(r.x, y - thick * 0.5, r.w, thick), thick * 0.5, Color::WHITE.with_alpha(0.14));
+        p.scene.fill(Rect::new(r.x, y - thick * 0.5, r.w * share, thick), thick * 0.5, Color::WHITE.with_alpha(0.92));
+        if seek_lit > 0.01 {
+            let knob = 5.5 * seek_lit;
+            p.scene.fill(Rect::new(end - knob, y - knob, knob * 2.0, knob * 2.0), knob, Color::WHITE);
+        }
+    })
+    .absolute(Some(0.0), Some(0.0), Some(0.0), Some(0.0));
     let seek_bar = div().id(seek).grow(1.0).min_w(60.0).h(14.0).child(rail);
 
     let time_pos = if has_song { clock(position) } else { "0:00".to_string() };
