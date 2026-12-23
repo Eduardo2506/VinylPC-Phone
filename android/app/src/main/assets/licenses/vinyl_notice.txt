@@ -1,0 +1,11 @@
+Vinyl
+Copyright (C) 2026 Eduardo2506
+
+Vinyl es una versión modificada en 2026 de Mochy Music, Copyright (C) realidkroo y colaboradores,
+https://github.com/realidkroo/Mochy-Music, que a su vez parte de ViviMusic (vivizzz007) y de
+Metrolist (Mostafa Alagamy).
+
+Es software libre: puedes redistribuirlo y modificarlo según la Licencia Pública General de GNU,
+versión 3, cuyo texto completo aparece a continuación. Se distribuye SIN NINGUNA GARANTÍA.
+
+Código fuente: https://github.com/Eduardo2506/VinylPC-Phone

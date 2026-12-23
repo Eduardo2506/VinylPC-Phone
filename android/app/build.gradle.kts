@@ -126,7 +126,7 @@ extensions.configure<ApplicationExtension> {
 
         // the discord app mochy signs in throught, discord sends the login back to the discord callback so the manifest needs the id too, and without one the discord page says so instead of opening a login that can't come back
         val discordClientId = localProperties.getProperty("DISCORD_CLIENT_ID")
-            ?: System.getenv("DISCORD_CLIENT_ID") ?: ""
+            ?: System.getenv("DISCORD_CLIENT_ID") ?: providers.gradleProperty("DISCORD_CLIENT_ID").orNull.orEmpty()
         buildConfigField("String", "DISCORD_CLIENT_ID", "\"$discordClientId\"")
         manifestPlaceholders["discordRedirectScheme"] =
             if (discordClientId.isNotBlank()) "discord-$discordClientId" else "mochy-discord-unset"

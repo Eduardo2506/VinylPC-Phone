@@ -86,12 +86,6 @@ fun ModuleCategoryScreen(navController: NavController, category: ModuleCategory,
     var sorting by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<ModuleEntry?>(null) }
     var removingPack by remember { mutableStateOf<InstalledPackInfo?>(null) }
-    val findMore = {
-        overlay.showFindModulesSheet(
-            viewModel = viewModel,
-            onOpenSecurity = { navController.navigate(com.mochyy.mochymusic.ui.screens.settings.SecuritySettingsRoute) },
-        ) { id -> navController.navigate(moduleRoute(id)) }
-    }
     // an integration opens on its manage page, everything else on its module page
     val open: (ModuleEntry) -> Unit = { entry ->
         navController.navigate(if (SlotCandidates.integration(entry.module) != null) integrationManageRoute(entry.id) else moduleRoute(entry.id))
@@ -125,8 +119,6 @@ fun ModuleCategoryScreen(navController: NavController, category: ModuleCategory,
         BackHandler(enabled = sorting) { sorting = false }
         if (category == ModuleCategory.Packs) {
             PackShelf(packs, entries, viewModel, onOpen = open, onRemove = { removingPack = it })
-            Spacer(Modifier.height(12.dp))
-            DashedSlot(stringResource(R.string.byos_import_pack), onClick = findMore, compact = packs.isNotEmpty())
         } else {
             if (rowChoices.size > 1) {
                 // runs out to the screen's edges, so a swipe never cuts a capsule off at the page's margin
@@ -171,9 +163,7 @@ fun ModuleCategoryScreen(navController: NavController, category: ModuleCategory,
                 }
                 Spacer(Modifier.height(14.dp))
             }
-            if (shelf.isEmpty()) {
-                DashedSlot(stringResource(R.string.shelf_empty), onClick = findMore)
-            } else {
+            if (shelf.isNotEmpty()) {
                 ModuleList(
                     sorted,
                     onOpen = open,
@@ -185,8 +175,6 @@ fun ModuleCategoryScreen(navController: NavController, category: ModuleCategory,
                     onStartSorting = { if (sort == ShelfSort.Yours) sorting = true },
                     canSort = sort == ShelfSort.Yours,
                 )
-                Spacer(Modifier.height(12.dp))
-                DashedSlot(stringResource(R.string.modules_add_more), onClick = findMore, compact = true)
             }
         }
         Spacer(Modifier.height(120.dp))

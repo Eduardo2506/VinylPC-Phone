@@ -1484,18 +1484,14 @@ private fun DeveloperCard(onClick: () -> Unit) {
             .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 16.dp),
     ) {
-        // room for every face at rest, 42% of a face apart; pressed they fan out smoothly
-        Box(Modifier.size(width = face + face * 0.42f * (DevPeople.size - 1), height = face)) {
-            DevPeople.forEachIndexed { i, person ->
-                DevAvatar(
-                    person,
-                    Modifier
-                        .size(face)
-                        .graphicsLayer { translationX = i * face.toPx() * (0.42f + 0.32f * spreadState.value) }
-                        .border(1.5.dp, PageCard, CircleShape),
-                )
-            }
-        }
+        coil3.compose.AsyncImage(
+            model = "https://github.com/Eduardo2506.png?size=160",
+            contentDescription = null,
+            modifier = Modifier
+                .size(face)
+                .graphicsLayer { scaleX = 1f + 0.08f * spreadState.value; scaleY = scaleX }
+                .clip(CircleShape),
+        )
         Spacer(Modifier.width(14.dp))
         Text(
             text = stringResource(R.string.profile_app_info_contributors),
