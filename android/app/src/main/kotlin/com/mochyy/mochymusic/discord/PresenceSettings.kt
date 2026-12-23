@@ -25,6 +25,7 @@ import com.mochyy.mochymusic.constants.DiscordSpinFpsKey
 import com.mochyy.mochymusic.constants.DiscordSpinSecondsKey
 import com.mochyy.mochymusic.constants.DiscordStateKey
 import com.mochyy.mochymusic.constants.EnableDiscordRPCKey
+import java.util.Locale
 
 /** The line Discord writes above the status: "Listening to ..." or "Playing ...". */
 enum class PresenceKind(val prefValue: String, val label: String, val discordType: Int) {
@@ -74,20 +75,33 @@ enum class PresenceButtonTarget(val label: String, @DrawableRes val icon: Int) {
 
 data class PresenceButton(val text: String, val target: PresenceButtonTarget)
 
+private const val OldName = "{artist} on {app}"
+
+private fun buttonWords(text: String): String =
+    if (Locale.getDefault().language != "es") {
+        text
+    } else {
+        when (text) {
+            "See on YouTube Music" -> "Ver en YouTube Music"
+            "Search on Spotify" -> "Buscar en Spotify"
+            else -> text
+        }
+    }
+
 // everything the user set on the discord page, text can use the placeholders in the presence text and an empty one leaves that line off
 data class PresenceSettings(
     val enabled: Boolean = true,
     val kind: PresenceKind = PresenceKind.LISTENING,
     val refreshSeconds: Int = DefaultRefreshSeconds,
-    val name: String = "{artist} on {app}",
+    val name: String = "{app}",
     val details: String = "{name}",
     val state: String = "{artist}",
     val largeText: String = "",
-    val smallText: String = "{quality}",
+    val smallText: String = "{app}",
     val largeImage: PresenceImage = PresenceImage.ARTWORK,
-    val smallImage: PresenceImage = PresenceImage.PLAYBACK_STATUS,
-    val button1: PresenceButton = PresenceButton("See on YouTube Music", PresenceButtonTarget.YOUTUBE_MUSIC),
-    val button2: PresenceButton = PresenceButton("Search on Spotify", PresenceButtonTarget.SPOTIFY),
+    val smallImage: PresenceImage = PresenceImage.APP_LOGO,
+    val button1: PresenceButton = PresenceButton(buttonWords("See on YouTube Music"), PresenceButtonTarget.YOUTUBE_MUSIC),
+    val button2: PresenceButton = PresenceButton(buttonWords("Search on Spotify"), PresenceButtonTarget.SPOTIFY),
     /** how long one full turn of the rotating artwork takes */
     val spinSeconds: Int = DefaultSpinSeconds,
     /** frames per second of the rotating artwork's GIF, one of [SpinFpsSteps] */
@@ -153,20 +167,22 @@ data class PresenceSettings(
             kind = PresenceKind.entries.find { it.prefValue == prefs[DiscordActivityTypeKey] } ?: Defaults.kind,
             refreshSeconds = (prefs[DiscordRefreshSecondsKey] ?: Defaults.refreshSeconds)
                 .coerceIn(MinRefreshSeconds, MaxRefreshSeconds),
-            name = prefs[DiscordActivityNameKey] ?: Defaults.name,
+            name = prefs[DiscordActivityNameKey]?.takeIf { it != OldName } ?: Defaults.name,
             details = prefs[DiscordDetailsKey] ?: Defaults.details,
             state = prefs[DiscordStateKey] ?: Defaults.state,
             largeText = prefs[DiscordLargeTextKey] ?: Defaults.largeText,
-            smallText = prefs[DiscordSmallTextKey] ?: Defaults.smallText,
+            smallText = prefs[DiscordSmallTextKey]?.takeUnless { prefs[DiscordActivityNameKey] == OldName && it == "{quality}" } ?: Defaults.smallText,
             largeImage = enumOf(prefs[DiscordLargeImageKey], Defaults.largeImage).takeIf { it.forLargeImage }
                 ?: Defaults.largeImage,
-            smallImage = enumOf(prefs[DiscordSmallImageKey], Defaults.smallImage),
+            smallImage = enumOf(prefs[DiscordSmallImageKey], Defaults.smallImage)
+                .takeUnless { prefs[DiscordActivityNameKey] == OldName && it == PresenceImage.PLAYBACK_STATUS }
+                ?: Defaults.smallImage,
             button1 = PresenceButton(
-                text = prefs[DiscordButton1TextKey] ?: Defaults.button1.text,
+                text = prefs[DiscordButton1TextKey]?.let(::buttonWords) ?: Defaults.button1.text,
                 target = enumOf(prefs[DiscordButton1TargetKey], Defaults.button1.target),
             ),
             button2 = PresenceButton(
-                text = prefs[DiscordButton2TextKey] ?: Defaults.button2.text,
+                text = prefs[DiscordButton2TextKey]?.let(::buttonWords) ?: Defaults.button2.text,
                 target = enumOf(prefs[DiscordButton2TargetKey], Defaults.button2.target),
             ),
             spinSeconds = (prefs[DiscordSpinSecondsKey] ?: Defaults.spinSeconds).coerceIn(MinSpinSeconds, MaxSpinSeconds),
