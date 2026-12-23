@@ -3,7 +3,7 @@
 use crate::backend::Wake;
 use crate::gfx::{Gpu, ImageId, Renderer};
 use crate::video::{self, FrameSlot, PureH264Loop, YuvScaler};
-use mochy_core::youtube::models::SongItem;
+use vinyl_core::youtube::models::SongItem;
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -927,13 +927,13 @@ pub async fn save_clip(http: &reqwest::Client, name: String, url: String, side: 
 }
 
 fn cache_dir() -> PathBuf {
-    if let Ok(data) = std::env::var("MOCHY_DATA_DIR") {
+    if let Ok(data) = std::env::var("VINYL_DATA_DIR") {
         let p = PathBuf::from(data);
         if !p.as_os_str().is_empty() {
             return p.join("cache").join("canvas");
         }
     }
-    std::env::temp_dir().join("mochy-canvas")
+    std::env::temp_dir().join("vinyl-canvas")
 }
 
 fn clip_path(name: &str) -> PathBuf {
@@ -1011,7 +1011,7 @@ pub fn ffmpeg() -> Option<&'static PathBuf> {
 fn find_ffmpeg() -> Option<PathBuf> {
     let name = if cfg!(windows) { "ffmpeg.exe" } else { "ffmpeg" };
     let mut places: Vec<PathBuf> = Vec::new();
-    if let Some(own) = std::env::var_os("MOCHY_FFMPEG") {
+    if let Some(own) = std::env::var_os("VINYL_FFMPEG") {
         places.push(PathBuf::from(own));
     }
     if let Some(dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(PathBuf::from)) {
@@ -1114,7 +1114,7 @@ impl CanvasPlayer {
             latest.clone(),
             latest_bg.clone(),
         );
-        let _ = std::thread::Builder::new().name("mochy-canvas".into()).spawn(move || {
+        let _ = std::thread::Builder::new().name("vinyl-canvas".into()).spawn(move || {
             if let Some(mut decoder) = PureH264Loop::open(&clip_path) {
                 run_pure_h264(&mut decoder, width, height, &stop_bg, &visible_bg, &hib_bg, &wants_bg, &frames, &bgs, &wake);
                 return;
@@ -1731,7 +1731,7 @@ mod tests {
             println!("token fetched: {} in {:.2}s", tok_res.is_some(), t0.elapsed().as_secs_f32());
             let song_url = lookup_canvas_url(&http, "Blinding Lights", "The Weeknd", Some("After Hours"), Some(200)).await.expect("blinding lights cover url");
             println!("song_url = {song_url} in {:.2}s", t0.elapsed().as_secs_f32());
-            let dest = std::env::temp_dir().join("mochy_live_song_test.mp4");
+            let dest = std::env::temp_dir().join("vinyl_live_song_test.mp4");
             let _ = std::fs::remove_file(&dest);
             let playable = video::download_mp4(&http, &song_url, &dest, 512, 12.0).await.expect("download song mp4");
             assert!(playable, "song mp4 should parse for pure rust h.264");
@@ -1752,7 +1752,7 @@ mod tests {
             let editorial = lookup_artist_editorial(&http, "Billie Eilish").await.expect("billie eilish editorial");
             let art_url = editorial.preferred_video().expect("billie eilish motion video");
             assert!(editorial.preview_frame.is_some(), "should include preview frame");
-            let adest = std::env::temp_dir().join("mochy_live_artist_test.mp4");
+            let adest = std::env::temp_dir().join("vinyl_live_artist_test.mp4");
             let _ = std::fs::remove_file(&adest);
             let aplayable = video::download_mp4(&http, art_url, &adest, 540, 12.0).await.expect("download artist mp4");
             assert!(aplayable, "artist mp4 should parse for pure rust h.264");

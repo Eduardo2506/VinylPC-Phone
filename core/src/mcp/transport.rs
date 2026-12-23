@@ -41,9 +41,9 @@ pub fn default_endpoint() -> Result<Endpoint, String> {
             .map(PathBuf::from)
             .filter(|p| p.is_absolute())
             .unwrap_or_else(|| PathBuf::from("/tmp"));
-        let mut path = base.join(format!("mochy-mcp-{uid}")).join("control.sock");
+        let mut path = base.join(format!("vinyl-mcp-{uid}")).join("control.sock");
         if path.to_string_lossy().len() >= 104 {
-            path = PathBuf::from("/tmp").join(format!("mochy-mcp-{uid}")).join("control.sock");
+            path = PathBuf::from("/tmp").join(format!("vinyl-mcp-{uid}")).join("control.sock");
         }
         if path.to_string_lossy().len() >= 104 {
             return Err("Vinyl MCP socket path is too long; shorten XDG_RUNTIME_DIR".into());
@@ -54,7 +54,7 @@ pub fn default_endpoint() -> Result<Endpoint, String> {
     {
         let dir = dirs::data_local_dir()
             .unwrap_or_else(std::env::temp_dir)
-            .join("mochy");
+            .join("vinyl");
         Ok(Endpoint::TcpFile(dir.join("mcp-endpoint.json")))
     }
 }
@@ -675,7 +675,7 @@ pub fn mcp_config_json(executable: &Path) -> String {
     let (command, args) = mcp_launch_for(executable);
     let payload = json!({
         "mcpServers": {
-            "mochy": {
+            "vinyl": {
                 "command": command,
                 "args": args,
             }
@@ -687,12 +687,12 @@ pub fn mcp_config_json(executable: &Path) -> String {
 pub fn mcp_setup_prompt(executable: &Path) -> String {
     let config = mcp_config_json(executable);
     format!(
-        "Connect my running Vinyl app to this client as a local stdio MCP server named mochy.\n\n\
+        "Connect my running Vinyl app to this client as a local stdio MCP server named vinyl.\n\n\
          Vinyl must be open with Settings > Integrations > Local MCP server switched on. \
          If I need to open Vinyl, turn it on, or approve the server in this client, ask me to do it.\n\n\
          Use this client's standard way to add a local stdio MCP server. Preserve the command and args array exactly:\n\n\
          {config}\n\n\
-         Add or update only the mochy entry. List the tools to check the connection, then wait for me to ask before calling one. \
+         Add or update only the vinyl entry. List the tools to check the connection, then wait for me to ask before calling one. \
          Clear upcoming tracks only if I explicitly ask, then pass confirm: true."
     )
 }

@@ -7,9 +7,9 @@ use crate::theme::{bold, font, ACCENT, ACCENT_INK, BORDER_GLASS, BORDER_SUBTLE, 
 use crate::ui::{col, div, icon, id, id_at, image, row, text, El, Ui};
 use crate::widgets::{bounce, filter_capsule, hover, text_field, TextFieldOpts};
 use crate::i18n::tr;
-use mochy_core::local::LocalTrack;
-use mochy_core::youtube::models::{SongItem, YTItem};
-use mochy_core::youtube::search::fold_phrase;
+use vinyl_core::local::LocalTrack;
+use vinyl_core::youtube::models::{SongItem, YTItem};
+use vinyl_core::youtube::search::fold_phrase;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 

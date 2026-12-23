@@ -9,10 +9,10 @@ use crate::gfx::{Color, Fill, Rect};
 use crate::theme::{bold, font, ACCENT, ACCENT_INK, BORDER_SUBTLE, SURFACE, SURFACE_HOVER, TEXT, TEXT_SECONDARY, TEXT_TERTIARY};
 use crate::ui::{col, div, icon, id, id_at, paint, row, sub, text, text_raw, Curve, El, Painter, Ui};
 use crate::widgets::{bounce, filter_capsule, hover, text_field, TextFieldOpts};
-use mochy_core::library::{LibrarySnapshot, PlaylistSummary};
-use mochy_core::local::LocalTrack;
-use mochy_core::youtube::models::{MoodSection, PlaylistItem, SearchSuggestions, SongItem, YTItem};
-use mochy_core::youtube::search::{fold_phrase, parse_youtube_url, search_words};
+use vinyl_core::library::{LibrarySnapshot, PlaylistSummary};
+use vinyl_core::local::LocalTrack;
+use vinyl_core::youtube::models::{MoodSection, PlaylistItem, SearchSuggestions, SongItem, YTItem};
+use vinyl_core::youtube::search::{fold_phrase, parse_youtube_url, search_words};
 use std::collections::{HashMap, HashSet};
 
 pub const FIELD: &str = "search-field";
@@ -1270,8 +1270,8 @@ fn playlist_summary_to_item(pl: &PlaylistSummary) -> YTItem {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mochy_core::library::MonthRecap;
-    use mochy_core::youtube::models::{AlbumRef, ArtistRef};
+    use vinyl_core::library::MonthRecap;
+    use vinyl_core::youtube::models::{AlbumRef, ArtistRef};
 
     fn sample_song(id: &str, title: &str, artist: &str, explicit: bool) -> SongItem {
         SongItem {

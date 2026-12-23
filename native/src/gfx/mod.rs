@@ -69,7 +69,7 @@ impl GpuPrefs {
             .and_then(|i| args.get(i + 1))
             .map(|s| wgpu::Backends::from_comma_list(s))
             .filter(|b| !b.is_empty());
-        let env_sw = std::env::var("MOCHY_SOFTWARE").ok().is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true"));
+        let env_sw = std::env::var("VINYL_SOFTWARE").ok().is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true"));
         let software = env_sw || args.iter().any(|a| a == "--software");
         Self { backends, software }
     }
@@ -149,7 +149,7 @@ fn device_for(adapter: &wgpu::Adapter, on_error: Arc<dyn Fn(String) + Send + Syn
         wgpu::Limits::downlevel_webgl2_defaults()
     };
     let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-        label: Some("mochy"),
+        label: Some("vinyl"),
         required_features: wgpu::Features::empty(),
         required_limits: base_limits.using_resolution(adapter.limits()),
         experimental_features: wgpu::ExperimentalFeatures::disabled(),

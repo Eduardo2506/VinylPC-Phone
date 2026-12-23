@@ -189,7 +189,7 @@ impl TextSystem {
         load_embedded_inter(&mut db);
         let fonts = FontSystem::new_with_locale_and_db("en-US".into(), db);
         let (tx, rx) = mpsc::channel();
-        let _ = std::thread::Builder::new().name("mochy-fonts".into()).spawn(move || {
+        let _ = std::thread::Builder::new().name("vinyl-fonts".into()).spawn(move || {
             let full = load_full_fonts();
             if tx.send(full).is_ok() {
                 wake();

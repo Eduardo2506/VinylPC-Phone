@@ -4,9 +4,9 @@ use super::alert::{Alert, AlertAction};
 use super::settings_prefs::{animated_covers_enabled, autoplay_enabled, canvas_high_quality, crossfade_secs, high_quality_stream, pref_bool, pref_f32, yt_video_enabled};
 use super::{LyricsState, Shell};
 use crate::backend::Playable;
-use mochy_core::library::PlayerSession;
-use mochy_core::link::RemoteView;
-use mochy_core::youtube::models::{NextResult, SongItem, YTItem};
+use vinyl_core::library::PlayerSession;
+use vinyl_core::link::RemoteView;
+use vinyl_core::youtube::models::{NextResult, SongItem, YTItem};
 use std::collections::HashSet;
 use std::sync::mpsc::{Receiver, TryRecvError};
 

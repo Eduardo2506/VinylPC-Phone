@@ -10,9 +10,9 @@ use crate::gfx::{Color, Rect, Scene};
 use crate::theme::{bold, font, ACCENT, ACCENT_INK, BG, PANEL, SURFACE, TEXT, TEXT_SECONDARY};
 use crate::ui::{col, div, id, row, text, El, Ui};
 use crate::widgets::bounce;
-use mochy_core::library::{LibrarySnapshot, PlaylistSummary};
-use mochy_core::recommend::RowKind;
-use mochy_core::youtube::models::{FeedSection, HomePage, PlaylistItem, SongItem, YTItem};
+use vinyl_core::library::{LibrarySnapshot, PlaylistSummary};
+use vinyl_core::recommend::RowKind;
+use vinyl_core::youtube::models::{FeedSection, HomePage, PlaylistItem, SongItem, YTItem};
 use std::collections::HashMap;
 
 pub enum Feed {
@@ -288,7 +288,7 @@ fn song_count(count: usize) -> String {
 mod tests {
     use super::*;
     use crate::pages::sections::Kind;
-    use mochy_core::library::{MonthRecap, TopSongEntry};
+    use vinyl_core::library::{MonthRecap, TopSongEntry};
 
     fn song(id: &str) -> SongItem {
         SongItem { id: id.into(), title: id.into(), artists: vec![], album: None, duration: None, thumbnail: format!("https://covers/{id}"), explicit: false, music_video_type: None, source: None }

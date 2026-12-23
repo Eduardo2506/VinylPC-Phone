@@ -2,20 +2,20 @@
 
 use crate::audio::stream::StreamBuffer;
 use crate::downloads::{self, DownloadPlaylist, Downloads, FileTarget};
-use mochy_core::integrations::discord::{Activity, Discord, DiscordStatus};
-use mochy_core::integrations::scrobble::{self, Accounts, Listen};
-use mochy_core::library::{AppSettings, Library, LibrarySnapshot, PendingListen, PlayerSession};
-use mochy_core::modules::{self, Module};
-use mochy_core::profiles::{self, Check, Registry};
-use mochy_core::import::{self, ImportList};
-use mochy_core::updater::{self, Prepared, Release};
-use mochy_core::link::{DeviceView, LinkHub, LinkStateView, PairingView, PlayerMirror};
-use mochy_core::local::LocalMusic;
-use mochy_core::lyrics::models::{Lyrics, LyricsProvider, LyricsQuery};
-use mochy_core::lyrics::service::LyricsService;
-use mochy_core::recommend::{self, Recommender, RowKind, Taste};
-use mochy_core::youtube::innertube::InnerTube;
-use mochy_core::youtube::models::{ArtistPage, FeedSection, HomePage, MoodSection, NextResult, SearchSuggestions, SongItem, StreamInfo, WatchEndpoint, YTItem};
+use vinyl_core::integrations::discord::{Activity, Discord, DiscordStatus};
+use vinyl_core::integrations::scrobble::{self, Accounts, Listen};
+use vinyl_core::library::{AppSettings, Library, LibrarySnapshot, PendingListen, PlayerSession};
+use vinyl_core::modules::{self, Module};
+use vinyl_core::profiles::{self, Check, Registry};
+use vinyl_core::import::{self, ImportList};
+use vinyl_core::updater::{self, Prepared, Release};
+use vinyl_core::link::{DeviceView, LinkHub, LinkStateView, PairingView, PlayerMirror};
+use vinyl_core::local::LocalMusic;
+use vinyl_core::lyrics::models::{Lyrics, LyricsProvider, LyricsQuery};
+use vinyl_core::lyrics::service::LyricsService;
+use vinyl_core::recommend::{self, Recommender, RowKind, Taste};
+use vinyl_core::youtube::innertube::InnerTube;
+use vinyl_core::youtube::models::{ArtistPage, FeedSection, HomePage, MoodSection, NextResult, SearchSuggestions, SongItem, StreamInfo, WatchEndpoint, YTItem};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::sync::{mpsc, Arc};
@@ -142,11 +142,11 @@ pub enum Reply {
     Profiles(ProfileNews),
     Modules(Vec<Module>),
     ModuleCatalog(Result<Vec<modules::CatalogEntry>, String>),
-    McpStatus(mochy_core::mcp::McpStatus),
+    McpStatus(vinyl_core::mcp::McpStatus),
     ArtistClip { id: String, clip: Option<PathBuf> },
-    SongAbout { song_id: String, about: mochy_core::song_about::SongAbout },
-    VideoStream { song_id: String, stream: Option<mochy_core::youtube::models::VideoStreamInfo> },
-    LocalTracks { tracks: Vec<mochy_core::local::LocalTrack>, scanning: bool },
+    SongAbout { song_id: String, about: vinyl_core::song_about::SongAbout },
+    VideoStream { song_id: String, stream: Option<vinyl_core::youtube::models::VideoStreamInfo> },
+    LocalTracks { tracks: Vec<vinyl_core::local::LocalTrack>, scanning: bool },
 }
 
 // what came back from the profile list, either the list after a change, a passcode check, or a problem
@@ -248,7 +248,7 @@ pub enum LibraryReply {
     CoverError(String),
 }
 
-// mochy link and remote playback events coming back from the background hub
+// vinyl link and remote playback events coming back from the background hub
 #[allow(dead_code)]
 pub enum LinkReply {
     State(LinkStateView),
@@ -379,7 +379,7 @@ impl Backend {
             .worker_threads(2)
             .max_blocking_threads(6)
             .enable_all()
-            .thread_name("mochy-core")
+            .thread_name("vinyl-core")
             .build()
             .map_err(|e| format!("Couldn't start the background worker ({e})."))?;
         let (requests, mut incoming) = tokio::sync::mpsc::unbounded_channel::<Request>();
@@ -411,7 +411,7 @@ impl Backend {
         let downloads = Arc::new(Downloads::new(&profile_dir));
         let download_store = downloads.clone();
         std::thread::Builder::new()
-            .name("mochy-backend".into())
+            .name("vinyl-backend".into())
             .spawn(move || {
                 runtime.block_on(async move {
                     let innertube = InnerTube::new();
@@ -431,7 +431,7 @@ impl Backend {
                     let cover_batch = Arc::new(tokio::sync::Semaphore::new(1));
                     let cover_gate = Arc::new(tokio::sync::Semaphore::new(4));
 
-                    // start mochy link in the background so pairing, mDNS, remote control and library sync stay live
+                    // start vinyl link in the background so pairing, mDNS, remote control and library sync stay live
                     let ev_link = link_outgoing.clone();
                     let ev_wake = wake.clone();
                     let ev_req = req_loop.clone();
@@ -622,7 +622,7 @@ impl Backend {
                                             let mut from_local = None;
                                             if song.source.as_deref() == Some("local") {
                                                 if let Some(lrc) = local.sidecar_lyrics(&song_id).await {
-                                                    if let Some(mut parsed) = mochy_core::lyrics::parser::LyricsParser::parse(&lrc, LyricsProvider::Module) {
+                                                    if let Some(mut parsed) = vinyl_core::lyrics::parser::LyricsParser::parse(&lrc, LyricsProvider::Module) {
                                                         parsed.provider_name = "Local .lrc".into();
                                                         from_local = Some(parsed);
                                                     }
@@ -682,7 +682,7 @@ impl Backend {
                                         translated = downloads.translated_lyrics(&source.id, language);
                                         if translated.is_none() {
                                             translated = innertube.translated_caption_lyrics(&source.id, language).await.ok().flatten()
-                                                .and_then(|raw| mochy_core::lyrics::parser::LyricsParser::parse(&raw, LyricsProvider::YouTubeCaptions));
+                                                .and_then(|raw| vinyl_core::lyrics::parser::LyricsParser::parse(&raw, LyricsProvider::YouTubeCaptions));
                                             if let Some(lyrics) = &translated {
                                                 let _ = downloads.cache_translation(&source.id, language, lyrics);
                                             }
@@ -1043,7 +1043,7 @@ impl Backend {
                                     None
                                 }
                                 Request::PickLocalFiles => {
-                                    let picked = crate::system::pick_files("Import audio files (plays straight from disk)", "Audio files", mochy_core::local::AUDIO).await;
+                                    let picked = crate::system::pick_files("Import audio files (plays straight from disk)", "Audio files", vinyl_core::local::AUDIO).await;
                                     if !picked.is_empty() {
                                         let mut s = library.get_settings().await;
                                         let mut added = 0usize;
@@ -1390,7 +1390,7 @@ impl Backend {
                                     let song_id = song.id.clone();
                                     let out = outgoing.clone();
                                     let wk = wake.clone();
-                                    mochy_core::song_about::load(&innertube, &song, move |about| {
+                                    vinyl_core::song_about::load(&innertube, &song, move |about| {
                                         if out.send(Reply::SongAbout { song_id: song_id.clone(), about }).is_ok() {
                                             wk();
                                         }
@@ -1995,7 +1995,7 @@ async fn lastfm_sign_in(http: &reqwest::Client, key: &str, secret: &str) -> Inte
         Ok(t) => t,
         Err(e) => return IntegrationNews::LastfmFailed(format!("Last.fm said: {e}")),
     };
-    if !mochy_core::integrations::open_in_browser(&scrobble::lastfm_approve_url(key, &token)) {
+    if !vinyl_core::integrations::open_in_browser(&scrobble::lastfm_approve_url(key, &token)) {
         return IntegrationNews::LastfmFailed("Couldn't open your browser for Last.fm.".into());
     }
     for _ in 0..60 {
@@ -2008,7 +2008,7 @@ async fn lastfm_sign_in(http: &reqwest::Client, key: &str, secret: &str) -> Inte
 }
 
 fn read_manual_lyrics(path: &Path) -> Result<Lyrics, &'static str> {
-    use mochy_core::lyrics::parser::LyricsParser;
+    use vinyl_core::lyrics::parser::LyricsParser;
     use std::io::Read;
     const LIMIT: u64 = 512 * 1024;
     let extension = path.extension().and_then(|value| value.to_str()).unwrap_or_default();
@@ -2114,7 +2114,7 @@ async fn run_import(
                 }
                 Some(id) => library.add_all_to_playlist(songs, id).await,
                 None => {
-                    let id = mochy_core::library::new_playlist_id();
+                    let id = vinyl_core::library::new_playlist_id();
                     match library.create_playlist(id.clone(), list.name.clone(), None, None).await {
                         Ok(_) => {
                             made += 1;
@@ -2438,12 +2438,12 @@ async fn linked_or_local(link: &Arc<LinkHub>, local: &LocalMusic, song: &SongIte
 // a song living on a paired phone, found again first when it moved, then downloaded over the wi-fi and never asked of youtube
 async fn start_device_stream(link: &Arc<LinkHub>, device_id: &str, song: &SongItem, duration: Option<f64>) -> Result<Playable, String> {
     let path = format!("/file/{}", song.id);
-    let away = "This song lives on a phone that isn't around right now. Open Mochy there and try again.";
+    let away = "This song lives on a phone that isn't around right now. Open Vinyl there and try again.";
     let url = link.reach_file(device_id, &path, false).await.ok_or(away)?;
     let file = link.file_of(device_id, &song.id).await;
     let mime = file.as_ref().map(|f| f.mime.clone()).filter(|m| !m.is_empty());
     let meta = StreamMeta {
-        provider: "Mochy Link".into(),
+        provider: "Vinyl Link".into(),
         // left empty so the stream info names what the decoder really found, a phone's mime can't tell aac from alac
         codec: String::new(),
         mime,
@@ -3022,8 +3022,8 @@ mod tests {
     #[test]
     #[ignore = "requires the four Android ZIPs in VINYL_THEME_FIXTURES and a writable VINYL_THEME_TEST_DIR"]
     fn install_android_theme_archives() {
-        let fixtures = std::path::PathBuf::from(std::env::var_os("MOCHY_THEME_FIXTURES").expect("Android module fixture folder"));
-        let output = std::path::PathBuf::from(std::env::var_os("MOCHY_THEME_TEST_DIR").expect("theme test profiles"));
+        let fixtures = std::path::PathBuf::from(std::env::var_os("VINYL_THEME_FIXTURES").expect("Android module fixture folder"));
+        let output = std::path::PathBuf::from(std::env::var_os("VINYL_THEME_TEST_DIR").expect("theme test profiles"));
         for (zip, id, shader_count, family, page_count) in [
             ("hiyuki-theme-v2_25_0.zip", "hiyuki-test", 0, None, 0),
             ("Kanso v1.3.2.zip", "kanso", 3, Some("Montserrat"), 1),
@@ -3031,14 +3031,14 @@ mod tests {
             ("spotify-style-v4_4_mochyymodule.zip", "spotify-style", 0, None, 0),
         ] {
             let root = output.join(id).join("Vinyl");
-            let module = mochy_core::modules::install_file(&root, &fixtures.join(zip))
+            let module = vinyl_core::modules::install_file(&root, &fixtures.join(zip))
                 .unwrap_or_else(|error| panic!("{zip}: {error}"));
             assert!(module.theme.is_some(), "{zip}");
             assert_eq!(module.theme_shaders().len(), shader_count, "{zip}");
-            let mut modules = mochy_core::modules::load(&root);
+            let mut modules = vinyl_core::modules::load(&root);
             super::install_module(&root, &mut modules, module)
                 .unwrap_or_else(|error| panic!("{zip}: {error}"));
-            let persisted = mochy_core::modules::load(&root);
+            let persisted = vinyl_core::modules::load(&root);
             assert_eq!(persisted.iter().filter(|module| module.enabled).count(), 1);
             assert_eq!(persisted.last().unwrap().id, format!("zip.{id}"));
             let module = persisted.last().unwrap();
@@ -3066,7 +3066,7 @@ mod tests {
         use std::sync::atomic::{AtomicUsize, Ordering};
         static SEQUENCE: AtomicUsize = AtomicUsize::new(0);
         let path = std::env::temp_dir().join(format!(
-            "mochy-offline-test-{}-{}", std::process::id(), SEQUENCE.fetch_add(1, Ordering::Relaxed)
+            "vinyl-offline-test-{}-{}", std::process::id(), SEQUENCE.fetch_add(1, Ordering::Relaxed)
         ));
         let downloads = Downloads::new(&path);
         let song = serde_json::from_value(json!({
@@ -3110,7 +3110,7 @@ mod tests {
 
     #[test]
     fn translated_captions_reopen_by_language_without_replacing_the_original() {
-        use mochy_core::lyrics::parser::LyricsParser;
+        use vinyl_core::lyrics::parser::LyricsParser;
         let (profile, downloads, song) = download_fixture();
         let original = LyricsParser::parse("[00:02.000]Original", LyricsProvider::Module).unwrap();
         let spanish = LyricsParser::parse("[00:02.000]Traducción", LyricsProvider::YouTubeCaptions).unwrap();
@@ -3176,7 +3176,7 @@ mod tests {
         assert_eq!((file.bytes, position, size), (total, total, Some(total)));
         drop(file);
         crate::audio::verify_download(pending.audio()).unwrap();
-        let lyrics = mochy_core::lyrics::parser::LyricsParser::parse(
+        let lyrics = vinyl_core::lyrics::parser::LyricsParser::parse(
             "[00:00.00]First test line\n[00:00.10]Second test line", LyricsProvider::LrcLib,
         ).unwrap();
         downloads.commit(&song, generation, &pending, &StreamMeta::default(), Some(0.2), total).unwrap();
@@ -3270,7 +3270,7 @@ mod tests {
 
     #[test]
     fn picked_cover_crops_to_720_square() {
-        let dir = std::env::temp_dir().join(format!("mochy-cover-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("vinyl-cover-test-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let src = dir.join("wide.png");
         let img = image::RgbImage::from_pixel(400, 200, image::Rgb([180, 60, 120]));
@@ -3306,7 +3306,7 @@ mod tests {
 
     #[test]
     fn pick_mood_covers_prioritizes_playlists_and_songs_with_dedupe() {
-        use mochy_core::youtube::models::{AlbumItem, PlaylistItem};
+        use vinyl_core::youtube::models::{AlbumItem, PlaylistItem};
         let album = YTItem::Album(AlbumItem {
             browse_id: "a1".into(),
             playlist_id: None,

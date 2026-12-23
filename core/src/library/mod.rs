@@ -952,7 +952,7 @@ impl Library {
         Ok(())
     }
 
-    // this library for another computer running mochy, likes, playlists and the last months of plays
+    // this library for another computer running vinyl, likes, playlists and the last months of plays
     pub async fn export(&self) -> serde_json::Value {
         let store = self.data.read().await;
         let since = Self::now_ms() - 120 * 86_400_000;
@@ -1595,7 +1595,7 @@ mod tests {
     }
 
     fn temp_dir(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("mochy-lib-test-{tag}-{}", Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!("vinyl-lib-test-{tag}-{}", Uuid::new_v4()));
         let _ = fs::create_dir_all(&dir);
         dir
     }

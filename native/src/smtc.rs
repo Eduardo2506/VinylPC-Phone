@@ -32,7 +32,7 @@ pub struct SmtcService {
 impl SmtcService {
     pub fn start(hwnd: *mut c_void, wake: Wake) -> Option<Self> {
         let config = PlatformConfig {
-            dbus_name: "mochy",
+            dbus_name: "vinyl",
             display_name: "Vinyl",
             hwnd: Some(hwnd),
         };

@@ -20,6 +20,6 @@ pub struct TraySnapshot {
     pub can_next: bool,
     pub can_prev: bool,
     pub can_control: bool,
-    // the tray icon hides itself while the gnome top bar buttons already show mochy in the panel
+    // the tray icon hides itself while the gnome top bar buttons already show vinyl in the panel
     pub hide_icon: bool,
 }

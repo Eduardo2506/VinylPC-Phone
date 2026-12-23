@@ -9,8 +9,8 @@ use crate::gfx::{Color, Rect};
 use crate::theme::{bold, font, TEXT, TEXT_SECONDARY, TEXT_TERTIARY};
 use crate::ui::{col, div, icon, id, id_at, image, paint, row, text, El, Painter, Ui};
 use crate::widgets::{hover, text_field, TextFieldOpts};
-use mochy_core::integrations::discord::DiscordStatus;
-use mochy_core::youtube::models::{AlbumRef, ArtistRef, SongItem};
+use vinyl_core::integrations::discord::DiscordStatus;
+use vinyl_core::youtube::models::{AlbumRef, ArtistRef, SongItem};
 use serde_json::json;
 
 const GREEN: Color = Color::hex(0x4ade80);
@@ -350,7 +350,7 @@ fn lastfm_page<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'a> {
             .child(action_pill(ui, id("lfm-disconnect"), "Disconnect", true, false))
     };
     let mut keys = card_group().pad(14.0, 14.0, 14.0, 14.0).gap(10.0);
-    let built_in = mochy_core::integrations::scrobble::LASTFM_KEY.is_some();
+    let built_in = vinyl_core::integrations::scrobble::LASTFM_KEY.is_some();
     for (me, slot, key, hint) in [("lfm-key", 0, "key", "API key"), ("lfm-secret", 1, "secret", "Shared secret")] {
         let value = if slot == 0 { &mut shell.settings_ui.integrations.lfm_key } else { &mut shell.settings_ui.integrations.lfm_secret };
         let placeholder = if built_in { "Built in" } else { hint };
@@ -429,14 +429,14 @@ fn mcp_page<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'a> {
     let exe = std::env::current_exe().ok();
     if ui.clicked(id("mcp-prompt")) {
         if let Some(ref p) = exe {
-            if crate::system::copy_text(mochy_core::mcp::mcp_setup_prompt(p)) {
+            if crate::system::copy_text(vinyl_core::mcp::mcp_setup_prompt(p)) {
                 shell.toast("Setup prompt copied.".into());
             }
         }
     }
     if ui.clicked(id("mcp-json")) {
         if let Some(ref p) = exe {
-            if crate::system::copy_text(mochy_core::mcp::mcp_config_json(p)) {
+            if crate::system::copy_text(vinyl_core::mcp::mcp_config_json(p)) {
                 shell.toast("JSON config copied.".into());
             }
         }
@@ -500,7 +500,7 @@ fn mcp_page<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'a> {
         if shell.mcp_advanced {
             let cfg = exe
                 .as_deref()
-                .map(mochy_core::mcp::mcp_config_json)
+                .map(vinyl_core::mcp::mcp_config_json)
                 .unwrap_or_else(|| crate::i18n::tr_str("Could not find Vinyl's executable path.").into());
             setup_card = setup_card
                 .child(text(cfg, font(12.0, TEXT).line_height(1.35)))

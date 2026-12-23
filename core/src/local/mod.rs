@@ -585,7 +585,7 @@ mod tests {
 
     #[tokio::test]
     async fn inaccessible_folder_survives_restart_and_reconnect() {
-        let base = std::env::temp_dir().join(format!("mochy-local-{}", uuid::Uuid::new_v4()));
+        let base = std::env::temp_dir().join(format!("vinyl-local-{}", uuid::Uuid::new_v4()));
         let source = base.join("Music");
         let missing = base.join("Disconnected");
         fs::create_dir_all(&source).unwrap();

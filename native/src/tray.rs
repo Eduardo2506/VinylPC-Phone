@@ -1,4 +1,4 @@
-// the linux tray icon and its menu, over d-bus without gtk, so mochy can keep playing with the window closed
+// the linux tray icon and its menu, over d-bus without gtk, so vinyl can keep playing with the window closed
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock};
@@ -9,7 +9,7 @@ use ksni::menu::{MenuItem, StandardItem};
 use ksni::{Category, Icon, Status, ToolTip, Tray, TrayMethods};
 use tokio::sync::{mpsc, watch};
 
-const MOCHY_TRAY_SVG: &str = include_str!("../assets/icons/vinyl.svg");
+const VINYL_TRAY_SVG: &str = include_str!("../assets/icons/vinyl.svg");
 
 static TRAY_ICONS: LazyLock<Vec<Icon>> = LazyLock::new(decode_tray_icons);
 
@@ -29,7 +29,7 @@ impl TrayService {
         let online = Arc::new(AtomicBool::new(false));
         let online_thread = online.clone();
         let thread = std::thread::Builder::new()
-            .name("mochy-tray".into())
+            .name("vinyl-tray".into())
             .spawn(move || {
                 let Ok(rt) = tokio::runtime::Builder::new_current_thread()
                     .enable_all()
@@ -74,14 +74,14 @@ impl Drop for TrayService {
     }
 }
 
-struct MochyTray {
+struct VinylTray {
     snapshot: TraySnapshot,
     cmd_tx: mpsc::UnboundedSender<TrayCommand>,
     wake: Arc<dyn Fn() + Send + Sync>,
     online: Arc<AtomicBool>,
 }
 
-impl MochyTray {
+impl VinylTray {
     fn send(&self, cmd: TrayCommand) {
         if self.cmd_tx.send(cmd).is_ok() {
             (self.wake)();
@@ -89,9 +89,9 @@ impl MochyTray {
     }
 }
 
-impl Tray for MochyTray {
+impl Tray for VinylTray {
     fn id(&self) -> String {
-        "mochy".into()
+        "vinyl".into()
     }
 
     fn category(&self) -> Category {
@@ -243,7 +243,7 @@ async fn run_tray(
     wake: Arc<dyn Fn() + Send + Sync>,
     online: Arc<AtomicBool>,
 ) {
-    let tray = MochyTray {
+    let tray = VinylTray {
         snapshot: initial,
         cmd_tx,
         wake,
@@ -272,7 +272,7 @@ fn read_activation_token() -> Option<String> {
 }
 
 fn decode_tray_icons() -> Vec<Icon> {
-    let svg = MOCHY_TRAY_SVG.replace("currentColor", "#ffffff");
+    let svg = VINYL_TRAY_SVG.replace("currentColor", "#ffffff");
     let Ok(tree) = resvg::usvg::Tree::from_str(&svg, &resvg::usvg::Options::default()) else {
         return Vec::new();
     };
@@ -393,7 +393,7 @@ mod tests {
         let (tx, _rx) = mpsc::unbounded_channel();
         let wake: Arc<dyn Fn() + Send + Sync> = Arc::new(|| {});
         let online = Arc::new(AtomicBool::new(true));
-        let mut tray = MochyTray {
+        let mut tray = VinylTray {
             snapshot: TraySnapshot {
                 window_visible: true,
                 hide_icon: true,
@@ -404,7 +404,7 @@ mod tests {
             online,
         };
         crate::i18n::set_choice("en");
-        let label = |items: Vec<MenuItem<MochyTray>>| match items.into_iter().next() {
+        let label = |items: Vec<MenuItem<VinylTray>>| match items.into_iter().next() {
             Some(MenuItem::Standard(item)) => item.label,
             _ => panic!("expected first item to be standard menu item"),
         };

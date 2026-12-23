@@ -69,7 +69,7 @@ mod tests {
     const SONGS: &str = "Track Name,Artist Name(s)\nUno,Ana\n";
 
     fn folder(name: &str) -> PathBuf {
-        let path = std::env::temp_dir().join(format!("mochy-watch-{name}-{}", uuid::Uuid::new_v4()));
+        let path = std::env::temp_dir().join(format!("vinyl-watch-{name}-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&path).unwrap();
         path
     }

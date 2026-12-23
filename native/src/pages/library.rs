@@ -8,8 +8,8 @@ use crate::gfx::Color;
 use crate::theme::{bold, font, ACCENT, ACCENT_INK, BORDER_GLASS, BORDER_SUBTLE, HOVER, PANEL, PILL_ACTIVE, SURFACE, SURFACE_HOVER, TEXT, TEXT_SECONDARY, TEXT_TERTIARY};
 use crate::ui::{col, div, icon, id, id_at, row, sub, text, text_raw, Curve, El, Ui};
 use crate::widgets::{bounce, filter_capsule, hover};
-use mochy_core::library::{LibrarySnapshot, PlaylistSummary};
-use mochy_core::youtube::models::{PlaylistItem, SongItem, YTItem};
+use vinyl_core::library::{LibrarySnapshot, PlaylistSummary};
+use vinyl_core::youtube::models::{PlaylistItem, SongItem, YTItem};
 
 // compact bento tile measurements
 const TILE_W: f32 = 152.0;

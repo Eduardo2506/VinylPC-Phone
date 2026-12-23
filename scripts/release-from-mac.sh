@@ -14,14 +14,14 @@ OUT="$REPO_ROOT/dist"
 KEEP_TARGETS="${KEEP_TARGETS:-0}"
 
 # the last.fm and discord keys get built in the way the github workflow does it, and they're never printed
-if [ -f "$HOME/.mochy-keys.env" ]; then
+if [ -f "$HOME/.vinyl-keys.env" ]; then
   set -a
   # shellcheck disable=SC1091
-  . "$HOME/.mochy-keys.env"
+  . "$HOME/.vinyl-keys.env"
   set +a
-  echo "Using the build keys from ~/.mochy-keys.env"
+  echo "Using the build keys from ~/.vinyl-keys.env"
 else
-  echo "No ~/.mochy-keys.env, so Last.fm and Discord will need people's own keys"
+  echo "No ~/.vinyl-keys.env, so Last.fm and Discord will need people's own keys"
 fi
 
 mkdir -p "$OUT"
@@ -36,7 +36,7 @@ drop_target() {
 
 # the dmg with the install banner, named without "macos-" so the in-app updater keeps picking the zip
 make_dmg() {
-  ./scripts/make-dmg.sh "$OUT/Mochy-$VERSION-macos-$1.zip" "$OUT/Mochy-$VERSION-$1.dmg"
+  ./scripts/make-dmg.sh "$OUT/Vinyl-$VERSION-macos-$1.zip" "$OUT/Vinyl-$VERSION-$1.dmg"
 }
 
 # the intel build is this mac's own, so it reuses native/target/release and needs no cross compiler
@@ -62,10 +62,10 @@ build_windows() {
   (cd native && cargo xwin build --release --target "$triple" --xwin-arch "$xwin_arch") || return 1
   exe="native/target/$triple/release/vinyl.exe"
   stage="$(mktemp -d)"
-  cp "$exe" "$stage/Mochy.exe"
-  rm -f "$OUT/Mochy-$VERSION-windows-$word.zip"
-  (cd "$stage" && zip -q -9 "$OUT/Mochy-$VERSION-windows-$word.zip" Mochy.exe) || return 1
-  cp "$exe" "$OUT/Mochy-$VERSION-$short.exe"
+  cp "$exe" "$stage/Vinyl.exe"
+  rm -f "$OUT/Vinyl-$VERSION-windows-$word.zip"
+  (cd "$stage" && zip -q -9 "$OUT/Vinyl-$VERSION-windows-$word.zip" Vinyl.exe) || return 1
+  cp "$exe" "$OUT/Vinyl-$VERSION-$short.exe"
   rm -rf "$stage"
   drop_target "$triple"
 }
@@ -93,5 +93,5 @@ fi
 echo
 echo "Built: ${DONE[*]:-nothing}"
 [ "${#FAILED[@]}" -gt 0 ] && echo "Failed: ${FAILED[*]}"
-ls -lh "$OUT"/Mochy-"$VERSION"-* 2>/dev/null
+ls -lh "$OUT"/Vinyl-"$VERSION"-* 2>/dev/null
 [ "${#FAILED[@]}" -eq 0 ]

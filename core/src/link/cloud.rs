@@ -53,7 +53,7 @@ impl CloudAccount {
     }
 }
 
-// one file in mochy's folder in the cloud
+// one file in vinyl's folder in the cloud
 #[derive(Clone, Debug)]
 pub struct CloudFile {
     pub id: String,
@@ -75,7 +75,7 @@ pub fn open_sealed(key: &str, sealed: &str) -> Option<Value> {
     serde_json::from_slice(plain).ok()
 }
 
-// what to do with the cloud, listing, fetching, putting and dropping files in mochy's folder there
+// what to do with the cloud, listing, fetching, putting and dropping files in vinyl's folder there
 pub struct Cloud<'a> {
     pub account: &'a mut CloudAccount,
     pub client: &'a reqwest::Client,

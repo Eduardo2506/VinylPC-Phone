@@ -1,4 +1,4 @@
-// the wi-fi side of the link, this computer put up under a service type and every mochy device found under one
+// the wi-fi side of the link, this computer put up under a service type and every vinyl device found under one
 
 use mdns_sd::{ServiceDaemon, ServiceEvent, ServiceInfo};
 use std::collections::HashMap;

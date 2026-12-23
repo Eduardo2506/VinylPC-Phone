@@ -1,7 +1,7 @@
 use crate::audio::stream::StreamBuffer;
 use crate::backend::{Playable, StreamMeta};
-use mochy_core::lyrics::models::Lyrics;
-use mochy_core::youtube::models::SongItem;
+use vinyl_core::lyrics::models::Lyrics;
+use vinyl_core::youtube::models::SongItem;
 use serde_json::json;
 use std::collections::BTreeMap;
 use std::fs::{self, File};

@@ -7,7 +7,7 @@ use super::Shell;
 use crate::backend::UpdateNews;
 use crate::theme::{bold, TEXT};
 use crate::ui::{col, row, text, El};
-use mochy_core::updater::{Prepared, Release};
+use vinyl_core::updater::{Prepared, Release};
 
 pub(crate) const VERSION: &str = env!("CARGO_PKG_VERSION");
 const SELF_UPDATE_OFF: bool = true;
@@ -39,7 +39,7 @@ impl Shell {
     pub(crate) fn maybe_check_update(&mut self) {
         if !self.update.started {
             self.update.started = true;
-            mochy_core::updater::tidy();
+            vinyl_core::updater::tidy();
             if !SELF_UPDATE_OFF && auto_update_check(&self.settings) {
                 self.check_update(false);
             }
@@ -81,7 +81,7 @@ impl Shell {
     // downloads the update, then puts it in place and restarts into it
     pub(crate) fn install_update(&mut self) {
         if let Some(prepared) = self.update.ready.take() {
-            match mochy_core::updater::install(&prepared) {
+            match vinyl_core::updater::install(&prepared) {
                 Ok(()) => self.window_request = Some(super::WindowRequest::Quit),
                 Err(message) => {
                     self.update.note = Some(message.clone());
@@ -98,7 +98,7 @@ impl Shell {
             return;
         };
         if SELF_UPDATE_OFF || release.asset_url.is_none() {
-            let _ = mochy_core::integrations::open_in_browser(&release.page);
+            let _ = vinyl_core::integrations::open_in_browser(&release.page);
             self.toast("The official release page is open in your browser.".into());
             return;
         }

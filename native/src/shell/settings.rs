@@ -19,7 +19,7 @@ use crate::theme::{
 };
 use crate::ui::{col, div, icon, id, id_at, paint, row, text, text_raw, El, Id, Painter, Ui};
 use crate::widgets::{bounce, hover, slider, text_field, toggle_switch, TextFieldOpts};
-use mochy_core::library::AppSettings;
+use vinyl_core::library::AppSettings;
 use serde_json::json;
 use std::borrow::Cow;
 

@@ -1,4 +1,4 @@
-// things outside mochy that follow what's playing, discord's status and the scrobble sites
+// things outside vinyl that follow what's playing, discord's status and the scrobble sites
 
 pub mod discord;
 pub mod scrobble;

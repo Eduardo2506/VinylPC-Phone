@@ -1,4 +1,4 @@
-//! Local Model Context Protocol (MCP) server for Mochy Desktop.
+//! Local Model Context Protocol (MCP) server for Vinyl.
 
 pub mod protocol;
 pub mod tools;
