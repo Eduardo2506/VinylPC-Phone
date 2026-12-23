@@ -2,8 +2,6 @@
 
 package com.mochyy.mochymusic.discord
 
-import com.mochyy.mochymusic.core.updater.GithubOwner
-import com.mochyy.mochymusic.core.updater.GithubRepo
 import com.mochyy.mochymusic.ui.utils.resize
 import kotlin.math.roundToInt
 
@@ -36,9 +34,9 @@ object PresenceImages {
     const val StatusSteps = 20
 
     // bump with VERSION in the script: Discord keeps its own copy of each address
-    private const val AssetsBase = "https://raw.githubusercontent.com/$GithubOwner/$GithubRepo/main/assets/discord/v1"
+    private const val AssetsBase = "https://raw.githubusercontent.com/Eduardo2506/VinylPC-Phone/main/android/assets/discord/v1"
 
-    const val LogoUrl = "$AssetsBase/mochy.png"
+    const val LogoUrl = "$AssetsBase/vinyl.png"
 
     fun statusUrl(status: PresencePicture.Status): String {
         val state = if (status.playing) "playing" else "paused"

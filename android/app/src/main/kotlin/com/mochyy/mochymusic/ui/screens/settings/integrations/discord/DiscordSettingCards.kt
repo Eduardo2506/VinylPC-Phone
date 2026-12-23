@@ -518,7 +518,7 @@ internal fun DiscordButtonCard(
         FieldLabel(stringResource(R.string.discord_field_opens))
         DiscordDropdown(
             selected = button.target,
-            options = PresenceButtonTarget.entries.filter { it != PresenceButtonTarget.MOCHY },
+            options = PresenceButtonTarget.entries,
             label = { target ->
                 when (target) {
                     PresenceButtonTarget.YOUTUBE_MUSIC -> context.getString(R.string.discord_target_youtube_music)

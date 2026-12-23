@@ -169,7 +169,7 @@
     <string name="discord_target_spotify">Spotify</string>
     <string name="discord_target_apple_music">Apple Music</string>
     <string name="discord_target_tidal">Tidal</string>
-    <string name="discord_target_mochy">GitHub 上的 Mochy</string>
+    <string name="discord_target_mochy">GitHub 上的 Vinyl</string>
     <string name="discord_ph_name">歌曲名</string>
     <string name="discord_ph_artist">音乐人名</string>
     <string name="discord_ph_album">专辑</string>
