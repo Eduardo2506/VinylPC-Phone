@@ -85,6 +85,7 @@ fn open_on(device: &cpal::Device, shared: Arc<Shared>, make_ring: &mut impl FnMu
     let channels = supported.channels() as usize;
     let mut ring = make_ring(rate, channels);
     shared.fx.stage.opened(rate);
+    shared.fx.mixer.opened(rate);
     super::prepare_stage(&shared);
     let mut level = 0.0f32;
     let mut gain = 1.0f32;

@@ -1977,6 +1977,15 @@ fn headless(args: &[String], gpu_prefs: &gfx::GpuPrefs) -> Result<(), String> {
     // --scroll-collection moves the song list of an album or playlist page opened with --open-playlist
     ui.scroll_to(ui::id("collection-rows"), number("--scroll-collection", 0.0));
     draw(&mut ui, &mut shell, time - 1.0);
+    if flag("--click") {
+        for down in [true, false] {
+            ui.pointer_button(down);
+            draw(&mut ui, &mut shell, time - 0.8);
+        }
+        for i in 0..40 {
+            draw(&mut ui, &mut shell, time - 0.7 + i as f32 / 60.0);
+        }
+    }
     if flag("--press") {
         ui.pointer_button(true);
         draw(&mut ui, &mut shell, time - 0.5);

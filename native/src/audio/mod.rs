@@ -5,6 +5,7 @@ mod decode;
 pub mod eq;
 pub mod fx;
 pub mod loudness;
+pub mod mixer;
 mod output;
 pub mod spatial;
 pub mod stage;
@@ -198,6 +199,7 @@ pub struct Player {
     eq: eq::EqSettings,
     fx: fx::FxSettings,
     stage: stage::StageSound,
+    mix: mixer::Mix,
     curve: VolumeCurve,
     device_checked: Instant,
     // the speaker's beat count last seen and when it last moved
@@ -233,6 +235,15 @@ impl Player {
         self.stage = sound;
         self.shared.fx.stage.set(sound);
         prepare_stage(&self.shared);
+    }
+
+    pub fn set_mix(&mut self, mix: mixer::Mix) {
+        self.shared.fx.mixer.set(&mix);
+        self.mix = mix;
+    }
+
+    pub(crate) fn mixer(&self) -> &mixer::MixerControl {
+        &self.shared.fx.mixer
     }
 
     pub(crate) fn stage_levels(&self) -> [f32; stage::KINDS] {
@@ -282,6 +293,7 @@ impl Player {
             eq: eq::EqSettings::default(),
             fx: fx::FxSettings::default(),
             stage: stage::StageSound::default(),
+            mix: mixer::Mix::default(),
             curve: VolumeCurve::default(),
             device_checked: Instant::now(),
             heard: (0, Instant::now()),
@@ -628,6 +640,7 @@ impl Player {
         fresh.eq.set(self.eq.clone());
         fresh.fx.set(self.fx);
         fresh.fx.stage.set(self.stage);
+        fresh.fx.mixer.set(&self.mix);
         fresh.playback_rate.store(self.playback_rate().to_bits(), Ordering::Relaxed);
         fresh.measure_theme_audio.store(self.shared.measure_theme_audio.load(Ordering::Relaxed), Ordering::Relaxed);
         fresh

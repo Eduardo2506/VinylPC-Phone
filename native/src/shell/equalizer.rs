@@ -20,7 +20,7 @@ const RATE: f32 = 48_000.0;
 const DOTS: usize = 200;
 const HZ: [f32; 10] = [31.0, 62.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0];
 const KINDS: [(&str, &str); 3] = [("LSC", "Low shelf"), ("PK", "Peak"), ("HSC", "High shelf")];
-const COLORS: [Color; 10] = [
+pub(super) const COLORS: [Color; 10] = [
     Color::hex(0xf28ba8),
     Color::hex(0xf2a46b),
     Color::hex(0xf2d46b),

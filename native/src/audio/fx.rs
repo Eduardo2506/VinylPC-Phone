@@ -1,4 +1,5 @@
 use super::loudness::{Loudness, Press};
+use super::mixer::{Mixer, MixerControl};
 use super::spatial::{Ears, Spatial};
 use super::stage::{Stage, StageControl};
 use std::f32::consts::{PI, SQRT_2, TAU};
@@ -94,6 +95,7 @@ pub struct FxControl {
     settings: Mutex<FxSettings>,
     pressed: AtomicU32,
     pub stage: StageControl,
+    pub mixer: MixerControl,
 }
 
 impl FxControl {
@@ -461,6 +463,7 @@ pub struct Effects {
     ears: Ears,
     press: Press,
     stage: Stage,
+    mixer: Mixer,
 }
 
 impl Effects {
@@ -478,6 +481,7 @@ impl Effects {
             ears: Ears::new(rate),
             press: Press::new(rate),
             stage: Stage::default(),
+            mixer: Mixer::new(hz),
         }
     }
 
@@ -488,6 +492,7 @@ impl Effects {
         self.ears.clear();
         self.press.clear();
         self.stage.clear();
+        self.mixer.clear();
     }
 
     fn refresh(&mut self, control: &FxControl) {
@@ -503,6 +508,7 @@ impl Effects {
     pub fn process(&mut self, control: &FxControl, sound: &mut [f32], speed: f32) {
         self.refresh(control);
         self.shifter.run(self.now.shift(speed), sound, self.channels);
+        self.mixer.run(&control.mixer, sound, self.channels);
         self.stage.run(&control.stage, self.rate, sound, self.channels);
         let spatial = Spatial { on: self.now.spatial.on && !self.stage.on(), ..self.now.spatial };
         self.ears.run(&spatial, sound, self.channels);
@@ -512,7 +518,7 @@ impl Effects {
         self.circle.run(&self.now.orbit, sound, self.channels);
         self.echo.run(&self.now.orbit.room(), sound, self.channels);
         let amounts = [self.shifter.amount, self.room.amount, self.press.amount, self.circle.amount, self.echo.amount];
-        if self.stage.active() || self.ears.active() || amounts.iter().any(|a| *a > 0.0) {
+        if self.mixer.amount > 0.0 || self.stage.active() || self.ears.active() || amounts.iter().any(|a| *a > 0.0) {
             sound.iter_mut().for_each(|x| *x = soft(*x));
         }
     }

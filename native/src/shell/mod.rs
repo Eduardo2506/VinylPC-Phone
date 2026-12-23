@@ -34,6 +34,7 @@ mod settings_modules;
 mod module_theme;
 mod module_pages;
 mod module_motion;
+mod mixer;
 mod module_editor;
 mod settings_prefs;
 mod settings_sound;
@@ -450,6 +451,7 @@ impl Shell {
                 (settings_prefs::Category::AudioLab, "bands") => (self.settings_ui.audio_lab_sub, self.settings_ui.eq.tab) = (Some("eq"), 1),
                 (settings_prefs::Category::AudioLab, "quality") => self.settings_ui.audio_lab_sub = Some("quality"),
                 (settings_prefs::Category::AudioLab, "effects") => self.settings_ui.audio_lab_sub = Some("effects"),
+                (settings_prefs::Category::AudioLab, "mixer") => self.settings_ui.audio_lab_sub = Some("mixer"),
                 (settings_prefs::Category::AudioLab, "stage") => self.settings_ui.audio_lab_sub = Some("stage"),
                 (settings_prefs::Category::AudioLab, "headphones") => self.settings_ui.audio_lab_sub = Some("headphones"),
                 (settings_prefs::Category::AudioLab, "transition") => self.settings_ui.audio_lab_sub = Some("transition"),
@@ -514,6 +516,7 @@ impl Shell {
         self.player.set_eq(settings_sound::build_sound_eq(&self.settings));
         self.player.set_fx(effects::build_fx(&self.settings));
         self.apply_stage();
+        self.player.set_mix(mixer::mix_of(&self.settings));
         self.player.set_volume_curve(effects::build_curve(&self.settings));
         self.player.set_crossfade(transition::crossfade_secs(&self.settings));
         self.player.set_pause_fade(transition::pause_fade_secs(&self.settings));
