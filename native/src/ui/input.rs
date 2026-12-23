@@ -10,6 +10,7 @@ pub struct Input {
     // went down or came up since the last frame, and both at once is a quick click between frames
     pub pressed: bool,
     pub released: bool,
+    pub shift: bool,
     // scene units to scroll right and down by, pixel for trackpads (one to one) and wheel for mice (smoothed)
     pub wheel_x: f32,
     pub wheel: f32,

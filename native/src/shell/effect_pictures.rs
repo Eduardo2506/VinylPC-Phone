@@ -12,7 +12,7 @@ pub(super) const STAGE_LINE: Color = Color::hex(0x2e2e32);
 const BLUE: Color = Color::hex(0x6bbaf2);
 const PINK: Color = Color::hex(0xf28ba8);
 
-type Point = (f32, f32);
+pub(super) type Point = (f32, f32);
 
 #[derive(Clone, Copy, Default)]
 pub(super) struct Beat {
@@ -47,22 +47,22 @@ fn white(alpha: f32) -> Color {
     Color::WHITE.with_alpha(alpha.clamp(0.0, 1.0))
 }
 
-fn dot(scene: &mut Scene, at: Point, r: f32, color: Color) {
+pub(super) fn dot(scene: &mut Scene, at: Point, r: f32, color: Color) {
     scene.fill(Rect::new(at.0 - r, at.1 - r, r * 2.0, r * 2.0), r, color);
 }
 
-fn ring(scene: &mut Scene, at: Point, r: f32, width: f32, color: Color) {
+pub(super) fn ring(scene: &mut Scene, at: Point, r: f32, width: f32, color: Color) {
     let r = r + width * 0.5;
     scene.stroke(Rect::new(at.0 - r, at.1 - r, r * 2.0, r * 2.0), r, width, color);
 }
 
-fn trace(scene: &mut Scene, points: &[Point], width: f32, color: Color) {
+pub(super) fn trace(scene: &mut Scene, points: &[Point], width: f32, color: Color) {
     for pair in points.windows(2) {
         scene.line(pair[0], pair[1], width, color);
     }
 }
 
-fn dashes(scene: &mut Scene, from: Point, to: Point, (on, off): (f32, f32), width: f32, color: Color) {
+pub(super) fn dashes(scene: &mut Scene, from: Point, to: Point, (on, off): (f32, f32), width: f32, color: Color) {
     let long = (to.0 - from.0).hypot(to.1 - from.1).max(0.01);
     let at = |d: f32| (from.0 + (to.0 - from.0) * d / long, from.1 + (to.1 - from.1) * d / long);
     let mut d = 0.0;
@@ -72,7 +72,7 @@ fn dashes(scene: &mut Scene, from: Point, to: Point, (on, off): (f32, f32), widt
     }
 }
 
-fn bend(a: Point, b: Point, c: Point, steps: usize) -> Vec<Point> {
+pub(super) fn bend(a: Point, b: Point, c: Point, steps: usize) -> Vec<Point> {
     let mix = |t: f32, x: f32, y: f32, z: f32| (1.0 - t) * (1.0 - t) * x + 2.0 * (1.0 - t) * t * y + t * t * z;
     (0..=steps).map(|i| i as f32 / steps as f32).map(|t| (mix(t, a.0, b.0, c.0), mix(t, a.1, b.1, c.1))).collect()
 }

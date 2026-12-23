@@ -506,7 +506,10 @@ impl ApplicationHandler for App {
                 r.dirty = true;
             }
             WindowEvent::Touch(touch) => r.touch(touch, scale),
-            WindowEvent::ModifiersChanged(m) => r.modifiers = m.state(),
+            WindowEvent::ModifiersChanged(m) => {
+                r.modifiers = m.state();
+                r.ui.input.shift = r.modifiers.shift_key();
+            }
             WindowEvent::Ime(winit::event::Ime::Commit(text)) => {
                 if r.ui.has_focus() && !text.is_empty() {
                     r.ui.input.typed.push_str(&text);

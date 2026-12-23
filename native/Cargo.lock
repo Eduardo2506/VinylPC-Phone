@@ -5777,6 +5777,7 @@ dependencies = [
  "rtrb",
  "rubato",
  "rust_h264",
+ "serde",
  "serde_json",
  "souvlaki",
  "symphonia",

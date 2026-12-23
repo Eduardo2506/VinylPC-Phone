@@ -104,6 +104,7 @@ pub(crate) struct SearchEntry {
 
 pub(crate) const SEARCH_INDEX: &[SearchEntry] = &[
     SearchEntry { title: "Equalizer", keywords: "eq bands presets preamp", cat: Category::AudioLab, sub: Some("eq") },
+    SearchEntry { title: "3D simulation", keywords: "3d room stage spatial surround sound simulacion sala", cat: Category::AudioLab, sub: Some("stage") },
     SearchEntry { title: "Effects", keywords: "reverb 8d pitch tone semitones hall spatial loudness mono speed volume limit presets", cat: Category::AudioLab, sub: Some("effects") },
     SearchEntry { title: "Headphones", keywords: "autoeq profile earbuds model correction", cat: Category::AudioLab, sub: Some("headphones") },
     SearchEntry { title: "Audio Quality", keywords: "bitrate auto high low stream", cat: Category::AudioLab, sub: Some("quality") },

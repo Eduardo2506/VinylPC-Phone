@@ -66,6 +66,7 @@ pub(crate) struct SettingsUi {
     pub integrations: IntegrationsUi,
     pub headphones: super::settings_sound::HeadphonesUi,
     pub effects: super::effects::EffectsUi,
+    pub stage: super::stage::StageUi,
     // typing saves a moment after the last key, so each letter isn't a write to disk
     save_at: Option<f32>,
     // on a phone the list of categories shows first and a tap opens one, and once settings cover the screen the page under them rests
@@ -84,6 +85,7 @@ impl Default for SettingsUi {
             integrations: IntegrationsUi::default(),
             headphones: super::settings_sound::HeadphonesUi::default(),
             effects: super::effects::EffectsUi::default(),
+            stage: super::stage::StageUi::default(),
             save_at: None,
             phone_page: false,
             phone_covers: false,
@@ -397,6 +399,8 @@ fn build_right_pane<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool, reset_
     };
     let scroll_id = if shell.settings_ui.category == Category::Modules {
         shell.modules.theme_page.as_ref().map_or(scroll_id, |(module, page)| crate::ui::sub(id(module), id(page)))
+    } else if let Some(page) = shell.settings_ui.audio_lab_sub.filter(|_| shell.settings_ui.category == Category::AudioLab) {
+        crate::ui::sub(scroll_id, id(page))
     } else {
         scroll_id
     };
@@ -722,7 +726,10 @@ fn render_audio_lab<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<
     if ui.clicked(id("alab-open-transition")) {
         shell.settings_ui.audio_lab_sub = Some("transition");
     }
-    if ui.clicked(id("alab-open-effects")) {
+    if ui.clicked(id("fx-stage-open")) || ui.clicked(id("fx-stage-picture")) {
+        shell.settings_ui.audio_lab_sub = Some("stage");
+    }
+    if ui.clicked(id("alab-open-effects")) || ui.clicked(id("stage-back")) {
         shell.settings_ui.audio_lab_sub = Some("effects");
     }
     if ui.clicked(id("alab-open-headphones")) {
@@ -734,6 +741,7 @@ fn render_audio_lab<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<
         Some("quality") => render_audio_quality(shell, ui, dirty),
         Some("transition") => render_transition_page(shell, ui, dirty),
         Some("effects") => super::effects::render_effects(shell, ui, dirty),
+        Some("stage") => super::stage::render_stage(shell, ui, dirty),
         Some("headphones") => super::settings_sound::render_headphones(shell, ui, dirty),
         _ => {
             let eq = build_eq_settings(&shell.settings);

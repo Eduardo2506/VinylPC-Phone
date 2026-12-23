@@ -38,6 +38,8 @@ mod settings_prefs;
 mod settings_sound;
 mod effect_pictures;
 mod effects;
+mod stage;
+mod stage_view;
 mod playlist_form;
 mod playlist_import;
 mod sheet;
@@ -441,6 +443,7 @@ impl Shell {
                 (settings_prefs::Category::AudioLab, "eq") => self.settings_ui.audio_lab_sub = Some("eq"),
                 (settings_prefs::Category::AudioLab, "quality") => self.settings_ui.audio_lab_sub = Some("quality"),
                 (settings_prefs::Category::AudioLab, "effects") => self.settings_ui.audio_lab_sub = Some("effects"),
+                (settings_prefs::Category::AudioLab, "stage") => self.settings_ui.audio_lab_sub = Some("stage"),
                 (settings_prefs::Category::AudioLab, "headphones") => self.settings_ui.audio_lab_sub = Some("headphones"),
                 (settings_prefs::Category::AudioLab, "transition") => self.settings_ui.audio_lab_sub = Some("transition"),
                 (settings_prefs::Category::Modules, page) => {
@@ -503,6 +506,7 @@ impl Shell {
         romanize::HANGUL.store(settings_prefs::hangul_readings(&self.settings), std::sync::atomic::Ordering::Relaxed);
         self.player.set_eq(settings_sound::build_sound_eq(&self.settings));
         self.player.set_fx(effects::build_fx(&self.settings));
+        self.apply_stage();
         self.player.set_volume_curve(effects::build_curve(&self.settings));
         self.player.set_crossfade(settings_prefs::crossfade_secs(&self.settings));
         self.player.set_playback_rate(settings_prefs::pref_f32(&self.settings, &["playback", "speed"], 1.0));
@@ -1448,6 +1452,7 @@ impl Shell {
         let full = self.full_progress.unwrap_or(full);
         self.theme.apply_fonts(text, full > 0.5);
         self.theme.tick(time, self.current.as_ref().map(|song| song.id.as_str()), full > 0.001, self.playing(), self.current_liked());
+        self.follow_stage_output();
         self.player.measure_theme_audio(self.theme.has_animation() && full > 0.001
             && settings_prefs::animations_enabled(&self.settings) || effects::listening(self));
 
