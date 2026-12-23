@@ -11,6 +11,7 @@ use mochy_core::updater::{Prepared, Release};
 use serde_json::json;
 
 pub(crate) const VERSION: &str = env!("CARGO_PKG_VERSION");
+const SELF_UPDATE_OFF: bool = true;
 
 #[derive(Default)]
 pub(crate) struct UpdateState {
@@ -97,9 +98,9 @@ impl Shell {
             self.check_update(true);
             return;
         };
-        if release.asset_url.is_none() {
+        if SELF_UPDATE_OFF || release.asset_url.is_none() {
             let _ = mochy_core::integrations::open_in_browser(&release.page);
-            self.toast("There's no download for this computer yet, so the release page is open in your browser.".into());
+            self.toast("The official release page is open in your browser.".into());
             return;
         }
         self.update.progress = Some(0.0);
