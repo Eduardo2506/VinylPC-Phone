@@ -1948,6 +1948,24 @@ fn headless(args: &[String], gpu_prefs: &gfx::GpuPrefs) -> Result<(), String> {
         shell.snapshot_library_filter(filter);
         draw(&mut ui, &mut shell, time - 1.8);
     }
+    let live = number("--live", 0.0);
+    if live > 0.0 {
+        shell.player.set_volume(0.0);
+        shell.resume_or_retry();
+        let deadline = Instant::now() + Duration::from_secs(20);
+        while shell.player.position() <= 0.0 && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(50));
+            draw(&mut ui, &mut shell, time - 1.5);
+        }
+        let started = Instant::now();
+        while started.elapsed().as_secs_f32() < live {
+            shell.player.set_volume(0.0);
+            draw(&mut ui, &mut shell, time - 1.5 + started.elapsed().as_secs_f32());
+            std::thread::sleep(Duration::from_millis(12));
+        }
+        println!("playing {} at {:.1}s", shell.playing(), shell.player.position());
+    }
+    let time = time + live;
     // --scroll moves the page on the open tab, home or library
     let page = if value("--tab").map(String::as_str) == Some("library") { "library" } else { "home" };
     ui.scroll_to(ui::id(page), number("--scroll", 0.0));

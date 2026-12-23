@@ -3,7 +3,9 @@
 mod decode;
 pub mod eq;
 pub mod fx;
+pub mod loudness;
 mod output;
+pub mod spatial;
 pub mod stream;
 
 pub use output::{devices as output_devices, OutputChoice};
@@ -145,6 +147,26 @@ struct Song {
     gain: f32,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct VolumeCurve {
+    pub on: bool,
+    pub bend: f32,
+    pub limit: f32,
+}
+
+impl Default for VolumeCurve {
+    fn default() -> Self {
+        Self { on: false, bend: 2.0, limit: 1.0 }
+    }
+}
+
+impl VolumeCurve {
+    pub fn gain(&self, volume: f32) -> f32 {
+        let volume = volume.clamp(0.0, 1.0);
+        if self.on { self.limit.clamp(0.05, 1.0) * volume.powf(self.bend.clamp(1.0, 5.0)) } else { volume }
+    }
+}
+
 pub struct Player {
     shared: Arc<Shared>,
     commands: Option<Sender<Command>>,
@@ -154,6 +176,8 @@ pub struct Player {
     volume: f32,
     transfer_muted: bool,
     eq: eq::EqSettings,
+    fx: fx::FxSettings,
+    curve: VolumeCurve,
     device_checked: Instant,
     // the speaker's beat count last seen and when it last moved
     heard: (u64, Instant),
@@ -171,8 +195,18 @@ impl Default for Player {
 }
 
 impl Player {
-    pub fn set_fx(&self, settings: fx::FxSettings) {
+    pub fn set_fx(&mut self, settings: fx::FxSettings) {
+        self.fx = settings;
         self.shared.fx.set(settings);
+    }
+
+    pub fn set_volume_curve(&mut self, curve: VolumeCurve) {
+        self.curve = curve;
+        self.shared.gain.store(self.effective_volume().to_bits(), Ordering::Release);
+    }
+
+    pub(crate) fn pressed_db(&self) -> f32 {
+        self.shared.fx.pressed_db()
     }
 
     pub fn set_playback_rate(&self, rate: f32) {
@@ -203,6 +237,8 @@ impl Player {
             volume: 1.0,
             transfer_muted: false,
             eq: eq::EqSettings::default(),
+            fx: fx::FxSettings::default(),
+            curve: VolumeCurve::default(),
             device_checked: Instant::now(),
             heard: (0, Instant::now()),
             preferred: None,
@@ -377,7 +413,7 @@ impl Player {
     }
 
     fn effective_volume(&self) -> f32 {
-        if self.transfer_muted { 0.0 } else { self.volume }
+        if self.transfer_muted { 0.0 } else { self.curve.gain(self.volume) }
     }
 
     // seconds into the song, from what the speaker has actually played
@@ -539,6 +575,9 @@ impl Player {
         fresh.gain.store(self.effective_volume().to_bits(), Ordering::Release);
         fresh.crossfade_ms.store(self.shared.crossfade_ms.load(Ordering::Acquire), Ordering::Release);
         fresh.eq.set(self.eq.clone());
+        fresh.fx.set(self.fx);
+        fresh.playback_rate.store(self.playback_rate().to_bits(), Ordering::Relaxed);
+        fresh.measure_theme_audio.store(self.shared.measure_theme_audio.load(Ordering::Relaxed), Ordering::Relaxed);
         fresh
     }
 

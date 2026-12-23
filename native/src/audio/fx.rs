@@ -1,3 +1,5 @@
+use super::loudness::{Loudness, Press};
+use super::spatial::{Ears, Spatial};
 use std::f32::consts::{PI, SQRT_2, TAU};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Mutex;
@@ -9,6 +11,7 @@ pub struct Reverb {
     pub room: f32,
     pub damping: f32,
     pub wet: f32,
+    pub dry: f32,
     pub width: f32,
     pub delay_ms: f32,
     pub low_cut: f32,
@@ -16,7 +19,7 @@ pub struct Reverb {
 
 impl Default for Reverb {
     fn default() -> Self {
-        Self { on: false, mix: 0.5, room: 0.55, damping: 0.45, wet: 0.6, width: 1.0, delay_ms: 12.0, low_cut: 180.0 }
+        Self { on: false, mix: 0.5, room: 0.55, damping: 0.45, wet: 0.6, dry: 1.0, width: 1.0, delay_ms: 12.0, low_cut: 180.0 }
     }
 }
 
@@ -25,28 +28,77 @@ pub struct Orbit {
     pub on: bool,
     pub speed: f32,
     pub depth: f32,
+    pub echo: f32,
+}
+
+impl Orbit {
+    fn room(&self) -> Reverb {
+        let echo = self.echo.clamp(0.0, 1.0);
+        Reverb {
+            on: self.on && echo > 0.0,
+            mix: 0.15 + 0.45 * echo,
+            room: 0.25 + 0.6 * echo,
+            damping: 0.45,
+            wet: 0.35 + 0.25 * echo,
+            dry: 1.0,
+            width: 1.0,
+            delay_ms: 6.0 + 26.0 * echo,
+            low_cut: 180.0,
+        }
+    }
 }
 
 impl Default for Orbit {
     fn default() -> Self {
-        Self { on: false, speed: 0.15, depth: 0.85 }
+        Self { on: false, speed: 0.15, depth: 0.85, echo: 0.4 }
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FxSettings {
     pub reverb: Reverb,
     pub orbit: Orbit,
+    pub loudness: Loudness,
+    pub spatial: Spatial,
     pub semitones: f32,
+    pub keep_pitch: bool,
+}
+
+impl Default for FxSettings {
+    fn default() -> Self {
+        Self {
+            reverb: Reverb::default(),
+            orbit: Orbit::default(),
+            loudness: Loudness::default(),
+            spatial: Spatial::default(),
+            semitones: 0.0,
+            keep_pitch: true,
+        }
+    }
+}
+
+impl FxSettings {
+    fn shift(&self, speed: f32) -> f32 {
+        if self.keep_pitch {
+            self.semitones.clamp(-12.0, 12.0) - 12.0 * speed.clamp(0.25, 4.0).log2()
+        } else {
+            0.0
+        }
+    }
 }
 
 #[derive(Default)]
 pub struct FxControl {
     version: AtomicU32,
     settings: Mutex<FxSettings>,
+    pressed: AtomicU32,
 }
 
 impl FxControl {
+    pub fn pressed_db(&self) -> f32 {
+        f32::from_bits(self.pressed.load(Ordering::Relaxed))
+    }
+
     pub fn set(&self, settings: FxSettings) {
         if let Ok(mut now) = self.settings.lock() {
             if *now != settings {
@@ -57,7 +109,7 @@ impl FxControl {
     }
 }
 
-fn toward(now: f32, target: f32, step: f32) -> f32 {
+pub fn toward(now: f32, target: f32, step: f32) -> f32 {
     if now < target {
         (now + step).min(target)
     } else {
@@ -145,7 +197,7 @@ struct Room {
     at: usize,
     cut: (f32, f32),
     amount: f32,
-    levels: [f32; 3],
+    levels: [f32; 4],
     empty: bool,
 }
 
@@ -160,7 +212,7 @@ impl Room {
             at: 0,
             cut: (0.0, 0.0),
             amount: 0.0,
-            levels: [0.0; 3],
+            levels: [0.0, 0.0, 0.0, 1.0],
             empty: true,
         }
     }
@@ -188,9 +240,9 @@ impl Room {
         let keep = (-TAU * set.low_cut.clamp(10.0, 2000.0) / self.rate).exp();
         let wet = set.wet.clamp(0.0, 1.0) * 3.0;
         let width = set.width.clamp(0.0, 1.0);
-        let wanted = [wet * (width / 2.0 + 0.5), wet * (1.0 - width) / 2.0, set.mix.clamp(0.0, 1.0)];
+        let wanted = [wet * (width / 2.0 + 0.5), wet * (1.0 - width) / 2.0, set.mix.clamp(0.0, 1.0), set.dry.clamp(0.0, 1.0)];
         let frames = (sound.len() / channels).max(1) as f32;
-        let glide = [0, 1, 2].map(|i| (wanted[i] - self.levels[i]) / frames);
+        let glide = [0, 1, 2, 3].map(|i| (wanted[i] - self.levels[i]) / frames);
         let fade = 1.0 / (self.rate * 0.15);
         for frame in sound.chunks_exact_mut(channels) {
             let (l, r) = (frame[0], if channels > 1 { frame[1] } else { frame[0] });
@@ -206,11 +258,12 @@ impl Room {
             let input = self.cut.0 + QUIET;
             let (a, b) = (self.left.step(input, feedback, damp), self.right.step(input, feedback, damp));
             let gain = self.amount * self.levels[2];
+            let less = self.levels[3] - 1.0;
             if channels > 1 {
-                frame[0] = l + (a * self.levels[0] + b * self.levels[1]) * gain;
-                frame[1] = r + (b * self.levels[0] + a * self.levels[1]) * gain;
+                frame[0] = l + (a * self.levels[0] + b * self.levels[1] + l * less) * gain;
+                frame[1] = r + (b * self.levels[0] + a * self.levels[1] + r * less) * gain;
             } else {
-                frame[0] = l + a * (self.levels[0] + self.levels[1]) * gain;
+                frame[0] = l + (a * (self.levels[0] + self.levels[1]) + l * less) * gain;
             }
         }
         self.levels = wanted;
@@ -336,7 +389,7 @@ impl Shifter {
             return;
         }
         if on {
-            self.ratio = 2f64.powf(semitones.clamp(-12.0, 12.0) as f64 / 12.0);
+            self.ratio = 2f64.powf(semitones.clamp(-24.0, 24.0) as f64 / 12.0);
         }
         if self.written == 0 {
             self.clear();
@@ -400,7 +453,10 @@ pub struct Effects {
     now: FxSettings,
     room: Room,
     circle: Circle,
+    echo: Room,
     shifter: Shifter,
+    ears: Ears,
+    press: Press,
 }
 
 impl Effects {
@@ -412,13 +468,19 @@ impl Effects {
             now: FxSettings::default(),
             room: Room::new(rate),
             circle: Circle { rate, phase: 0.0, amount: 0.0, depth: 0.0 },
+            echo: Room::new(rate),
             shifter: Shifter::new(rate),
+            ears: Ears::new(rate),
+            press: Press::new(rate),
         }
     }
 
     pub fn clear(&mut self) {
         self.room.clear();
+        self.echo.clear();
         self.shifter.clear();
+        self.ears.clear();
+        self.press.clear();
     }
 
     fn refresh(&mut self, control: &FxControl) {
@@ -431,12 +493,17 @@ impl Effects {
         }
     }
 
-    pub fn process(&mut self, control: &FxControl, sound: &mut [f32]) {
+    pub fn process(&mut self, control: &FxControl, sound: &mut [f32], speed: f32) {
         self.refresh(control);
-        self.shifter.run(self.now.semitones, sound, self.channels);
+        self.shifter.run(self.now.shift(speed), sound, self.channels);
+        self.ears.run(&self.now.spatial, sound, self.channels);
         self.room.run(&self.now.reverb, sound, self.channels);
+        let pressed = self.press.run(&self.now.loudness, sound, self.channels);
+        control.pressed.store(pressed.to_bits(), Ordering::Relaxed);
         self.circle.run(&self.now.orbit, sound, self.channels);
-        if self.shifter.amount > 0.0 || self.room.amount > 0.0 || self.circle.amount > 0.0 {
+        self.echo.run(&self.now.orbit.room(), sound, self.channels);
+        let amounts = [self.shifter.amount, self.room.amount, self.press.amount, self.circle.amount, self.echo.amount];
+        if self.ears.active() || amounts.iter().any(|a| *a > 0.0) {
             sound.iter_mut().for_each(|x| *x = soft(*x));
         }
     }
@@ -456,7 +523,7 @@ mod tests {
         let mut out = Vec::with_capacity(total);
         for start in (0..total).step_by(480) {
             let mut block: Vec<f32> = (start..start + 480).flat_map(|i| tone(i as f32 / RATE as f32)).collect();
-            effects.process(&control, &mut block);
+            effects.process(&control, &mut block, 1.0);
             out.extend(block.chunks_exact(2).map(|f| [f[0], f[1]]));
         }
         out
@@ -516,7 +583,7 @@ mod tests {
 
     #[test]
     fn the_song_goes_from_one_ear_to_the_other() {
-        let set = FxSettings { orbit: Orbit { on: true, speed: 0.25, depth: 1.0 }, ..FxSettings::default() };
+        let set = FxSettings { orbit: Orbit { on: true, speed: 0.25, depth: 1.0, echo: 0.0 }, ..FxSettings::default() };
         let out = play(set, 4.0, sine(500.0));
         let near = |second: f32| {
             let start = ((second - 0.05) * RATE as f32) as usize;
@@ -532,7 +599,7 @@ mod tests {
 
     #[test]
     fn everything_together_is_fast_and_never_too_loud() {
-        let set = FxSettings { reverb: Reverb { on: true, room: 0.95, wet: 1.0, mix: 1.0, ..Reverb::default() }, orbit: Orbit { on: true, ..Orbit::default() }, semitones: 4.0 };
+        let set = FxSettings { reverb: Reverb { on: true, room: 0.95, wet: 1.0, mix: 1.0, ..Reverb::default() }, orbit: Orbit { on: true, echo: 1.0, ..Orbit::default() }, semitones: 4.0, loudness: Loudness { on: true, boost: 12.0, press: 0.5 }, spatial: Spatial { on: true, speakers: true, ..Spatial::default() }, keep_pitch: true };
         let start = std::time::Instant::now();
         let out = play(set, 10.0, |t| [0.95 * (TAU * 90.0 * t).sin().signum(), 0.95 * (TAU * 130.0 * t).sin()]);
         assert!(out.iter().flatten().all(|x| x.is_finite() && x.abs() <= 1.0));
@@ -542,7 +609,7 @@ mod tests {
     #[test]
     fn turning_effects_off_gives_the_song_back() {
         let control = FxControl::default();
-        control.set(FxSettings { reverb: Reverb { on: true, ..Reverb::default() }, orbit: Orbit { on: true, ..Orbit::default() }, semitones: 2.0 });
+        control.set(FxSettings { reverb: Reverb { on: true, ..Reverb::default() }, orbit: Orbit { on: true, ..Orbit::default() }, semitones: 2.0, loudness: Loudness { on: true, ..Loudness::default() }, spatial: Spatial { on: true, mono: true, ..Spatial::default() }, keep_pitch: true });
         let mut effects = Effects::new(RATE, 2);
         let mut last = Vec::new();
         for round in 0..200 {
@@ -550,8 +617,58 @@ mod tests {
                 control.set(FxSettings::default());
             }
             last = (0..960).map(|i| ((i / 2) as f32 * 0.05).sin() * 0.3).collect();
-            effects.process(&control, &mut last);
+            effects.process(&control, &mut last, 1.0);
         }
         assert!(last.iter().enumerate().all(|(i, x)| *x == ((i / 2) as f32 * 0.05).sin() * 0.3));
+    }
+    #[test]
+    fn a_faster_song_keeps_its_pitch() {
+        let control = FxControl::default();
+        for (keep, wanted) in [(true, 440.0f32), (false, 660.0)] {
+            control.set(FxSettings { keep_pitch: keep, ..FxSettings::default() });
+            let mut effects = Effects::new(RATE, 2);
+            let mut out = Vec::new();
+            for start in (0..2 * RATE as usize).step_by(480) {
+                let mut block: Vec<f32> = (start..start + 480).flat_map(|i| sine(660.0)(i as f32 / RATE as f32)).collect();
+                effects.process(&control, &mut block, 1.5);
+                out.extend(block.chunks_exact(2).map(|f| [f[0], f[1]]));
+            }
+            let hit = strength(&out[RATE as usize / 2..], wanted);
+            assert!(hit > 0.32, "{keep}: {hit}");
+        }
+    }
+
+    #[test]
+    fn loudness_lifts_quiet_parts_and_holds_the_loud_ones() {
+        let set = FxSettings { loudness: Loudness { on: true, boost: 9.0, press: 0.5 }, ..FxSettings::default() };
+        let quiet = play(set, 2.0, |t| [0.02 * (TAU * 300.0 * t).sin(); 2]);
+        let lifted = loudness(&quiet[RATE as usize..], 0) / (0.02 / SQRT_2);
+        assert!(lifted > 2.8, "{lifted}");
+        let loud = play(set, 2.0, |t| [0.95 * (TAU * 300.0 * t).sin(); 2]);
+        assert!(loud.iter().all(|f| f[0].abs() <= 0.951));
+    }
+
+    #[test]
+    fn spatial_sends_each_side_to_the_other_ear_later_or_softer() {
+        for speakers in [false, true] {
+            let set = FxSettings { spatial: Spatial { on: true, speakers, ..Spatial::default() }, ..FxSettings::default() };
+            let out = play(set, 1.0, |t| [0.4 * (TAU * 300.0 * t).sin(), 0.0]);
+            let (l, r) = (loudness(&out[RATE as usize / 2..], 0), loudness(&out[RATE as usize / 2..], 1));
+            assert!(l > r && r > l * 0.2, "{speakers}: {l} {r}");
+        }
+    }
+
+    #[test]
+    fn mono_gives_both_ears_the_same() {
+        let set = FxSettings { spatial: Spatial { mono: true, ..Spatial::default() }, ..FxSettings::default() };
+        let out = play(set, 1.0, |t| [0.4 * (TAU * 300.0 * t).sin(), 0.2 * (TAU * 500.0 * t).sin()]);
+        assert!(out[RATE as usize / 2..].iter().all(|f| (f[0] - f[1]).abs() < 1e-6));
+    }
+
+    #[test]
+    fn without_the_dry_signal_only_the_room_is_left() {
+        let reverb = Reverb { on: true, mix: 1.0, dry: 0.0, wet: 0.0, ..Reverb::default() };
+        let out = play(FxSettings { reverb, ..FxSettings::default() }, 1.0, sine(440.0));
+        assert!(loudness(&out[RATE as usize / 2..], 0) < 1e-4);
     }
 }

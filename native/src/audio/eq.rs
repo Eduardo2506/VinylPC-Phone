@@ -194,7 +194,7 @@ impl Equalizer {
                     s.z2 = c.b2 * x - c.a2 * y;
                     x = y;
                 }
-                *sample = (x * self.preamp_now).clamp(-1.0, 1.0);
+                *sample = x * self.preamp_now;
             }
         }
         self.preamp_now = self.preamp;
