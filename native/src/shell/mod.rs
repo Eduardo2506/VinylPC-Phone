@@ -59,6 +59,8 @@ mod tray_bridge;
 mod update;
 mod volume;
 mod window_controls;
+mod listen;
+mod visualizer;
 mod yearly;
 mod yearly_story;
 pub(crate) use integrations::DISCORD_APP;
@@ -261,6 +263,8 @@ pub struct Shell {
     #[cfg(target_os = "windows")]
     smtc: smtc_bridge::SmtcState,
     pub(crate) yearly: yearly::YearlyUi,
+    pub(crate) listen: listen::ListenUi,
+    pub(crate) visual: visualizer::Visual,
     #[cfg(any(target_os = "linux", windows))]
     tray: tray_bridge::TrayState,
 }
@@ -441,6 +445,8 @@ impl Shell {
             #[cfg(target_os = "windows")]
             smtc: smtc_bridge::SmtcState::default(),
             yearly: yearly::YearlyUi::default(),
+            listen: listen::ListenUi::default(),
+            visual: visualizer::Visual::default(),
             #[cfg(any(target_os = "linux", windows))]
             tray: tray_bridge::TrayState::default(),
         })
@@ -622,6 +628,11 @@ impl Shell {
         if self.warp.is_none() && (self.full_open || self.full_progress.is_some() || self.floating_on()) {
             if let Ok(shader) = renderer.shader(gpu, include_str!("../shaders/warp.agsl")) {
                 self.warp = Some(shader);
+            }
+        }
+        if self.visual.wants_sky() {
+            if let Ok(shader) = renderer.shader(gpu, include_str!("../shaders/visual.agsl")) {
+                self.visual.give_sky(shader);
             }
         }
         if self.yearly.wants_sky() {
@@ -936,6 +947,7 @@ impl Shell {
                 }
             }
             Reply::Year(data) => self.yearly.accept(data),
+            Reply::Ear { run, news } => self.accept_ear(run, news),
             Reply::YearFace { name, url } => self.yearly.accept_face(&name, url),
             Reply::YearGenres(genres) => self.yearly.accept_genres(genres),
             Reply::SongAbout { song_id, about } => self.song_about.accept(&song_id, about),
@@ -1482,10 +1494,10 @@ impl Shell {
         self.theme.tick(time, self.current.as_ref().map(|song| song.id.as_str()), full > 0.001, self.playing(), self.current_liked());
         self.follow_stage_output();
         self.player.measure_theme_audio(self.theme.has_animation() && full > 0.001
-            && settings_prefs::animations_enabled(&self.settings) || effects::listening(self));
+            && settings_prefs::animations_enabled(&self.settings) || effects::listening(self) || self.visual.open);
 
         scene.background = BG;
-        if !self.onboarding.covers_app() && !(self.yearly.open && self.yearly.shown > 0.999) {
+        if !self.onboarding.covers_app() && !(self.yearly.open && self.yearly.shown > 0.999) && !self.visual.covers() {
             // once the player covers everything, nothing under it is drawn at all
             if m.phone {
                 if full < 0.999 || phone_player::pulled(ui) > 0.0 {
@@ -1523,6 +1535,8 @@ impl Shell {
             }
         }
         yearly::draw(self, ui, scene, text, m.width, m.height);
+        listen::draw(self, ui, scene, text, m.width, m.height);
+        visualizer::draw(self, ui, scene, text, m.width, m.height);
         onboarding::draw(self, ui, scene, text, m.width, m.height, time);
         playlist_import::draw(self, ui, scene, text, m.width, m.height);
         alert::draw(self, ui, scene, text, m.width, m.height);
@@ -1568,6 +1582,12 @@ impl Shell {
         if self.yearly.open && !cmd && !alt && self.year_key(key) {
             return true;
         }
+        if self.listen.open && !cmd && !alt && self.listen_key(key) {
+            return true;
+        }
+        if self.visual.open && !cmd && !alt && self.visual_key(key) {
+            return true;
+        }
         match (key, cmd, alt) {
             (",", true, false) => {
                 if self.settings_ui.open {
@@ -1587,6 +1607,8 @@ impl Shell {
             }
             ("b", true, true) => self.sidebar_open = !self.sidebar_open,
             ("l", true, false) => self.toggle_pane(PaneTab::Lyrics),
+            ("r", true, false) if !crate::system::MOBILE => self.open_listen(),
+            ("v", false, false) if self.current.is_some() => self.open_visual(),
             (" ", false, false) => self.toggle_play(),
             ("right", true, false) => self.next(),
             ("left", true, false) => self.previous(),
@@ -1605,7 +1627,11 @@ impl Shell {
 
     // escape, the mouse's back button and a two finger swipe right step back one layer at a time through settings, a menu, the remote, the queue, the player, then an open page
     fn step_back(&mut self) -> bool {
-        if self.yearly.open {
+        if self.listen.open {
+            self.close_listen();
+        } else if self.visual.open {
+            self.close_visual();
+        } else if self.yearly.open {
             self.yearly.open = false;
         } else if self.playlist_import.is_open() {
             self.playlist_import.close();
@@ -1732,6 +1758,9 @@ impl Shell {
         }
         if ui.clicked(id("fp-fullscreen")) {
             self.window_request = Some(WindowRequest::ToggleFullscreen);
+        }
+        if ui.clicked(id("fp-visual")) || ui.clicked(id("pill-visual")) {
+            self.open_visual();
         }
         if ui.clicked(id("fp-play")) {
             self.toggle_play();
@@ -2173,6 +2202,7 @@ impl Shell {
                             self.backend.category(&browse_id, params.as_deref());
                             self.search.category = Some(crate::pages::search::Category { title, color, browse_id, items: None });
                         }
+                        SearchAction::Listen => self.open_listen(),
                         SearchAction::CloseCategory => self.search.category = None,
                         SearchAction::Forget(i) => {
                             if i < self.settings.recent_searches.len() {

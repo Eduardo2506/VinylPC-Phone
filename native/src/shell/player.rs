@@ -361,16 +361,16 @@ fn content(shell: &mut Shell, ui: &mut Ui, scene: &mut Scene, text_system: &mut 
         let top_bar = row()
             .gap(10.0)
             .opacity(corner_alpha)
-            .child(top_disc(ui, id("fp-fullscreen"), "expand", shell.fullscreen, glass_on))
+            .child(top_disc(ui, id("fp-visual"), "graphicEq", false, glass_on)).child(top_disc(ui, id("fp-fullscreen"), "expand", shell.fullscreen, glass_on))
             .child(close);
-        ui.render(scene, text_system, top_bar, Rect::new(w - 82.0 - 24.0, 24.0, 82.0, 36.0));
+        ui.render(scene, text_system, top_bar, Rect::new(w - 128.0 - 24.0, 24.0, 128.0, 36.0));
     } else if can_fullscreen {
         let top_bar = row()
             .gap(10.0)
             .opacity(corner_alpha)
             .child(close)
-            .child(top_disc(ui, id("fp-fullscreen"), "expand", shell.fullscreen, glass_on));
-        ui.render(scene, text_system, top_bar, Rect::new(24.0, 24.0, 82.0, 36.0));
+            .child(top_disc(ui, id("fp-fullscreen"), "expand", shell.fullscreen, glass_on)).child(top_disc(ui, id("fp-visual"), "graphicEq", false, glass_on));
+        ui.render(scene, text_system, top_bar, Rect::new(24.0, 24.0, 128.0, 36.0));
     } else {
         ui.render(scene, text_system, close.opacity(corner_alpha), Rect::new(24.0, 24.0, 36.0, 36.0));
     }

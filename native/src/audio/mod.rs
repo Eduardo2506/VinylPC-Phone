@@ -2,6 +2,7 @@
 
 pub mod crossmix;
 mod decode;
+pub mod ear;
 pub mod eq;
 pub mod fx;
 pub mod loudness;

@@ -554,6 +554,16 @@ pub(super) fn verify(buffer: Arc<StreamBuffer>) -> Result<(), String> {
         .map(|_| ()).ok_or_else(|| "The downloaded file has no playable audio.".into())
 }
 
+#[cfg(test)]
+pub(super) fn mono(raw: &[u8]) -> Vec<f32> {
+    let buffer = StreamBuffer::new();
+    buffer.set_total(raw.len() as u64);
+    buffer.push(raw);
+    buffer.finish(true);
+    let mut session = open(buffer, 48_000).unwrap();
+    std::iter::from_fn(|| session.next_stereo()).flat_map(|s| s.chunks_exact(2).map(|f| (f[0] + f[1]) * 0.5).collect::<Vec<_>>()).collect()
+}
+
 fn open(buffer: Arc<StreamBuffer>, out_rate: u32) -> Result<Session, String> {
     let failed = buffer.clone();
     let source = MediaSourceStream::new(Box::new(Reader::new(buffer)), MediaSourceStreamOptions::default());

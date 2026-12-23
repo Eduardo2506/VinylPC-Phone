@@ -5757,6 +5757,7 @@ name = "vinyl-native"
 version = "1.0.8"
 dependencies = [
  "arboard",
+ "base64 0.22.1",
  "block2 0.6.2",
  "bytemuck",
  "cosmic-text",
