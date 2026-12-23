@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mochyy.mochymusic.R
-import com.mochyy.mochymusic.core.updater.GithubRepoUrl
+import com.mochyy.mochymusic.core.updater.VinylRepoUrl
 import com.mochyy.mochymusic.ui.component.PopupSheetHandleHeight
 import com.mochyy.mochymusic.ui.component.PopupSheetState
 import com.mochyy.mochymusic.ui.screens.update.openUrl
@@ -113,7 +113,7 @@ private fun SupportButtons(popup: PopupSheetState) {
             )
             DonatePillButton(
                 text = stringResource(R.string.supplemental_support_star),
-                onClick = { context.openUrl(GithubRepoUrl) },
+                onClick = { context.openUrl(VinylRepoUrl) },
                 modifier = Modifier.weight(1f),
             )
         }

@@ -59,6 +59,7 @@ import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.core.updater.GithubOwner
 import com.mochyy.mochymusic.core.updater.GithubRepo
 import com.mochyy.mochymusic.core.updater.GithubRepoUrl
+import com.mochyy.mochymusic.core.updater.VinylRepoUrl
 import com.mochyy.mochymusic.ui.component.PopupSheetState
 import com.mochyy.mochymusic.ui.component.RemoteFocus
 import com.mochyy.mochymusic.ui.component.pressBounce
@@ -578,6 +579,10 @@ private fun ColumnScope.AboutSheetContent(
             SectionHeader(stringResource(R.string.about_actions))
             Spacer(Modifier.height(8.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                AboutPillRow(
+                    text = stringResource(R.string.supplemental_support_star),
+                    onClick = { context.openUrl(VinylRepoUrl) },
+                )
                 AboutPillRow(
                     text = stringResource(R.string.about_github),
                     onClick = { context.openUrl(GithubRepoUrl) },
