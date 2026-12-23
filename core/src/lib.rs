@@ -11,6 +11,7 @@ pub mod mcp;
 pub mod modules;
 pub mod palette;
 pub mod profiles;
+pub mod recognize;
 pub mod recommend;
 pub mod song_about;
 mod storage;

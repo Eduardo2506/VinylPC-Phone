@@ -26,6 +26,7 @@ image = { version = "0.25.10", default-features = false, features = ["png", "jpe
 vinyl-core = { path = "../core" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+base64 = "0.22"
 futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "time"] }
 # the same client the core crate uses, for downloading songs in ranged chunks

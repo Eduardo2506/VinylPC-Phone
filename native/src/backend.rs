@@ -8,8 +8,10 @@ use vinyl_core::library::{AppSettings, Library, LibrarySnapshot, PendingListen, 
 use vinyl_core::modules::{self, Module};
 use vinyl_core::profiles::{self, Check, Registry};
 use vinyl_core::headphones;
+use crate::audio::ear::{Ear, Source};
 use vinyl_core::import::later::Links;
 use vinyl_core::import::{self, ImportList};
+use vinyl_core::recognize::Heard;
 use vinyl_core::updater::{self, Prepared, Release};
 use vinyl_core::link::{DeviceView, LinkHub, LinkStateView, PairingView, PlayerMirror};
 use vinyl_core::local::LocalMusic;
@@ -152,6 +154,7 @@ pub enum Reply {
     Year(Option<vinyl_core::library::yearly::YearRecap>),
     YearFace { name: String, url: String },
     YearGenres(Vec<(String, usize)>),
+    Ear { run: u64, news: EarNews },
     VideoStream { song_id: String, stream: Option<vinyl_core::youtube::models::VideoStreamInfo> },
     LocalTracks { tracks: Vec<vinyl_core::local::LocalTrack>, scanning: bool },
 }
@@ -374,6 +377,7 @@ enum Request {
     ArtistClip { id: String, url: String, high_quality: bool },
     SongAbout(SongItem),
     Year,
+    Ear { run: u64, source: Source },
     KeepPicture { name: String, width: u32, height: u32, rgba: Vec<u8> },
     VideoStream { song: SongItem, high_quality: bool },
     DownloadUpdate(Release),
@@ -386,6 +390,7 @@ pub struct Backend {
     pub(crate) downloads: Arc<Downloads>,
     requests: tokio::sync::mpsc::UnboundedSender<Request>,
     import_run: Arc<std::sync::atomic::AtomicU64>,
+    ear: Arc<Ear>,
     discord: Discord,
     replies: mpsc::Receiver<Reply>,
     library_replies: mpsc::Receiver<LibraryReply>,
@@ -411,6 +416,8 @@ impl Backend {
         let req_loop = requests.clone();
         let import_run = Arc::new(std::sync::atomic::AtomicU64::new(0));
         let import_now = import_run.clone();
+        let ear = Arc::new(Ear::default());
+        let ear_now = ear.clone();
         let profile_dir = profiles::active_data_dir();
         // Read once before the first frame. A standalone build has no installer seed.
         let path = profile_dir.join("Library.json");
@@ -598,6 +605,7 @@ impl Backend {
                         let cover_gate = cover_gate.clone();
                         let requests = req_loop.clone();
                         let import_now = import_now.clone();
+                        let ear = ear_now.clone();
                         let mods = mods.clone();
                         let recommender = recommender.clone();
                         let image_gate = image_gate.clone();
@@ -1453,6 +1461,15 @@ impl Backend {
                                     year(&recommender, &library, &outgoing, &wake).await;
                                     None
                                 }
+                                Request::Ear { run, source } => {
+                                    listen(&ear, &innertube, source, run, |news| {
+                                        if outgoing.send(Reply::Ear { run, news }).is_ok() {
+                                            wake();
+                                        }
+                                    })
+                                    .await;
+                                    None
+                                }
                                 Request::KeepPicture { name, width, height, rgba } => keep_picture(name, width, height, rgba).await.map(Reply::Toast),
                                 Request::SongAbout(song) => {
                                     let song_id = song.id.clone();
@@ -1661,7 +1678,7 @@ impl Backend {
             })
             .map_err(|e| format!("Couldn't start the background worker ({e})."))?;
         let discord = Discord::start(crate::shell::DISCORD_APP.to_string());
-        Ok(Self { downloads, requests, import_run, discord, replies, library_replies, link_replies, mcp_commands })
+        Ok(Self { downloads, requests, import_run, ear, discord, replies, library_replies, link_replies, mcp_commands })
     }
 
     pub fn home(&self) {
@@ -2050,6 +2067,20 @@ impl Backend {
 
     pub fn year(&self) {
         let _ = self.requests.send(Request::Year);
+    }
+
+    pub fn listen(&self, source: Source) -> u64 {
+        let run = self.ear.next();
+        let _ = self.requests.send(Request::Ear { run, source });
+        run
+    }
+
+    pub fn stop_listening(&self) {
+        self.ear.next();
+    }
+
+    pub fn ear_level(&self) -> f32 {
+        self.ear.level()
     }
 
     pub fn keep_picture(&self, name: String, width: u32, height: u32, rgba: Vec<u8>) {
@@ -2547,6 +2578,67 @@ async fn recommend(recommender: &Recommender, library: &Library, hide_explicit: 
         send(Reply::Recommended(RowKind::MoreLike, recommender.more_like(&taste, &pages, hide_explicit).await));
     };
     tokio::join!(songs, genres, artists);
+}
+
+#[derive(Clone, Debug)]
+pub enum EarNews {
+    Listening,
+    Named(Heard),
+    Found { heard: Heard, song: Option<SongItem> },
+    Nothing,
+    Silent,
+    Deaf,
+    Offline,
+}
+
+const TRIES: [f32; 4] = [4.0, 7.0, 10.0, 13.5];
+
+async fn listen(ear: &Arc<Ear>, innertube: &InnerTube, source: Source, run: u64, tell: impl Fn(EarNews)) {
+    let opening = ear.clone();
+    let opened = tokio::task::spawn_blocking(move || opening.start(source, run)).await.unwrap_or_else(|e| Err(e.to_string()));
+    if let Err(why) = opened {
+        crate::diag::log(&format!("couldn't listen: {why}"));
+        return tell(EarNews::Deaf);
+    }
+    tell(EarNews::Listening);
+    let begun = tokio::time::Instant::now();
+    let (mut heard_something, mut trouble) = (false, None);
+    for at in TRIES {
+        tokio::time::sleep_until(begun + std::time::Duration::from_secs_f32(at)).await;
+        if !ear.current(run) {
+            return;
+        }
+        let now = ear.clone();
+        let print = tokio::task::spawn_blocking(move || {
+            let clip = now.clip()?;
+            Some((crate::audio::ear::print(&clip)?, clip.len() as u64 * 1000 / crate::audio::ear::RATE as u64))
+        });
+        let Some((print, millis)) = print.await.ok().flatten() else { continue };
+        heard_something = true;
+        match vinyl_core::recognize::name(&innertube.http, &print, millis).await {
+            Ok(Some(heard)) => {
+                ear.finish(run);
+                tell(EarNews::Named(heard.clone()));
+                let track = import::ImportTrack { title: heard.title.clone(), artist: heard.artist.clone(), album: heard.album.clone(), isrc: heard.isrc.clone(), ..Default::default() };
+                let song = import::matcher::one(innertube, &track).await.unwrap_or_else(|why| {
+                    crate::diag::log(&format!("recognised song search: {why}"));
+                    None
+                });
+                return tell(EarNews::Found { heard, song });
+            }
+            Ok(None) => trouble = None,
+            Err(why) => trouble = Some(why),
+        }
+    }
+    ear.finish(run);
+    tell(match trouble {
+        Some(why) => {
+            crate::diag::log(&format!("recognising: {why}"));
+            EarNews::Offline
+        }
+        None if heard_something => EarNews::Nothing,
+        None => EarNews::Silent,
+    });
 }
 
 async fn year(recommender: &Recommender, library: &Library, out: &mpsc::Sender<Reply>, wake: &Wake) {

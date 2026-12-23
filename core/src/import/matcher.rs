@@ -265,6 +265,10 @@ async fn find_as_written(innertube: &InnerTube, track: &ImportTrack, pace: Durat
     Ok(pick(track, &videos, VIDEO_ACCEPT).or_else(|| pick(track, &songs, FALLBACK_ACCEPT)))
 }
 
+pub async fn one(innertube: &InnerTube, track: &ImportTrack) -> Result<Option<SongItem>, String> {
+    find(innertube, track, Duration::ZERO).await
+}
+
 pub struct Matched {
     pub songs: Vec<Option<SongItem>>,
     pub trouble: Option<String>,

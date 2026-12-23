@@ -1,0 +1,70 @@
+uniform float2 resolution;
+uniform float time;
+uniform float4 one;
+uniform float4 two;
+uniform float4 three;
+uniform float4 four;
+uniform float4 sound;
+uniform float aurora;
+uniform float waves;
+uniform float4 levels[14];
+
+float pick(float i) {
+    float4 g = levels[int(floor(i / 4.0))];
+    float k = i - 4.0 * floor(i / 4.0);
+    return k < 0.5 ? g.x : (k < 1.5 ? g.y : (k < 2.5 ? g.z : g.w));
+}
+
+float level(float x) {
+    float f = clamp(x, 0.0, 1.0) * 55.0;
+    float i = floor(f);
+    float u = f - i;
+    u = u * u * (3.0 - 2.0 * u);
+    return mix(pick(i), pick(min(i + 1.0, 55.0)), u);
+}
+
+half4 main(float2 fragCoord) {
+    float2 uv = fragCoord / resolution;
+    float2 p = (fragCoord - 0.5 * resolution) / max(resolution.y, 1.0);
+    float push = 1.0 - 0.07 * sound.w * aurora;
+    float2 q = p * 1.5 * push;
+    for (int i = 1; i < 5; i++) {
+        float k = float(i);
+        q += (0.42 + 0.16 * sound.x * aurora) / k * float2(
+            sin(k * 1.6 * q.y + time * 0.21 + k * 1.7),
+            cos(k * 1.4 * q.x - time * 0.17 + k * 2.3));
+    }
+    float a = 0.5 + 0.5 * sin(q.x * 1.7 + time * 0.13);
+    float b = 0.5 + 0.5 * sin(q.y * 1.9 - time * 0.11 + 1.3);
+    float c = 0.5 + 0.5 * sin((q.x + q.y) * 1.3 + 2.1);
+    float3 flow = mix(mix(one.rgb, two.rgb, a), mix(three.rgb, four.rgb, a), b);
+    float calm = 0.16 + 0.10 * c + 0.05 * sound.x;
+    float strong = 0.22 + 0.78 * c * c + 0.5 * sound.x * b + 0.22 * sound.y * a + 0.2 * sound.w * c;
+    float3 col = flow * mix(calm, strong, aurora);
+
+    if (waves > 0.001) {
+        float side = abs(uv.x * 2.0 - 1.0);
+        float edge = 1.0 - smoothstep(0.72, 1.0, side);
+        float3 glow = float3(0.0);
+        for (int i = 0; i < 4; i++) {
+            float k = float(i);
+            float sway = 0.018 * sin(uv.x * (7.0 + 2.0 * k) + time * (0.9 + 0.3 * k)) + 0.012 * sin(uv.x * 17.0 - time * 1.3 + k);
+            float tall = level(side * 0.72 + 0.03 + k * 0.045) * (0.36 - 0.065 * k) * edge + 0.004;
+            float over = p.y * -1.0 - sway * edge;
+            float3 tint = k < 0.5 ? one.rgb : (k < 1.5 ? two.rgb : (k < 2.5 ? three.rgb : four.rgb));
+            float up = abs(over - tall);
+            float down = abs(over + tall);
+            float line = 0.0022 / (up + 0.0016) + 0.0022 / (down + 0.0016);
+            float inside = 1.0 - smoothstep(tall - 0.004, tall + 0.004, abs(over));
+            glow += tint * (min(line, 1.25) * 0.85 + inside * (0.10 + 0.22 * abs(over) / max(tall, 0.01)));
+        }
+        col += glow * waves;
+    }
+
+    float corner = 1.0 - 0.42 * smoothstep(0.35, 1.05, length(p * float2(0.82, 1.0)));
+    col *= corner;
+    col = col / (1.0 + 0.22 * max(col.r, max(col.g, col.b)));
+    float grain = fract(sin(dot(fragCoord, float2(12.9898, 78.233))) * 43758.5453);
+    col += (grain - 0.5) / 160.0;
+    return half4(half3(col), 1.0);
+}

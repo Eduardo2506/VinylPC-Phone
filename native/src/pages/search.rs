@@ -16,6 +16,7 @@ use vinyl_core::youtube::search::{fold_phrase, parse_youtube_url, search_words};
 use std::collections::{HashMap, HashSet};
 
 pub const FIELD: &str = "search-field";
+const LISTEN: &str = "search-listen";
 const BADGE_BG: Color = Color::rgba(1.0, 1.0, 1.0, 0.14);
 
 // short settle delays so autocomplete feels instant while full search avoids wasted requests
@@ -82,6 +83,24 @@ pub struct SearchPage {
     category_fresh: bool,
 }
 
+fn listen_button<'a>(ui: &mut Ui) -> El<'a> {
+    let me = id(LISTEN);
+    let (lit, press) = (hover(ui, me), bounce(ui, me, 1.0, 0.96));
+    row()
+        .id(me)
+        .h(42.0)
+        .px(16.0)
+        .gap(8.0)
+        .radius(21.0)
+        .center()
+        .no_shrink()
+        .bg(SURFACE.lerp(SURFACE_HOVER, lit))
+        .stroke(1.0, BORDER_SUBTLE)
+        .scale(press)
+        .child(icon("mic", 16.0, TEXT))
+        .child(text("What song is this?", bold(13.5, TEXT).lines(1)))
+}
+
 pub enum SearchAction {
     Search { query: String, filter: Option<&'static str>, submit: bool },
     LoadMore { query: String, filter: &'static str, token: String },
@@ -90,6 +109,7 @@ pub enum SearchAction {
     PrefetchMoodCovers { browse_id: String, params: Option<String> },
     OpenCategory { browse_id: String, params: Option<String>, title: String, color: Color },
     CloseCategory,
+    Listen,
     Forget(usize),
 }
 
@@ -238,6 +258,9 @@ impl SearchPage {
             self.typed_at = now;
         }
 
+        if ui.clicked(id(LISTEN)) {
+            actions.push(SearchAction::Listen);
+        }
         let mut forced_submit = submitted;
         self.handle_interactive_clicks(ui, history, now, &mut forced_submit, &mut actions);
 
@@ -300,7 +323,7 @@ impl SearchPage {
         let this: &'a Self = self;
         let usable = (frame.width - frame.content_x - frame.gutter).max(240.0);
         let title = text("Search", bold(26.0, TEXT));
-        let search_bar = div().w_full().max_w(560.0).child(field);
+        let search_bar = row().w_full().max_w(if crate::system::MOBILE { 560.0 } else { 760.0 }).gap(10.0).align_center().child(div().grow(1.0).min_w(0.0).child(field)).child_if(!crate::system::MOBILE, || listen_button(ui));
         let mut body = col().w_full().gap(16.0).child(title).child(search_bar);
         let mode_fade = fade_progress(ui, this.mode_at, 0.22);
         if query.is_empty() {

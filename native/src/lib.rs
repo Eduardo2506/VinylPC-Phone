@@ -289,6 +289,7 @@ struct Running {
     frame_stalled: bool,
     post_frame_poll: Option<Instant>,
     next_idle_sweep: Option<Instant>,
+    pointer_hidden: bool,
     // the resize edge under the pointer on a frameless window, and when and where the top strip was last pressed
     edge: Option<ResizeDirection>,
     chrome_pressed: Option<(Instant, (f32, f32))>,
@@ -884,6 +885,7 @@ impl Running {
             frame_stalled: false,
             post_frame_poll: None,
             next_idle_sweep: None,
+            pointer_hidden: false,
             edge: None,
             chrome_pressed: None,
             close_requested: false,
@@ -1235,6 +1237,11 @@ impl Running {
         self.post_frame_poll = Some(Instant::now() + POST_FRAME_POLL_DELAY);
         self.shell.maximized = window.is_maximized();
         self.shell.fullscreen = window.fullscreen().is_some();
+        let hush = self.shell.visual.hides_pointer();
+        if hush != self.pointer_hidden {
+            self.pointer_hidden = hush;
+            window.set_cursor_visible(!hush);
+        }
         self.apply_window_request();
 
         if self.is_hidden() {
@@ -2073,16 +2080,56 @@ fn headless(args: &[String], gpu_prefs: &gfx::GpuPrefs) -> Result<(), String> {
         }
     }
 
+    let paint = |ui: &mut ui::Ui, shell: &mut shell::Shell, renderer: &mut gfx::Renderer, scene: &mut gfx::Scene, text: &mut gfx::TextSystem, t: f32| {
+        shell.pump_all(&gpu, renderer);
+        scene.begin(w, h, scale);
+        ui.begin(t, 1.0 / 60.0);
+        shell.frame(ui, scene, text, t);
+        ui.end();
+        renderer.render(&gpu, scene, text, pw, ph, None);
+        shell.end_frame(renderer);
+    };
+    let keep = |renderer: &mut gfx::Renderer, name: &str| -> Result<(), String> {
+        if let (Some(path), Some((width, height, pixels))) = (value("--snapshot"), renderer.read_pixels(&gpu)) {
+            image::save_buffer(format!("{path}-{name}.png"), &pixels, width, height, image::ColorType::Rgba8).map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    };
+    if let Some(styles) = value("--visual") {
+        for (i, style) in styles.split(',').filter_map(|v| v.parse::<usize>().ok()).enumerate() {
+            shell.preview_visual(style);
+            let started = Instant::now();
+            let (mut spent, mut frames) = (Duration::ZERO, 0u32);
+            while started.elapsed() < Duration::from_millis(if i == 0 { 3500 } else { 1600 }) {
+                let before = Instant::now();
+                paint(&mut ui, &mut shell, &mut renderer, &mut scene, &mut text, time + i as f32 * 5.0 + started.elapsed().as_secs_f32());
+                let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
+                (spent, frames) = (spent + before.elapsed(), frames + 1);
+                std::thread::sleep(Duration::from_millis(8));
+            }
+            println!("style {style}: {:.2} ms a frame", spent.as_secs_f32() * 1000.0 / frames.max(1) as f32);
+            keep(&mut renderer, &style.to_string())?;
+        }
+    }
+    if flag("--listen") {
+        shell.open_listen();
+        let started = Instant::now();
+        let mut kept = 0;
+        while started.elapsed() < Duration::from_secs(19) && kept < 3 {
+            paint(&mut ui, &mut shell, &mut renderer, &mut scene, &mut text, time + started.elapsed().as_secs_f32());
+            std::thread::sleep(Duration::from_millis(12));
+            if kept == 0 && started.elapsed() > Duration::from_millis(2500) || kept == 1 && shell.listen_done() {
+                for i in 0..90 {
+                    paint(&mut ui, &mut shell, &mut renderer, &mut scene, &mut text, time + started.elapsed().as_secs_f32() + i as f32 / 60.0);
+                    std::thread::sleep(Duration::from_millis(if kept == 1 { 12 } else { 0 }));
+                }
+                keep(&mut renderer, &format!("listen{kept}"))?;
+                kept += 1;
+            }
+        }
+        shell.close_listen();
+    }
     if let Some(spots) = value("--year") {
-        let paint = |ui: &mut ui::Ui, shell: &mut shell::Shell, renderer: &mut gfx::Renderer, scene: &mut gfx::Scene, text: &mut gfx::TextSystem, t: f32| {
-            shell.pump_all(&gpu, renderer);
-            scene.begin(w, h, scale);
-            ui.begin(t, 1.0 / 60.0);
-            shell.frame(ui, scene, text, t);
-            ui.end();
-            renderer.render(&gpu, scene, text, pw, ph, None);
-            shell.end_frame(renderer);
-        };
         shell.open_year();
         let spots: Vec<f32> = spots.split(',').filter_map(|v| v.parse().ok()).collect();
         let started = Instant::now();

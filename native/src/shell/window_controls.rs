@@ -59,6 +59,9 @@ pub(super) fn draw(shell: &Shell, ui: &mut Ui, scene: &mut Scene, text_system: &
     if !shown(shell) {
         return;
     }
+    if shell.visual.open && !shell.visual.awake() {
+        return;
+    }
     let near = ui.input.pointer.is_some_and(|(x, y)| x > w - CAPSULE_W - RIGHT - 40.0 && y < TOP + CAPSULE_H + 36.0);
     let target_alpha = if shell.full_open && !near { 0.34 } else { 1.0 };
     let alpha = ui.anim(id("win-controls-alpha"), target_alpha, 0.24, Curve::Ios);
