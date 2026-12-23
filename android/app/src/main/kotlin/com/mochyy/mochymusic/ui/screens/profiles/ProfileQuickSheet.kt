@@ -420,7 +420,7 @@ fun ProfileQuickPopupHost(controller: ProfileQuickPopupController) {
 
                 PopupActionRow(
                     iconRes = R.drawable.connect_people,
-                    label = stringResource(R.string.socials_title),
+                    label = stringResource(R.string.together_title),
                     enabled = switchingId == null && !controller.isClosing,
                     onClick = {
                         controller.dismiss()

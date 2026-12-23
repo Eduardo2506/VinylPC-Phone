@@ -890,12 +890,6 @@ fun ProfileScreen(navController: NavController) {
                             Spacer(Modifier.height(26.dp))
                         }
 
-                        val openDevSpace: (Int) -> Unit = remember(zoomOutState, navController) {
-                            { personIndex ->
-                                zoomOutState.dismissAll()
-                                navController.navigate("developer_space?person=$personIndex")
-                            }
-                        }
                         val hasUpdate = updateState is com.mochyy.mochymusic.core.updater.UpdateState.Available
 
                         SectionHeading(stringResource(R.string.profile_section_what_to_do))
@@ -931,20 +925,10 @@ fun ProfileScreen(navController: NavController) {
                         }
                         VersionCard(
                             hasUpdate = hasUpdate,
-                            onCardClick = { zoomOutState.showUpdateSheet(updateState, onOpenDevSpace = openDevSpace) },
+                            onCardClick = { zoomOutState.showAboutSheet() },
                         )
                         Spacer(Modifier.height(12.dp))
-                        DeveloperCard(onClick = { zoomOutState.showAboutSheet(onOpenDevSpace = openDevSpace) })
-                        Spacer(Modifier.height(12.dp))
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            PlaygroundTile(
-                                onClick = { navController.navigate(DevPlaygroundRoute) },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
+                        DeveloperCard(onClick = { zoomOutState.showAboutSheet() })
                         Spacer(Modifier.height(180.dp))
                     }
                     },
@@ -1525,155 +1509,6 @@ private fun DeveloperCard(onClick: () -> Unit) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
-        )
-    }
-}
-
-@Composable
-private fun SocialsTile(onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(94.dp)
-            .tactilePressScale(interaction)
-            .clip(ProfileCardShape)
-            .background(PageCard)
-            .drawWithCache {
-                val topStar = buildRoundedStarPath(
-                    center = Offset(size.width * 0.67f, size.height * 0.14f),
-                    outerRadius = size.height * 0.56f,
-                    innerRadius = size.height * 0.27f,
-                    rotationDeg = -18f,
-                )
-                val bottomStar = buildRoundedStarPath(
-                    center = Offset(size.width * 0.90f, size.height * 0.88f),
-                    outerRadius = size.height * 0.62f,
-                    innerRadius = size.height * 0.30f,
-                    rotationDeg = 18f,
-                )
-                onDrawBehind {
-                    drawPath(topStar, color = Color(0xFF3A3522))
-                    drawPath(bottomStar, color = Color(0xFF3A3522))
-                }
-            }
-            .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick)
-            .padding(horizontal = 22.dp, vertical = 18.dp),
-    ) {
-        Column(modifier = Modifier.align(Alignment.CenterStart)) {
-            Text(
-                text = stringResource(R.string.profile_socials_eyebrow),
-                style = TextStyle(
-                    fontFamily = InterFontFamily,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 12.sp,
-                    letterSpacing = (-0.2).sp,
-                    color = Color(0xFF9A9A9A),
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = stringResource(R.string.profile_socials_title),
-                style = TextStyle(
-                    fontFamily = InterFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 24.sp,
-                    lineHeight = 27.sp,
-                    letterSpacing = (-0.6).sp,
-                    color = Color.White,
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
-private fun SupportTile(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val interaction = remember { MutableInteractionSource() }
-    Box(
-        modifier = modifier
-            .height(112.dp)
-            .tactilePressScale(interaction)
-            .clip(ProfileCardShape)
-            .background(PageCard)
-            .drawWithCache {
-                val star = buildRoundedStarPath(
-                    center = Offset(size.width * 0.94f, size.height * 0.50f),
-                    outerRadius = size.height * 0.62f,
-                    innerRadius = size.height * 0.30f,
-                    rotationDeg = 12f,
-                )
-                onDrawBehind {
-                    drawPath(star, color = Color(0xFF3A3522))
-                }
-            }
-            .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 16.dp),
-    ) {
-        Text(
-            text = stringResource(R.string.profile_support_project),
-            style = TextStyle(
-                fontFamily = InterFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 16.sp,
-                lineHeight = 19.sp,
-                letterSpacing = (-0.3).sp,
-                color = Color(0xFFEAEAEA),
-            ),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.align(Alignment.BottomStart),
-        )
-    }
-}
-
-@Composable
-private fun PlaygroundTile(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val interaction = remember { MutableInteractionSource() }
-    Box(
-        modifier = modifier
-            .height(112.dp)
-            .tactilePressScale(interaction)
-            .clip(ProfileCardShape)
-            .background(PageCard)
-            .drawWithCache {
-                val tri = buildRoundedPolygonPath(
-                    center = Offset(size.width * 0.88f, size.height * 0.24f),
-                    radius = size.height * 0.56f,
-                    sides = 3,
-                    rotationDeg = -22f,
-                    cornerRatio = 0.28f,
-                )
-                onDrawBehind {
-                    drawPath(tri, color = Color(0xFF282F37))
-                }
-            }
-            .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 16.dp),
-    ) {
-        Text(
-            text = stringResource(R.string.profile_developer_playground),
-            style = TextStyle(
-                fontFamily = InterFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 16.sp,
-                lineHeight = 19.sp,
-                letterSpacing = (-0.3).sp,
-                color = Color(0xFFEAEAEA),
-            ),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.align(Alignment.BottomStart),
         )
     }
 }

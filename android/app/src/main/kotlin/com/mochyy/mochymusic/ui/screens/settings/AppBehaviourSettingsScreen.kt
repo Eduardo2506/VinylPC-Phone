@@ -145,12 +145,6 @@ private fun generalItems(): List<SettingsItem> {
     val (hapticsEnabled, setHapticsEnabled) = rememberPreference(HapticsEnabledKey, defaultValue = true)
     val (preloadAnimations, setPreloadAnimations) = rememberPreference(com.mochyy.mochymusic.constants.PreloadAnimationsKey, defaultValue = true)
     val (hapticStrength, setHapticStrength) = rememberEnumPreference(HapticStrengthKey, defaultValue = HapticStrength.GENTLE)
-    val (noticeHidden, onNoticeHidden) = rememberPreference(HideUpdateNoticeKey, defaultValue = false)
-    // the launch check's notification reads its own switch, so it follows this one too
-    val setNoticeHidden = { hidden: Boolean ->
-        onNoticeHidden(hidden)
-        saveUpdateNotificationsSetting(context, !hidden)
-    }
     return listOf(
         languageItem(),
         switchItem(
@@ -190,13 +184,6 @@ private fun generalItems(): List<SettingsItem> {
             },
             visible = hapticsEnabled,
             isSubOption = true,
-        ),
-        switchItem(
-            key = "Disable App Updates notice",
-            title = stringResource(R.string.settings_updates_notice),
-            icon = painterResource(R.drawable.update),
-            checked = noticeHidden,
-            onCheckedChange = setNoticeHidden,
         ),
     )
 }

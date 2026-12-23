@@ -556,16 +556,6 @@ fun LocalPlaylistScreen(
                     mixItFallbackLabel = fallbackLabel,
                     onMixIt = { enterMixItMode() },
                     navController = navController,
-                    // only playlists that live here can be shared: not youtube's, and not a copy that follows someone else's
-                    onCollaborate = if (currentPlaylist.playlist.browseId == null && currentPlaylist.playlist.remoteRole != com.mochyy.mochymusic.social.SharedPlaylists.Follower) {
-                        {
-                            menuState.dismiss()
-                            menuState.showInviteCollaboratorSheet(
-                                makeInvite = { viewModel.invite() },
-                                openSocials = { navController.navigate(com.mochyy.mochymusic.ui.screens.social.SocialRoutes.Socials) },
-                            )
-                        }
-                    } else null,
                     stopSharingLabel = when (currentPlaylist.playlist.remoteRole) {
                         com.mochyy.mochymusic.social.SharedPlaylists.Owner -> R.string.playlist_stop_sharing
                         com.mochyy.mochymusic.social.SharedPlaylists.Editor -> R.string.playlist_leave_shared

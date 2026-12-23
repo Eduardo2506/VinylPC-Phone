@@ -579,10 +579,6 @@ private fun ColumnScope.AboutSheetContent(
             Spacer(Modifier.height(8.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AboutPillRow(
-                    text = stringResource(R.string.about_support_me),
-                    onClick = { popup.showSupportSheet() },
-                )
-                AboutPillRow(
                     text = stringResource(R.string.about_github),
                     onClick = { context.openUrl(GithubRepoUrl) },
                 )
@@ -606,7 +602,7 @@ private fun ColumnScope.AboutSheetContent(
                         avatarUrl = githubAvatarUrl(dev.githubUser),
                         fallbackRes = dev.fallbackAvatar,
                         showArrow = true,
-                        onClick = { onOpenDevSpace(dev.devSpaceIndex) },
+                        onClick = { context.openUrl("https://github.com/${dev.githubUser}") },
                     )
                 }
             }

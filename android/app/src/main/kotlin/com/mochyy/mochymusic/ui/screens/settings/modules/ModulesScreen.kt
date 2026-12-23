@@ -145,7 +145,6 @@ fun ModulesScreen(navController: NavController, viewModel: ModulesViewModel = hi
                         .clickable {
                             overlay.showFindModulesSheet(
                                 viewModel = viewModel,
-                                onOpenStore = { navController.navigate(ModuleBrowserRoute) },
                                 onOpenSecurity = { navController.navigate(com.mochyy.mochymusic.ui.screens.settings.SecuritySettingsRoute) },
                             ) { id -> navController.navigate(moduleRoute(id)) }
                         }
@@ -157,11 +156,6 @@ fun ModulesScreen(navController: NavController, viewModel: ModulesViewModel = hi
                     Text(stringResource(R.string.module_manager_add), fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Color.White)
                 }
             }
-            Text(
-                stringResource(R.string.module_manager_make_one),
-                fontFamily = InterFontFamily, fontSize = 12.sp, color = Color(0xFF8A8A8E),
-                modifier = Modifier.align(Alignment.CenterHorizontally).clip(CircleShape).clickable { context.openDevUrl(ModuleDocsUrl) }.padding(10.dp),
-            )
         }
     }
 }

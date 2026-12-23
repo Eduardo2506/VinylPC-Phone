@@ -113,7 +113,6 @@
     <string name="playlist_open_failed">Không mở được danh sách phát đó. Có thể nó là riêng tư hoặc đã bị xóa.</string>
 
     <!-- listen 2gather -->
-    <string name="together_title">Listen 2gather</string>
     <string name="together_join">Tham gia phòng\ncó sẵn</string>
     <string name="together_make">Tạo phòng\nmới</string>
     <string name="together_footer">Listen 2gather cần một máy chủ. Bạn có thể tự lưu trữ máy chủ của mình, và mochy.fun có hướng dẫn cho việc đó. Nhấn vào nút ở trên cùng để dùng máy chủ khác: màu xanh nghĩa là Vinyl kết nối được, màu đỏ nghĩa là không. Máy chủ riêng của Vinyl cần đăng nhập Discord.</string>

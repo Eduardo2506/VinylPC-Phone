@@ -113,7 +113,7 @@
     <string name="playlist_open_failed">Couldn\'t open that playlist. It may be private or deleted.</string>
 
     <!-- listen 2gather -->
-    <string name="together_title">Listen 2gather</string>
+    <string name="together_title">Listen together</string>
     <string name="together_join">Join existing\nroom</string>
     <string name="together_make">Make new\none</string>
     <string name="together_footer">Listen 2gather needs a server. You can host your own, and mochy.fun has a guide for it. Tap the pill at the top to use another server: green means Vinyl can reach it, red means it can\'t. Vinyl\'s own server needs a Discord sign-in.</string>
@@ -174,4 +174,6 @@
     <string name="together_kicked">The host took you out of the room.</string>
     <string name="together_seat_taken">Someone just took that seat.</string>
     <string name="together_lost">Lost the connection to the room.</string>
+    <string name="together_local_hint">Play the same song at the same time on phones connected to the same Wi-Fi.</string>
+    <string name="together_open_local">Create or join a room</string>
 </resources>

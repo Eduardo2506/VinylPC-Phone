@@ -1,5 +1,3 @@
-// the socials page: signed out it offers discord and listen together; signed in it's your own social profile
-
 package com.mochyy.mochymusic.ui.screens.social
 
 import android.content.ActivityNotFoundException
@@ -63,7 +61,6 @@ import com.mochyy.mochymusic.ui.screens.together.showRoomSheet
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.utils.stableStatusBars
 import com.mochyy.mochymusic.utils.rememberPreference
-import com.mochyy.mochymusic.viewmodels.SocialsViewModel
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -85,13 +82,11 @@ object SocialRoutes {
 fun SocialsScreen(
     navController: NavController,
     onListenTogether: ((local: Boolean) -> Unit)? = null,
-    viewModel: SocialsViewModel = hiltViewModel(),
 ) = SocialsContent(
     navController = navController,
     onListenTogether = onListenTogether,
     onClose = null,
     morphState = null,
-    viewModel = viewModel,
 )
 
 @Composable
@@ -100,69 +95,12 @@ internal fun SocialsContent(
     onListenTogether: ((local: Boolean) -> Unit)? = null,
     onClose: (() -> Unit)? = null,
     morphState: ProfileMorphState? = null,
-    viewModel: SocialsViewModel = hiltViewModel(),
-) {
-    val context = LocalContext.current
-    val account by viewModel.account.collectAsState()
-    val (simulateFork) = rememberPreference(SimulateForkKey, false)
-    val officialBuild = remember(context) { StoreSignature.isOfficial(context) }
-    val blocked = !officialBuild || simulateFork || (account as? SocialAccount.Failed)?.problem == SocialProblem.Unofficial
-    Crossfade(targetState = !blocked && account is SocialAccount.SignedIn, animationSpec = tween(260), label = "socials") { signedIn ->
-        if (signedIn) {
-            SocialProfileContent(
-                navController = navController,
-                onListenTogether = onListenTogether,
-                onClose = onClose,
-                morphState = morphState,
-            )
-        } else {
-            SocialsLanding(account, blocked, navController, viewModel, onListenTogether, onClose, morphState)
-        }
-    }
-}
-
-@Composable
-private fun SocialsLanding(
-    account: SocialAccount,
-    blocked: Boolean,
-    navController: NavController,
-    viewModel: SocialsViewModel,
-    onListenTogether: ((Boolean) -> Unit)?,
-    onClose: (() -> Unit)?,
-    morphState: ProfileMorphState?,
 ) {
     val context = LocalContext.current
     val menuState = LocalMenuState.current
-    val scope = rememberCoroutineScope()
     val activeRoom by remember(context) {
         EntryPointAccessors.fromApplication(context.applicationContext, SocialsEntryPoint::class.java).together()
     }.room.collectAsState()
-    val problem = (account as? SocialAccount.Failed)?.problem
-    LaunchedEffect(problem, blocked) {
-        if (problem != null && !(blocked && problem == SocialProblem.Unofficial)) {
-            TopToaster.error(context.getString(problemText(problem)))
-        }
-    }
-    // back from the browser without an answer: give the redirect a moment to land before resetting the button
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        scope.launch {
-            delay(1_500)
-            viewModel.cancelWaiting()
-        }
-    }
-
-    fun signIn() {
-        scope.launch {
-            val uri = viewModel.signIn() ?: return@launch
-            try {
-                context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            } catch (e: ActivityNotFoundException) {
-                viewModel.cancelWaiting()
-                Toast.makeText(context, context.getString(R.string.discord_no_browser_toast), Toast.LENGTH_LONG).show()
-            }
-        }
-    }
-
     val top = WindowInsets.stableStatusBars.asPaddingValues().calculateTopPadding()
     val backAction: () -> Unit = onClose ?: { navController.navigateUp() }
     SocialPage(dots = false, transparent = morphState != null) {
@@ -177,112 +115,24 @@ private fun SocialsLanding(
                     LabBackButton(onBack = backAction)
                 }
                 Spacer(Modifier.height(30.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = morphState?.let { Modifier.reveal(it, row = 1) } ?: Modifier,
-                ) {
-                    SocialText(stringResource(R.string.socials_title), 34.sp, weight = FontWeight.Bold, tracking = -0.04f, modifier = Modifier.weight(1f))
-                    SocialPill(
-                        text = stringResource(R.string.socials_privacy),
-                        icon = null,
-                        onClick = { openLink(context, SocialRoutes.PrivacyUrl) },
-                    )
+                Box(morphState?.let { Modifier.reveal(it, row = 1) } ?: Modifier) {
+                    SocialText(stringResource(R.string.together_title), 34.sp, weight = FontWeight.Bold, tracking = -0.04f)
+                }
+                Spacer(Modifier.height(10.dp))
+                Box(morphState?.let { Modifier.reveal(it, row = 2) } ?: Modifier) {
+                    SocialText(stringResource(R.string.together_local_hint), 14.sp, color = Color(0xFFB4B4BA), weight = FontWeight.Medium, maxLines = 3)
                 }
                 Spacer(Modifier.height(22.dp))
-                if (blocked) {
-                    SocialForkCard(
-                        onGetOfficial = { openLink(context, SocialRoutes.OfficialReleasesUrl) },
-                        modifier = morphState?.let { Modifier.reveal(it, row = 2) } ?: Modifier,
-                    )
-                } else {
-                    Column(morphState?.let { Modifier.reveal(it, row = 2) } ?: Modifier) {
-                        DiscordCard(
-                            connecting = account is SocialAccount.Connecting,
-                            onClick = ::signIn,
-                        )
-                        // for a phone that didn't come back from discord's page, the code it shows goes in here
-                        if (account !is SocialAccount.Connecting) {
-                            Spacer(Modifier.height(10.dp))
-                            SocialPill(
-                                text = stringResource(R.string.paste_token_title),
-                                icon = null,
-                                onClick = { menuState.showPasteTokenSheet { code -> viewModel.pasteCode(code) } },
-                            )
-                        }
-                    }
-                }
-                val liveRoom = activeRoom
-                if (liveRoom != null || onListenTogether != null) {
-                    Spacer(Modifier.height(16.dp))
-                    Column(morphState?.let { Modifier.reveal(it, row = 3) } ?: Modifier) {
-                        if (liveRoom != null) {
-                            ActiveRoomCard(room = liveRoom, myAvatarFallback = null, onClick = { menuState.showRoomSheet(navController) })
-                        } else if (onListenTogether != null) {
-                            SocialText(stringResource(R.string.socials_or_listen), 12.sp, modifier = Modifier.padding(bottom = 8.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                SocialTile(R.drawable.connect_people, stringResource(R.string.socials_third_party), { onListenTogether(false) }, Modifier.weight(1f), height = 70.dp)
-                                SocialTile(R.drawable.connect_people, stringResource(R.string.socials_local), { onListenTogether(true) }, Modifier.weight(1f), height = 70.dp)
-                            }
-                        }
+                Box(morphState?.let { Modifier.reveal(it, row = 3) } ?: Modifier) {
+                    val liveRoom = activeRoom
+                    if (liveRoom != null) {
+                        ActiveRoomCard(room = liveRoom, myAvatarFallback = null, onClick = { menuState.showRoomSheet(navController) })
+                    } else if (onListenTogether != null) {
+                        SocialTile(R.drawable.connect_people, stringResource(R.string.together_open_local), { onListenTogether(true) }, Modifier.fillMaxWidth(), height = 70.dp)
                     }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun DiscordCard(connecting: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .height(78.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xFF232325))
-            .clickable(enabled = !connecting, onClick = onClick)
-            .padding(horizontal = 26.dp),
-    ) {
-        if (connecting) {
-            CircularProgressIndicator(color = Color.White, strokeWidth = 2.5.dp, modifier = Modifier.size(28.dp))
-        } else {
-            Icon(painterResource(R.drawable.discord), contentDescription = null, tint = Color.White, modifier = Modifier.size(36.dp))
-        }
-        SocialText(stringResource(if (connecting) R.string.socials_connecting else R.string.socials_login_discord), 15.sp)
-    }
-}
-
-@Composable
-private fun SocialForkCard(onGetOfficial: () -> Unit, modifier: Modifier = Modifier) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(Color(0xFF232325))
-            .padding(20.dp),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.warning),
-                contentDescription = null,
-                tint = TogetherColors.Warning,
-                modifier = Modifier.size(28.dp),
-            )
-            SocialText(stringResource(R.string.socials_fork_title), 18.sp, weight = FontWeight.Bold)
-        }
-        SocialText(stringResource(R.string.socials_unofficial), 13.sp, color = Color(0xFFB4B4BA), weight = FontWeight.Medium, maxLines = 3)
-        SocialPill(
-            text = stringResource(R.string.module_store_fork_get),
-            onClick = onGetOfficial,
-            icon = null,
-            color = Color.White,
-            ink = Color.Black,
-        )
     }
 }
 

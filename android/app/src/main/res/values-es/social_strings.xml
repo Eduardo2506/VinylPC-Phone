@@ -103,7 +103,7 @@
     <string name="playlist_join_expired">Esa invitación venció. Pide un enlace nuevo.</string>
     <string name="playlist_join_signed_out">Inicia sesión en la página Social para unirte a playlists compartidas</string>
     <string name="playlist_open_failed">No se pudo abrir esa playlist. Puede que sea privada o que se haya eliminado.</string>
-    <string name="together_title">Listen 2gather</string>
+    <string name="together_title">Escuchar juntos</string>
     <string name="together_join">Unirse a una\nsala existente</string>
     <string name="together_make">Crear una\nnueva</string>
     <string name="together_footer">Listen 2gather necesita un servidor. Puedes alojar el tuyo, y en mochy.fun hay una guía para hacerlo. Toca la píldora de arriba para usar otro servidor: verde significa que Vinyl puede conectarse y rojo que no. El servidor propio de Vinyl requiere iniciar sesión con Discord.</string>
@@ -166,4 +166,6 @@
     <string name="together_kicked">El anfitrión te sacó de la sala.</string>
     <string name="together_seat_taken">Alguien acaba de ocupar ese asiento.</string>
     <string name="together_lost">Se perdió la conexión con la sala.</string>
+    <string name="together_local_hint">Escuchen la misma canción a la vez en varios celulares conectados al mismo wifi.</string>
+    <string name="together_open_local">Crear o entrar a una sala</string>
 </resources>
