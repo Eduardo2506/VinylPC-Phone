@@ -10,6 +10,7 @@ mod lyrics_menu;
 mod mcp;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod mpris_bridge;
+pub(crate) mod floating;
 mod onboarding;
 mod pane;
 mod phone;
@@ -49,6 +50,7 @@ mod update;
 mod volume;
 mod window_controls;
 pub(crate) use integrations::DISCORD_APP;
+pub(crate) use settings_prefs::high_quality_stream;
 pub use phone::Insets;
 pub use window_controls::WindowRequest;
 
@@ -222,6 +224,7 @@ pub struct Shell {
     pub(crate) settings_ui: settings::SettingsUi,
     pub(crate) onboarding: onboarding::OnboardingUi,
     settings_loaded: bool,
+    picture_landed: bool,
     liked_ids: HashSet<String>,
     mirror_pushed_at: f32,
     mirror_sig: u64,
@@ -401,6 +404,7 @@ impl Shell {
             settings_ui: settings::SettingsUi::default(),
             onboarding: onboarding::OnboardingUi::default(),
             settings_loaded: false,
+            picture_landed: false,
             liked_ids: HashSet::new(),
             mirror_pushed_at: -10.0,
             mirror_sig: 0,
@@ -454,6 +458,29 @@ impl Shell {
         let s = step.and_then(onboarding::Step::from_str).unwrap_or(onboarding::Step::Splash);
         let m = modal.and_then(onboarding::PhoneModal::from_str).unwrap_or(onboarding::PhoneModal::Closed);
         self.onboarding.launch_at(s, m, &self.settings);
+    }
+
+    fn keeps_downloaded(&self, id: &CollectionId) -> Option<bool> {
+        let CollectionId::Playlist(id) = id else { return None };
+        if id == crate::backend::LOCAL_LIKED_ID {
+            return Some(crate::downloads::auto_liked(&self.settings.prefs));
+        }
+        sheet::is_yours(self, id).then(|| crate::downloads::auto_lists(&self.settings.prefs).contains(id))
+    }
+
+    fn keep_downloaded(&mut self, id: String, on: bool) {
+        if id == crate::backend::LOCAL_LIKED_ID {
+            settings_prefs::set_pref(&mut self.settings, crate::downloads::AUTO_LIKED, serde_json::json!(on));
+        } else {
+            let mut lists = crate::downloads::auto_lists(&self.settings.prefs);
+            lists.retain(|other| *other != id);
+            if on {
+                lists.push(id);
+            }
+            settings_prefs::set_pref(&mut self.settings, crate::downloads::AUTO_LISTS, serde_json::json!(lists));
+        }
+        self.backend.update_settings(self.settings.clone());
+        self.toast(if on { "New songs here will download by themselves." } else { "Automatic downloads are off for this list." }.into());
     }
 
     pub(crate) fn welcome_new_people(&mut self) {
@@ -734,7 +761,8 @@ impl Shell {
             }
             Reply::Image { key, pixels } => {
                 // drop decoded bitmaps that land while hidden so pending images never pile up in ram
-                if !self.hidden {
+                self.picture_landed = true;
+                if !self.hidden || self.floating_on() {
                     while self.pending_images.len() >= 64 {
                         self.pending_images.pop_front();
                     }
@@ -1739,6 +1767,9 @@ impl Shell {
         if ui.clicked(id("pill-queue")) {
             self.toggle_pane(PaneTab::Queue);
         }
+        if ui.clicked(id("pill-float")) {
+            self.set_floating(!self.floating_on());
+        }
         if ui.clicked(id("pill-lyrics")) {
             self.toggle_pane(PaneTab::Lyrics);
         }
@@ -2124,6 +2155,7 @@ impl Shell {
         }
         // your own playlist's songs can be dragged into a new order, and a drop is saved by song id
         page.editable = matches!(&page.opened.id, CollectionId::Playlist(pid) if sheet::is_yours(self, pid));
+        page.kept = self.keeps_downloaded(&page.opened.id);
         let (drag, moved) = page.reorder(ui);
         if let (Some((song_id, onto)), CollectionId::Playlist(pid)) = (moved, &page.opened.id) {
             self.backend.playlist(PlaylistEdit::Move { playlist_id: pid.clone(), song_id, onto });
@@ -2163,6 +2195,11 @@ impl Shell {
                     }, collection.continuation.clone(), settings_prefs::high_quality_stream(&self.settings));
                     self.show_downloads();
                     self.toast("Preparing playlist download…".into());
+                }
+            }
+            Action::Keep(on) => {
+                if let CollectionId::Playlist(id) = reload {
+                    self.keep_downloaded(id, on);
                 }
             }
             Action::Menu(i, at_pointer) => {

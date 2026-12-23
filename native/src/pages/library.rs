@@ -494,7 +494,7 @@ fn liked_tile<'a>(ui: &mut Ui, covers: &mut Covers<'_>, snap: &'a LibrarySnapsho
         let cover = snap.liked_songs.first().map(|s| s.thumbnail.clone()).filter(|u| !u.is_empty());
         *action = LibraryAction::Open(Opened {
             id: CollectionId::Playlist(LOCAL_LIKED_ID.to_string()),
-            title: "Liked songs".into(),
+            title: crate::i18n::tr_str("Liked songs").to_string(),
             cover,
         });
     }

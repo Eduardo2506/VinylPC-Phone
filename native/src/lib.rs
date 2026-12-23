@@ -5,6 +5,8 @@ mod backend;
 mod canvas;
 mod downloads;
 mod firewall;
+#[cfg(any(target_os = "linux", windows))]
+mod float_window;
 mod gfx;
 mod i18n;
 #[cfg(target_os = "linux")]
@@ -290,6 +292,8 @@ struct Running {
     chrome_pressed: Option<(Instant, (f32, f32))>,
     close_requested: bool,
     #[cfg(any(target_os = "linux", windows))]
+    float: Option<float_window::FloatWindow>,
+    #[cfg(any(target_os = "linux", windows))]
     tray: TrayWindow,
     // the finger on the glass on a touch screen, how fast a flicked list is still gliding, and whether the pointer goes once the finger's gone
     finger: Option<Finger>,
@@ -359,6 +363,13 @@ impl ApplicationHandler for App {
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
         let Some(r) = &mut self.running else { return };
+        #[cfg(any(target_os = "linux", windows))]
+        if let Some(float) = r.float.as_mut().filter(|f| f.id() == id) {
+            if !float.event(event, &r.gpu) {
+                r.shell.set_floating(false);
+            }
+            return;
+        }
         // events still queued for a window the tray destroyed are dropped
         let Some(window) = r.window.clone().filter(|w| w.id() == id) else { return };
         let scale = window.scale_factor();
@@ -635,6 +646,22 @@ impl ApplicationHandler for App {
 
     // only redraws while something is moving, on input, or when a scheduled tick (hero turn, progress bar) comes due
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        #[cfg(any(target_os = "linux", windows))]
+        let float = self.running.as_mut().and_then(|r| r.tick_float(event_loop));
+        self.settle(event_loop);
+        #[cfg(any(target_os = "linux", windows))]
+        if let Some(at) = float {
+            match event_loop.control_flow() {
+                ControlFlow::Wait => event_loop.set_control_flow(ControlFlow::WaitUntil(at)),
+                ControlFlow::WaitUntil(other) => event_loop.set_control_flow(ControlFlow::WaitUntil(other.min(at))),
+                ControlFlow::Poll => {}
+            }
+        }
+    }
+}
+
+impl App {
+    fn settle(&mut self, event_loop: &ActiveEventLoop) {
         let Some(r) = &mut self.running else { return };
         if r.close_requested {
             event_loop.exit();
@@ -752,6 +779,30 @@ impl ApplicationHandler for App {
 }
 
 impl Running {
+    #[cfg(any(target_os = "linux", windows))]
+    fn tick_float(&mut self, event_loop: &ActiveEventLoop) -> Option<Instant> {
+        if !self.shell.floating_on() {
+            self.float = None;
+            return None;
+        }
+        if self.float.is_none() {
+            match float_window::FloatWindow::open(event_loop, &self.gpu, self.shell.floating_spot()) {
+                Ok(float) => self.float = Some(float),
+                Err(why) => {
+                    diag::log(&format!("floating lyrics: {why}"));
+                    self.shell.set_floating(false);
+                    return None;
+                }
+            }
+        }
+        let (now, time) = (Instant::now(), self.started.elapsed().as_secs_f32());
+        let next = self.float.as_mut()?.tick(now, time, &self.gpu, &mut self.renderer, &mut self.text, &mut self.shell);
+        if self.shell.window_request.is_some() {
+            self.dirty = true;
+        }
+        next
+    }
+
     fn open(event_loop: &ActiveEventLoop, wake: backend::Wake, gpu_prefs: &gfx::GpuPrefs) -> Result<Self, String> {
         let attrs = window_attributes();
         let window = Arc::new(event_loop.create_window(attrs).map_err(|e| format!("Couldn't open the window ({e})."))?);
@@ -828,6 +879,8 @@ impl Running {
             edge: None,
             chrome_pressed: None,
             close_requested: false,
+            #[cfg(any(target_os = "linux", windows))]
+            float: None,
             #[cfg(any(target_os = "linux", windows))]
             tray: TrayWindow::default(),
             finger: None,

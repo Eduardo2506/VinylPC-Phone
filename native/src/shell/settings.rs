@@ -374,7 +374,7 @@ fn build_right_pane<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool, reset_
         Category::NowPlaying => render_now_playing(shell, ui, dirty),
         Category::Behavior => render_behavior(shell, ui, dirty),
         Category::Appearance => render_appearance(shell, ui, dirty),
-        Category::Storage => render_storage(shell, ui),
+        Category::Storage => render_storage(shell, ui, dirty),
         Category::Devices => devices::render(shell, ui, dirty),
         Category::Integrations => settings_integrations::render(shell, ui, dirty),
         Category::Modules => super::settings_modules::render(shell, ui),
@@ -1316,6 +1316,12 @@ fn render_now_playing<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> E
     let (r_yt, f_yt) = toggle_row(ui, id("np-yt-vid"), Some("play"), "YouTube video background", yt_vid);
     let canvas_bg = canvas_background_enabled(&shell.settings);
     let (r_cbg, f_cbg) = toggle_row(ui, id("np-canvas-bg"), Some("sparkles"), "Show it behind the player too", canvas_bg);
+    let floating = shell.floating_on();
+    let (r_float, f_float) = toggle_row(ui, id("np-float"), Some("float"), "Floating lyrics over other windows", floating);
+    if f_float {
+        set_pref(&mut shell.settings, &["floating", "on"], json!(!floating));
+        *dirty = true;
+    }
     let style = player_style_section(shell, ui, dirty);
     if f_cbg {
         set_pref(&mut shell.settings, &["nowPlaying", "canvasBackground"], json!(!canvas_bg));
@@ -1412,7 +1418,9 @@ fn render_now_playing<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> E
                 .child(row_divider())
                 .child(r_yt)
                 .child_if(anim_covers || yt_vid, row_divider)
-                .child_if(anim_covers || yt_vid, || r_cbg),
+                .child_if(anim_covers || yt_vid, || r_cbg)
+                .child(row_divider())
+                .child(r_float),
         )
 }
 
@@ -1756,7 +1764,7 @@ fn blur_quality_row<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<
 
 // storage
 
-fn render_storage<'a>(shell: &mut Shell, ui: &mut Ui) -> El<'a> {
+fn render_storage<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'a> {
     if ui.clicked(id("st-clear")) {
         shell.backend.clear_cache();
     }
@@ -1765,6 +1773,12 @@ fn render_storage<'a>(shell: &mut Shell, ui: &mut Ui) -> El<'a> {
     }
     if ui.clicked(id("st-import")) {
         shell.backend.import_user_data();
+    }
+    let auto = crate::downloads::auto_liked(&shell.settings.prefs);
+    let (r_auto, f_auto) = toggle_row(ui, id("st-auto-liked"), Some("download"), "Download liked songs automatically", auto);
+    if f_auto {
+        set_pref(&mut shell.settings, crate::downloads::AUTO_LIKED, json!(!auto));
+        *dirty = true;
     }
     let st = shell.storage;
     let stat_box = |label: &'static str, value: String| {
@@ -1790,6 +1804,8 @@ fn render_storage<'a>(shell: &mut Shell, ui: &mut Ui) -> El<'a> {
         .w_full()
         .child(page_title("Storage"))
         .child(stats_row)
+        .child(section_title("Downloads"))
+        .child(card_group().child(r_auto))
         .child(section_title("Maintenance & Backups"))
         .child(
             card_group().pad(14.0, 14.0, 14.0, 14.0).gap(10.0).child(

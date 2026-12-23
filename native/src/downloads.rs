@@ -67,7 +67,23 @@ fn video_id(id: &str) -> bool {
     id.len() == 11 && id.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_')
 }
 
+pub(crate) const AUTO_LIKED: &[&str] = &["downloads", "autoLiked"];
+pub(crate) const AUTO_LISTS: &[&str] = &["downloads", "autoLists"];
+
+pub(crate) fn auto_lists(prefs: &serde_json::Value) -> Vec<String> {
+    let lists = prefs.pointer("/downloads/autoLists").and_then(serde_json::Value::as_array);
+    lists.into_iter().flatten().filter_map(|id| id.as_str().map(str::to_string)).collect()
+}
+
+pub(crate) fn auto_liked(prefs: &serde_json::Value) -> bool {
+    prefs.pointer("/downloads/autoLiked").and_then(serde_json::Value::as_bool).unwrap_or(false)
+}
+
 impl Downloads {
+    pub fn known(&self, id: &str) -> bool {
+        self.entries.lock().unwrap().contains_key(id)
+    }
+
     pub fn new(profile: &Path) -> Self {
         Self {
             root: profile.join("Downloads"), entries: Mutex::new(BTreeMap::new()),
