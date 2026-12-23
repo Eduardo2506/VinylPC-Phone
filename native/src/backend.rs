@@ -7,6 +7,7 @@ use vinyl_core::integrations::scrobble::{self, Accounts, Listen};
 use vinyl_core::library::{AppSettings, Library, LibrarySnapshot, PendingListen, PlayerSession};
 use vinyl_core::modules::{self, Module};
 use vinyl_core::profiles::{self, Check, Registry};
+use vinyl_core::headphones;
 use vinyl_core::import::later::Links;
 use vinyl_core::import::{self, ImportList};
 use vinyl_core::updater::{self, Prepared, Release};
@@ -143,6 +144,8 @@ pub enum Reply {
     Profiles(ProfileNews),
     Modules(Vec<Module>),
     ModuleCatalog(Result<Vec<modules::CatalogEntry>, String>),
+    Headphones(Result<Vec<headphones::Headphone>, String>),
+    HeadphoneProfile(Result<headphones::Profile, String>),
     McpStatus(vinyl_core::mcp::McpStatus),
     ArtistClip { id: String, clip: Option<PathBuf> },
     SongAbout { song_id: String, about: vinyl_core::song_about::SongAbout },
@@ -359,6 +362,8 @@ enum Request {
     ImportFound(std::collections::BTreeMap<String, SongItem>),
     ImportLinks,
     AutoDownload,
+    Headphones,
+    HeadphoneProfile(headphones::Headphone),
     ImportRun { run: u64, lists: Vec<ImportList> },
     ModulePickFile,
     ModuleSave(Module),
@@ -1460,6 +1465,8 @@ impl Backend {
                                     Some(Reply::VideoStream { song_id, stream })
                                 }
                                 Request::Modules => Some(Reply::Modules(mods.read().await.clone())),
+                                Request::Headphones => Some(Reply::Headphones(headphones::list(&innertube.http, &library.data_dir()).await)),
+                                Request::HeadphoneProfile(one) => Some(Reply::HeadphoneProfile(headphones::profile(&innertube.http, &one).await)),
                                 Request::ModuleCatalog => Some(Reply::ModuleCatalog(modules::catalog(&innertube.http).await)),
                                 Request::ModuleAdd(link) => match modules::fetch(&innertube.http, &library.data_dir(), &link).await {
                                     Ok(module) => {
@@ -1787,6 +1794,14 @@ impl Backend {
         let run = self.import_run.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
         let _ = self.requests.send(Request::ImportWatch { run, folder });
         run
+    }
+
+    pub fn headphones(&self) {
+        let _ = self.requests.send(Request::Headphones);
+    }
+
+    pub fn headphone_profile(&self, one: headphones::Headphone) {
+        let _ = self.requests.send(Request::HeadphoneProfile(one));
     }
 
     pub fn import_spotify(&self) -> u64 {

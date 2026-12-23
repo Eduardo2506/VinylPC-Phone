@@ -545,13 +545,17 @@ impl TextSystem {
 
         let mut glyphs = Vec::new();
         let (mut width, mut height) = (0.0f32, 0.0f32);
+        let mut paragraph = None;
         for (line, run) in buffer.layout_runs().enumerate() {
             width = width.max(run.line_w);
             height = height.max(run.line_top + run.line_height);
             let baseline = (run.line_y * scale).round() as i32;
+            let wrapped = style.align == Align::Left && !run.rtl && paragraph.replace(run.line_i) == Some(run.line_i);
+            let blank = |g: &&cosmic_text::LayoutGlyph| run.text.get(g.start..g.end).is_some_and(|s| !s.is_empty() && s.trim().is_empty());
+            let indent: f32 = if wrapped { run.glyphs.iter().take_while(blank).map(|g| g.w).sum() } else { 0.0 };
             for g in run.glyphs {
-                let physical = g.physical((0.0, 0.0), scale);
-                glyphs.push(PlacedGlyph { key: physical.cache_key, x: physical.x, y: physical.y + baseline, start: g.start, line, left: g.x, advance: g.w });
+                let physical = g.physical((-indent * scale, 0.0), scale);
+                glyphs.push(PlacedGlyph { key: physical.cache_key, x: physical.x, y: physical.y + baseline, start: g.start, line, left: g.x - indent, advance: g.w });
             }
         }
         Laid { glyphs, width, height }
@@ -702,6 +706,18 @@ fn premultiply(mut rgba: Vec<u8>) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wrapped_lines_start_at_the_edge() {
+        let mut ts = TextSystem::new();
+        let style = TextStyle::new(16.0, Weight::Bold, Color::WHITE).wrap(290.0);
+        for style in [style.clone().lines(2), style.clone().lines(3), style] {
+            let laid = ts.layout("Y cuando sales con las nenas todas las songs son por mí", &style, 1.0);
+            let start = |line: usize| laid.glyphs.iter().filter(|g| g.line == line && g.advance > 0.0).map(|g| g.left).find(|left| *left >= 0.0);
+            assert_eq!(start(0), Some(0.0));
+            assert!(start(1).is_some_and(|left| left < 0.5), "{:?}", start(1));
+        }
+    }
 
     #[test]
     fn bundled_inter_resolves_for_both_weights() {
