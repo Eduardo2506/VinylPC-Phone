@@ -102,6 +102,14 @@ pub(crate) fn sung_text(state: &LyricsState, position: f64) -> Option<&str> {
     visible(&found.lines).nth(i).map(|l| l.text.as_str())
 }
 
+pub(crate) fn sung_and_next(state: &LyricsState, position: f64) -> (Option<&str>, Option<&str>) {
+    let LyricsState::Found(found) = state else { return (None, None) };
+    let Some(i) = sung_line(state, position) else { return (None, None) };
+    let mut lines = visible(&found.lines).skip(i).map(|l| l.text.as_str());
+    let now = lines.next();
+    (now, lines.next())
+}
+
 // checks if the user clicked any synced lyric line so playback can jump straight to that timestamp
 pub(crate) fn clicked_time(ui: &Ui, look: &LyricsLook, state: &LyricsState) -> Option<f64> {
     let LyricsState::Found(found) = state else { return None };

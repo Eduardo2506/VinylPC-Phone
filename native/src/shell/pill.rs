@@ -173,12 +173,13 @@ pub(super) fn draw(shell: &mut Shell, ui: &mut Ui, scene: &mut Scene, text_syste
     let right = row()
         .grow(3.0)
         .w(0.0)
-        .min_w(if m.compact { 104.0 } else { 180.0 })
+        .min_w(if m.compact { 104.0 } else { 214.0 })
         .gap(4.0)
         .align_center()
         .justify_end()
         .child(mode_button(ui, id("pill-lyrics"), "lyrics", 30.0, false, pane_on(PaneTab::Lyrics)))
         .child(mode_button(ui, id("pill-queue"), "queue", 30.0, false, pane_on(PaneTab::Queue)))
+        .child_if(!m.compact, || mode_button(ui, id("pill-float"), "float", 30.0, false, shell.floating_on()))
         .child_if(!m.compact, || volume::mini(shell, ui))
         .child(expand_btn);
 

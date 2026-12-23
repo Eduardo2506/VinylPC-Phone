@@ -237,7 +237,7 @@ fn arrange_rows(feed: &[FeedSection], library: Option<&LibrarySnapshot>, picked:
     };
     let liked = (!snap.liked_songs.is_empty()).then(|| PlaylistItem {
         id: LOCAL_LIKED_ID.to_string(),
-        title: "Liked songs".into(),
+        title: crate::i18n::tr_str("Liked songs").to_string(),
         author: None,
         song_count_text: Some(song_count(snap.liked_songs.len())),
         thumbnail: snap.liked_songs.first().map(|s| s.thumbnail.clone()).filter(|u| !u.is_empty()),

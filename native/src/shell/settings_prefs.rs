@@ -143,6 +143,8 @@ pub(crate) const SEARCH_INDEX: &[SearchEntry] = &[
     SearchEntry { title: "Blur", keywords: "glass frosted", cat: Category::Appearance, sub: None },
     SearchEntry { title: "Blur quality", keywords: "blur ultra low high gpu smooth blocky", cat: Category::Appearance, sub: None },
     SearchEntry { title: "Animations", keywords: "motion springs", cat: Category::Appearance, sub: None },
+    SearchEntry { title: "Download liked songs automatically", keywords: "offline auto download favorites", cat: Category::Storage, sub: None },
+    SearchEntry { title: "Floating lyrics over other windows", keywords: "mini player overlay always on top", cat: Category::NowPlaying, sub: None },
     SearchEntry { title: "Storage & backups", keywords: "cache export import json", cat: Category::Storage, sub: None },
     SearchEntry { title: "Device integration", keywords: "phone pair remote sync", cat: Category::Devices, sub: None },
     SearchEntry { title: "Local music folders", keywords: "flac mp3 m4a local", cat: Category::Local, sub: None },

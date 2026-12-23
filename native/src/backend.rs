@@ -358,6 +358,7 @@ enum Request {
     ImportAccount { name: String, photo: Option<String> },
     ImportFound(std::collections::BTreeMap<String, SongItem>),
     ImportLinks,
+    AutoDownload,
     ImportRun { run: u64, lists: Vec<ImportList> },
     ModulePickFile,
     ModuleSave(Module),
@@ -576,6 +577,7 @@ impl Backend {
                     }
 
                     let _ = req_loop.send(Request::ImportLinks);
+                    let _ = req_loop.send(Request::AutoDownload);
 
                     while let Some(request) = incoming.recv().await {
                         let downloads = download_store.clone();
@@ -730,7 +732,8 @@ impl Backend {
                                 }
                                 Request::Stream { song, high_quality, fresh, handoff } => {
                                     let song_id = song.id.clone();
-                                    if let Some(playable) = downloads.playable(&song) {
+                                    let saved = links.known_song(&song).and_then(|real| downloads.playable(&real));
+                                    if let Some(playable) = saved {
                                         return Ok(Some(Reply::Stream { song_id, handoff, result: Ok(playable) }));
                                     }
                                     if song.source.as_deref() == Some(downloads::SOURCE) {
@@ -937,6 +940,7 @@ impl Backend {
                                     None
                                 }
                                 Request::Playlist(edit) => {
+                                    let grows = matches!(&edit, PlaylistEdit::AddAll { .. });
                                     let note = match edit {
                                         PlaylistEdit::AddAll { songs, playlist_id, name } => {
                                             let count = songs.len();
@@ -986,10 +990,14 @@ impl Backend {
                                     if lib_outgoing.send(LibraryReply::Snapshot(library.snapshot().await)).is_ok() {
                                         wake();
                                     }
+                                    if grows {
+                                        let _ = requests.send(Request::AutoDownload);
+                                    }
                                     note.map(Reply::Toast)
                                 }
                                 Request::ToggleLike(song) => {
                                     library.toggle_like(downloads::original_song(song)).await?;
+                                    let _ = requests.send(Request::AutoDownload);
                                     if lib_outgoing.send(LibraryReply::Snapshot(library.snapshot().await)).is_ok() {
                                         wake();
                                     }
@@ -1025,7 +1033,27 @@ impl Backend {
                                         let _ = link_outgoing.send(LinkReply::State(link.state().await));
                                     }
                                     mcp_host.lock().await.sync(crate::mcp::mcp_enabled(&saved)).await;
+                                    if saved.prefs.pointer("/downloads") != prev.prefs.pointer("/downloads") {
+                                        let _ = requests.send(Request::AutoDownload);
+                                    }
                                     Some(Reply::Settings(saved))
+                                }
+                                Request::AutoDownload => {
+                                    let settings = library.get_settings().await;
+                                    let mut wanted = Vec::new();
+                                    if downloads::auto_liked(&settings.prefs) {
+                                        wanted.extend(library.snapshot().await.liked_songs);
+                                    }
+                                    for id in downloads::auto_lists(&settings.prefs) {
+                                        wanted.extend(library.playlist_songs(&id).await.into_iter().flat_map(|(_, _, _, songs)| songs));
+                                    }
+                                    let mut asked = std::collections::HashSet::new();
+                                    for song in wanted.iter().filter_map(|song| links.known_song(song)) {
+                                        if downloads::supported(&song) && !downloads.known(&song.id) && asked.insert(song.id.clone()) {
+                                            let _ = requests.send(Request::DownloadSong { song, high_quality: crate::shell::high_quality_stream(&settings) });
+                                        }
+                                    }
+                                    None
                                 }
                                 Request::StorageStats => Some(Reply::Storage(compute_storage(&library, &local).await)),
                                 Request::ClearCache => {
@@ -1482,6 +1510,7 @@ impl Backend {
                                     Some(Reply::Import(ImportNews::Account { name, photo }))
                                 }
                                 Request::ImportFound(found) => {
+                                    let _ = requests.send(Request::AutoDownload);
                                     if library.add_missing_covers(&found).await? && lib_outgoing.send(LibraryReply::Snapshot(library.snapshot().await)).is_ok() {
                                         wake();
                                     }
@@ -1498,6 +1527,7 @@ impl Backend {
                                 Request::ImportRun { run, lists } => {
                                     let news = run_import(&links, &library, lists, run).await;
                                     let _ = requests.send(Request::ImportLinks);
+                                    let _ = requests.send(Request::AutoDownload);
                                     if lib_outgoing.send(LibraryReply::Snapshot(library.snapshot().await)).is_ok() {
                                         wake();
                                     }
@@ -2317,7 +2347,7 @@ async fn load_collection(innertube: &InnerTube, library: &Library, id: &Collecti
                 let snap = library.snapshot().await;
                 let cover = snap.liked_songs.first().map(|s| s.thumbnail.clone()).filter(|u| !u.is_empty());
                 let subtitle = song_count_label(snap.liked_songs.len());
-                return Ok(Collection { title: "Liked songs".into(), subtitle, cover, songs: snap.liked_songs, continuation: None });
+                return Ok(Collection { title: crate::i18n::tr_str("Liked songs").to_string(), subtitle, cover, songs: snap.liked_songs, continuation: None });
             }
             if let Some((title, cover_choice, description, songs)) = library.playlist_songs(playlist_id).await {
                 let picked = cover_choice.filter(|c| local_image_path(c).is_some() || c.starts_with("http://") || c.starts_with("https://") || c.starts_with("link-playlist-art:"));

@@ -185,7 +185,7 @@ fn header<'a>(ui: &mut Ui, covers: &mut Covers<'_>, section: &'a FeedSection, in
     let seed = section.thumbnail.as_deref().and_then(|url| covers.get(url, HEADER_COVER, HEADER_COVER));
     let mut titles = col().min_w(0.0);
     if let Some(label) = section.label.as_deref().filter(|l| !l.is_empty()) {
-        titles = titles.child(text_raw(sentence_case(label), font(11.0, TEXT_TERTIARY).lines(1)));
+        titles = titles.child(text_raw(sentence_case(&crate::i18n::tr(label.into())), font(11.0, TEXT_TERTIARY).lines(1)));
     }
     titles = titles.child(text_raw(crate::i18n::tr(section.title.as_str().into()), bold(19.0, TEXT_SECONDARY.lerp(TEXT, 0.65 + 0.35 * h)).line_height(1.2).lines(1)));
     let mut head = row()

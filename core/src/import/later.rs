@@ -118,6 +118,14 @@ impl Links {
         }
     }
 
+    pub fn known_song(&self, song: &SongItem) -> Option<SongItem> {
+        if is_waiting(&song.id) {
+            self.known().links.get(&song.id).cloned()
+        } else {
+            Some(song.clone())
+        }
+    }
+
     fn keep(&self, id: &str, found: Option<&SongItem>) {
         let mut known = self.known();
         known.codes.remove(id);

@@ -655,6 +655,13 @@ const PT_BR_PATTERNS: &[(&str, &str)] = &[
 // ==================== TRANSLATION TABLES ====================
 
 const KO: &[(&str, &str)] = &[
+    ("Floating lyrics over other windows", "다른 창 위에 가사 띄우기"),
+    ("Download liked songs automatically", "좋아요 표시한 곡 자동 다운로드"),
+    ("Download automatically", "자동 다운로드"),
+    ("Stop automatic downloads", "자동 다운로드 중지"),
+    ("New songs here will download by themselves.", "여기에 새로 추가된 곡은 자동으로 다운로드돼요."),
+    ("Automatic downloads are off for this list.", "이 목록의 자동 다운로드를 껐어요."),
+    ("Quick mix", "빠른 믹스"),
     ("Saving your songs", "곡을 저장하는 중"),
     ("Sign in to Spotify", "Spotify에 로그인하세요"),
     ("Use the window that just opened. It closes by itself and your playlists show up here.", "방금 열린 창에서 로그인하세요. 창은 자동으로 닫히고 플레이리스트가 여기에 나타나요."),
@@ -1354,6 +1361,13 @@ const KO: &[(&str, &str)] = &[
 ];
 
 const ES: &[(&str, &str)] = &[
+    ("Floating lyrics over other windows", "Letras flotantes sobre otras ventanas"),
+    ("Download liked songs automatically", "Descargar mis Me gusta automáticamente"),
+    ("Download automatically", "Descargar automáticamente"),
+    ("Stop automatic downloads", "Dejar de descargar sola"),
+    ("New songs here will download by themselves.", "Las canciones nuevas de esta lista se descargarán solas."),
+    ("Automatic downloads are off for this list.", "Esta lista ya no se descarga sola."),
+    ("Quick mix", "Mezcla rápida"),
     ("Saving your songs", "Guardando tus canciones"),
     ("Sign in to Spotify", "Inicia sesión en Spotify"),
     ("Use the window that just opened. It closes by itself and your playlists show up here.", "Hazlo en la ventana que se acaba de abrir. Se cierra sola y tus listas aparecen aquí."),
@@ -2364,6 +2378,13 @@ const ES: &[(&str, &str)] = &[
 ];
 
 const FR: &[(&str, &str)] = &[
+    ("Floating lyrics over other windows", "Paroles flottantes au-dessus des autres fenêtres"),
+    ("Download liked songs automatically", "Télécharger automatiquement mes titres aimés"),
+    ("Download automatically", "Télécharger automatiquement"),
+    ("Stop automatic downloads", "Arrêter le téléchargement automatique"),
+    ("New songs here will download by themselves.", "Les nouveaux titres de cette liste se téléchargeront tout seuls."),
+    ("Automatic downloads are off for this list.", "Le téléchargement automatique est désactivé pour cette liste."),
+    ("Quick mix", "Mix rapide"),
     ("Saving your songs", "Enregistrement de vos titres"),
     ("Sign in to Spotify", "Connectez-vous à Spotify"),
     ("Use the window that just opened. It closes by itself and your playlists show up here.", "Utilisez la fenêtre qui vient de s'ouvrir. Elle se ferme toute seule et vos listes s'affichent ici."),
@@ -3063,6 +3084,13 @@ const FR: &[(&str, &str)] = &[
 ];
 
 const PT_BR: &[(&str, &str)] = &[
+    ("Floating lyrics over other windows", "Letras flutuantes sobre outras janelas"),
+    ("Download liked songs automatically", "Baixar músicas curtidas automaticamente"),
+    ("Download automatically", "Baixar automaticamente"),
+    ("Stop automatic downloads", "Parar de baixar automaticamente"),
+    ("New songs here will download by themselves.", "As músicas novas desta lista vão baixar sozinhas."),
+    ("Automatic downloads are off for this list.", "O download automático desta lista foi desativado."),
+    ("Quick mix", "Mix rápido"),
     ("Saving your songs", "Salvando suas músicas"),
     ("Sign in to Spotify", "Entre no Spotify"),
     ("Use the window that just opened. It closes by itself and your playlists show up here.", "Use a janela que acabou de abrir. Ela fecha sozinha e suas playlists aparecem aqui."),

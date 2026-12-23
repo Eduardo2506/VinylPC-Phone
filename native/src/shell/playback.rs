@@ -389,7 +389,7 @@ impl Shell {
         self.canvas_bg = None;
         self.yt_video_image = None;
         self.yt_ambient.reset();
-        if self.hidden {
+        if self.hidden && !self.floating_on() {
             self.lyrics = LyricsState::Nothing;
         } else {
             // an unfocused window can still be visible on another monitor, so fetch lyrics right away

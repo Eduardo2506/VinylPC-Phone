@@ -28,6 +28,7 @@ pub struct CollectionPage {
     pub loaded: Option<Result<Collection, String>>,
     // one of your own playlists, whose songs can be dragged into a new order
     pub editable: bool,
+    pub kept: Option<bool>,
 }
 
 pub enum Action {
@@ -35,6 +36,7 @@ pub enum Action {
     Play(usize),
     Shuffle,
     Download,
+    Keep(bool),
     Back,
     Retry,
     // a song's menu, from its ••• (anchored there) or a right click (at the pointer)
@@ -43,7 +45,7 @@ pub enum Action {
 
 impl CollectionPage {
     pub fn new(opened: Opened) -> Self {
-        Self { opened, loaded: None, editable: false }
+        Self { opened, loaded: None, editable: false, kept: None }
     }
 
     // reads a drag on your own playlist's rows, and a drop moves the song on the page at once so this frame already draws the new order, handing back the song and the one whose spot it took
@@ -176,6 +178,10 @@ impl CollectionPage {
         if can_download && ui.clicked(download_id) {
             action = Action::Download;
         }
+        let keep_id = id("collection-keep");
+        if let Some(kept) = self.kept.filter(|_| ui.clicked(keep_id)) {
+            action = Action::Keep(!kept);
+        }
 
         let cover_img = self.cover().and_then(|u| covers.get(u, cover_size, cover_size));
         let cover_box = match cover_img {
@@ -198,7 +204,8 @@ impl CollectionPage {
             .child(text_raw(title, bold(28.0, TEXT).line_height(1.1).lines(2)))
             .child_if(!subtitle.is_empty(), || text_raw(subtitle, font(13.0, TEXT_SECONDARY).lines(1)))
             .child(row().gap(8.0).align_center().margin(6.0, 0.0, 0.0, 0.0).child(play).child(shuffle)
-                .child_if(can_download, || super::downloads::button(ui, download_id, "Download playlist")));
+                .child_if(can_download, || super::downloads::button(ui, download_id, "Download playlist"))
+                .child_opt(self.kept.map(|kept| super::downloads::button(ui, keep_id, if kept { "Stop automatic downloads" } else { "Download automatically" }))));
 
         let hero_block_h = 32.0 + 16.0 + cover_size + 16.0;
         let hero_block = col()
