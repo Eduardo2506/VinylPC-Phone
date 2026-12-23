@@ -1,6 +1,7 @@
 use super::effect_pictures::{STAGE, STAGE_LINE};
 use super::effects::{card, link, note, switch_row, SOFT};
 use super::equalizer::{build_eq_settings, correction_picture};
+use super::settings::{back_button, page_title};
 use super::settings_prefs::{pref_bool, set_pref};
 use super::Shell;
 use crate::audio::eq::{Band, BandKind, EqSettings};
@@ -70,6 +71,11 @@ impl Shell {
             Err(message) => self.settings_ui.headphones.problem = Some(message),
         }
     }
+}
+
+pub(super) fn render_headphones<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'a> {
+    let body = headphones_tab(shell, ui, dirty);
+    col().w_full().child(back_button(ui, id("alab-back"), "Audio Lab")).child(page_title("Headphones")).child(body)
 }
 
 pub(super) fn headphones_tab<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'a> {

@@ -716,16 +716,11 @@ fn render_audio_lab<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<
     if ui.clicked(id("alab-open-headphones")) {
         shell.settings_ui.audio_lab_sub = Some("headphones");
     }
-    if shell.settings_ui.audio_lab_sub == Some("headphones") {
-        shell.settings_ui.audio_lab_sub = Some("eq");
-        shell.settings_ui.eq.tab = 2;
-    } else if ui.clicked(id("alab-open-eq")) {
-        shell.settings_ui.eq.tab = shell.settings_ui.eq.tab.min(1);
-    }
 
     match shell.settings_ui.audio_lab_sub {
         Some("eq") => super::equalizer::render_equalizer(shell, ui, dirty),
         Some("quality") => render_audio_quality(shell, ui, dirty),
+        Some("headphones") => super::settings_sound::render_headphones(shell, ui, dirty),
         Some("transition") => super::transition::render_transition(shell, ui, dirty),
         Some("effects") => super::effects::render_effects(shell, ui, dirty),
         Some("stage") => super::stage::render_stage(shell, ui, dirty),
