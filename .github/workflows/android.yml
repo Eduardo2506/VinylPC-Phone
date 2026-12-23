@@ -23,6 +23,15 @@ jobs:
       run:
         working-directory: android
     steps:
+      - name: Free disk space
+        working-directory: /
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /usr/local/share/boost /usr/local/share/powershell /usr/local/share/chromium /opt/hostedtoolcache/CodeQL /opt/hostedtoolcache/PyPy /opt/hostedtoolcache/go
+          sudo find /usr/local/lib/android/sdk/ndk -mindepth 1 -maxdepth 1 ! -name '27.0.12077973' -exec rm -rf {} +
+          sudo docker image prune --all --force > /dev/null || true
+          df -h /
+
       - uses: actions/checkout@v6
 
       - uses: actions/setup-java@v5
@@ -46,6 +55,7 @@ jobs:
             echo "org.gradle.configuration-cache=false"
           } >> ~/.gradle/gradle.properties
           free -h
+          df -h /
 
       - name: Build the APK
         run: |
@@ -61,6 +71,10 @@ jobs:
             grep -E '^e: |error:|FAILED|What went wrong|OutOfMemory' -A2 build.txt | head -120
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Show disk space
+        if: always()
+        run: df -h /
 
       - name: Upload the APK
         uses: actions/upload-artifact@v6
