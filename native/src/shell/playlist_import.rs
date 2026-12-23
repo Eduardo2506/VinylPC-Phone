@@ -17,7 +17,7 @@ const PAD: f32 = 20.0;
 const BUTTON_H: f32 = 44.0;
 const SHOWN: usize = 200;
 
-const HELP: &str = "Links work for public playlists on Spotify, Apple Music, Deezer and YouTube Music. To bring all your Spotify playlists and liked songs, use the button below.";
+const HELP: &str = "Links work for public playlists on Spotify, Apple Music, Deezer and YouTube Music. To bring all your Spotify playlists and liked songs, sign in with the button below.";
 
 #[derive(Default)]
 enum Stage {
@@ -25,6 +25,8 @@ enum Stage {
     Ask,
     Reading,
     Waiting(u64),
+    Signing(u64),
+    Fetching { run: u64, done: usize, total: usize },
     Ready(Vec<ImportList>, HashSet<usize>),
     Running { run: u64, done: usize, total: usize, found: usize },
     Finished { made: usize, found: usize, missing: Vec<String>, rest: Vec<ImportList>, trouble: Option<String> },
@@ -35,6 +37,7 @@ pub(crate) struct PlaylistImport {
     open: bool,
     link: String,
     problem: Option<String>,
+    unread: usize,
     stage: Stage,
 }
 
@@ -55,20 +58,21 @@ impl PlaylistImport {
     }
 
     pub fn busy(&self) -> bool {
-        matches!(self.stage, Stage::Reading | Stage::Waiting(_) | Stage::Running { .. })
+        matches!(self.stage, Stage::Reading | Stage::Waiting(_) | Stage::Signing(_) | Stage::Fetching { .. } | Stage::Running { .. })
     }
 
     fn restart(&mut self) {
         self.stage = Stage::Ask;
         self.link.clear();
         self.problem = None;
+        self.unread = 0;
     }
 }
 
 pub(super) fn accept(shell: &mut Shell, news: ImportNews) {
     let import = &mut shell.playlist_import;
     let current = match import.stage {
-        Stage::Running { run, .. } | Stage::Waiting(run) => Some(run),
+        Stage::Running { run, .. } | Stage::Fetching { run, .. } | Stage::Waiting(run) | Stage::Signing(run) => Some(run),
         _ => None,
     };
     match news {
@@ -80,6 +84,16 @@ pub(super) fn accept(shell: &mut Shell, news: ImportNews) {
             import.problem = Some(message);
             import.stage = Stage::Ask;
         }
+        ImportNews::SignedIn { run } if current == Some(run) => {
+            import.open = true;
+            import.stage = Stage::Fetching { run, done: 0, total: 0 };
+        }
+        ImportNews::Fetching { run, done, total } if current == Some(run) => import.stage = Stage::Fetching { run, done, total },
+        ImportNews::Refused { run, message } if current == Some(run) => {
+            import.problem = Some(message);
+            import.stage = Stage::Ask;
+        }
+        ImportNews::Unread(lists) => import.unread = lists,
         ImportNews::Arrived { run, lists } if current == Some(run) => match lists {
             Some(lists) => {
                 import.open = true;
@@ -120,6 +134,9 @@ pub(super) fn snapshot(shell: &mut Shell, link: &str, run: bool) {
 }
 
 fn summary(found: usize, missing: usize) -> String {
+    if missing == 0 {
+        return format!("{found} songs are now in your library.");
+    }
     format!("Imported {found} songs, {missing} not found.")
 }
 
@@ -134,6 +151,12 @@ fn read_link(shell: &mut Shell) {
 }
 
 fn connect_spotify(shell: &mut Shell) {
+    if cfg!(windows) {
+        shell.playlist_import.problem = None;
+        shell.playlist_import.unread = 0;
+        shell.playlist_import.stage = Stage::Signing(shell.backend.import_spotify());
+        return;
+    }
     let folder = vinyl_core::import::watch::downloads_folder();
     shell.playlist_import.problem = None;
     match folder {
@@ -312,6 +335,20 @@ pub(super) fn draw(shell: &mut Shell, ui: &mut Ui, scene: &mut Scene, text_syste
             .child(text("Exportify is a separate website, not part of Vinyl. It asks Spotify for read access.", font(12.0, TEXT_TERTIARY)))
             .child(div().grow(1.0))
             .child(actions.child(button(ui, id("pi-back"), "Cancel", false, true)).child(button(ui, id("pi-file"), "Choose files", false, true)).child(button(ui, id("pi-page"), "Open page", true, true))),
+        Stage::Signing(_) => content
+            .child(div().grow(1.0))
+            .child(text("Sign in to Spotify", bold(15.0, TEXT)))
+            .child(text("Use the window that just opened. It closes by itself and your playlists show up here.", font(13.0, TEXT_SECONDARY)))
+            .child(text("Your password goes straight to Spotify. Vinyl never sees it or keeps the session.", font(12.0, TEXT_TERTIARY)))
+            .child(div().grow(1.0))
+            .child(actions.child(button(ui, id("pi-back"), "Cancel", false, true))),
+        Stage::Fetching { done, total, .. } => content
+            .child(div().grow(1.0))
+            .child(text("Reading your playlists", bold(15.0, TEXT)))
+            .child(progress_bar(*done as f32 / (*total).max(1) as f32))
+            .child_if(*total > 0, || text(words(format!("{done} of {total} lists")), font(13.0, TEXT_SECONDARY)))
+            .child(div().grow(1.0))
+            .child(actions.child(button(ui, id("pi-back"), "Cancel", false, true))),
         Stage::Ready(lists, off) => {
             let chosen = || lists.iter().enumerate().filter(|(i, _)| !off.contains(i)).map(|(_, l)| l);
             let songs: usize = chosen().map(|l| l.tracks.len()).sum();
@@ -327,6 +364,7 @@ pub(super) fn draw(shell: &mut Shell, ui: &mut Ui, scene: &mut Scene, text_syste
             content
                 .child(col().w_full().no_shrink().gap(3.0).child(text(head, bold(15.0, TEXT).lines(1))).child(text(about, font(12.5, TEXT_SECONDARY))))
                 .child_if(partial, || text("This playlist may be incomplete. Export it as CSV to get every song.", font(12.5, Color::hex(0xffcc80))).no_shrink())
+                .child_if(import.unread > 0, || text(words(format!("{} lists couldn't be read.", import.unread)), font(12.5, Color::hex(0xffcc80))).no_shrink())
                 .child(body)
                 .child(actions.child(button(ui, id("pi-again"), "Import another", false, true)).child(button(ui, id("pi-start"), "Import", true, songs > 0)))
         }
@@ -334,7 +372,7 @@ pub(super) fn draw(shell: &mut Shell, ui: &mut Ui, scene: &mut Scene, text_syste
             let fraction = *done as f32 / (*total).max(1) as f32;
             content
                 .child(div().grow(1.0))
-                .child(text("Finding each song", bold(15.0, TEXT)))
+                .child(text("Saving your songs", bold(15.0, TEXT)))
                 .child(progress_bar(fraction))
                 .child(text(words(format!("{done} of {total} checked, {found} found")), font(13.0, TEXT_SECONDARY)))
                 .child(div().grow(1.0))

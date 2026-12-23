@@ -61,6 +61,7 @@ pub fn parse(bytes: &[u8], fallback_name: &str) -> Result<Vec<ImportList>, Strin
             duration_ms,
             isrc: cell(isrc_at).map(str::to_string),
             song,
+            cover: None,
         };
         let liked = liked || (cell(playlist_at).is_none() && is_liked_name(fallback_name));
         let name = if liked { LIKED_NAME } else { cell(playlist_at).unwrap_or(fallback_name) };

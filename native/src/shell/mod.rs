@@ -48,6 +48,7 @@ mod tray_bridge;
 mod update;
 mod volume;
 mod window_controls;
+pub(crate) use integrations::DISCORD_APP;
 pub use phone::Insets;
 pub use window_controls::WindowRequest;
 

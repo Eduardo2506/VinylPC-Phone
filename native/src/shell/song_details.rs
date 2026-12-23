@@ -76,7 +76,7 @@ pub(super) fn clicks(shell: &mut Shell, ui: &Ui, page: Page, song: &SongItem) {
                 return;
             }
             if ui.clicked(id("sd-album-row")) {
-                if let Some(album) = song.album.clone() {
+                if let Some(album) = song.album_page() {
                     shell.sheet.close();
                     shell.full_open = false;
                     shell.open(Opened { id: CollectionId::Album(album.id), title: album.name, cover: Some(song.thumbnail.clone()) }, ui.clicked_rect());
@@ -239,7 +239,7 @@ fn build_details<'a>(
         nav_group = nav_group.child(menu_detail_row(ui, id_at("sd-artist", i), crate::i18n::tr((format!("View {}", artist.name)).into()).into_owned(), true, badge, false));
         nav_rows += 1;
     }
-    if let Some(album) = &song.album {
+    if let Some(album) = song.album_page() {
         let badge = detail_image(covers, Some(&song.thumbnail), 6.0, "album");
         nav_group = nav_group.child(menu_detail_row(ui, id("sd-album-row"), crate::i18n::tr((format!("View {}", album.name)).into()).into_owned(), true, badge, false));
         nav_rows += 1;

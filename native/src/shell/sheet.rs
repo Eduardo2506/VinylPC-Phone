@@ -505,7 +505,7 @@ fn action_clicks(shell: &mut Shell, ui: &Ui, target: Target) {
             shell.toast("Starting a radio from this song.".into());
         }
         (Act::Share, _) => share(shell, &target),
-        (Act::ViewAlbum, Target::Song { song, .. }) => match song.album.clone() {
+        (Act::ViewAlbum, Target::Song { song, .. }) => match song.album_page() {
             Some(album) => {
                 shell.full_open = false;
                 shell.open(Opened { id: CollectionId::Album(album.id), title: album.name, cover: Some(song.thumbnail.clone()) }, ui.clicked_rect());
@@ -591,7 +591,7 @@ fn writable_playlists(shell: &Shell, target: &Target) -> Vec<(String, String)> {
 
 fn share(shell: &mut Shell, target: &Target) {
     let link = match target {
-        Target::Song { song, .. } => format!("https://music.youtube.com/watch?v={}", song.id),
+        Target::Song { song, .. } => song.web_link(),
         Target::Album(album) => match &album.playlist_id {
             Some(list) => format!("https://music.youtube.com/playlist?list={list}"),
             None => format!("https://music.youtube.com/browse/{}", album.browse_id),

@@ -7,6 +7,7 @@ use vinyl_core::integrations::scrobble::{self, Accounts, Listen};
 use vinyl_core::library::{AppSettings, Library, LibrarySnapshot, PendingListen, PlayerSession};
 use vinyl_core::modules::{self, Module};
 use vinyl_core::profiles::{self, Check, Registry};
+use vinyl_core::import::later::Links;
 use vinyl_core::import::{self, ImportList};
 use vinyl_core::updater::{self, Prepared, Release};
 use vinyl_core::link::{DeviceView, LinkHub, LinkStateView, PairingView, PlayerMirror};
@@ -222,6 +223,10 @@ pub enum ImportNews {
     Read(Result<Vec<ImportList>, String>),
     Arrived { run: u64, lists: Option<Vec<ImportList>> },
     NothingPicked,
+    SignedIn { run: u64 },
+    Unread(usize),
+    Fetching { run: u64, done: usize, total: usize },
+    Refused { run: u64, message: String },
     Progress { run: u64, done: usize, total: usize, found: usize },
     Finished { run: u64, made: usize, found: usize, missing: Vec<String>, rest: Vec<ImportList>, trouble: Option<String> },
 }
@@ -348,6 +353,9 @@ enum Request {
     ImportLink(String),
     ImportFile,
     ImportWatch { run: u64, folder: PathBuf },
+    ImportSpotify(u64),
+    ImportFound(std::collections::BTreeMap<String, SongItem>),
+    ImportLinks,
     ImportRun { run: u64, lists: Vec<ImportList> },
     ModulePickFile,
     ModuleSave(Module),
@@ -407,6 +415,10 @@ impl Backend {
                 runtime.block_on(library.update_settings(settings.clone()))?;
             }
             crate::i18n::set_choice(settings.prefs.pointer(key).and_then(Value::as_str).unwrap_or("system"));
+        }
+        let links = Arc::new(Links::open(&profile_dir));
+        if let Err(message) = library.use_found_songs(&links.all()) {
+            crate::diag::log(&message);
         }
         let downloads = Arc::new(Downloads::new(&profile_dir));
         let download_store = downloads.clone();
@@ -561,8 +573,11 @@ impl Backend {
                         });
                     }
 
+                    let _ = req_loop.send(Request::ImportLinks);
+
                     while let Some(request) = incoming.recv().await {
                         let downloads = download_store.clone();
+                        let links = links.clone();
                         let download_gate = download_gate.clone();
                         let lyrics_batch = lyrics_batch.clone();
                         let cover_batch = cover_batch.clone();
@@ -720,8 +735,12 @@ impl Backend {
                                         let result = Err("This download is no longer available.".into());
                                         return Ok(Some(Reply::Stream { song_id, handoff, result }));
                                     }
+                                    let video_id = match links.real_id(&innertube, &song).await {
+                                        Ok(id) => id,
+                                        Err(message) => return Ok(Some(Reply::Stream { song_id, handoff, result: Err(message) })),
+                                    };
                                     if fresh {
-                                        innertube.invalidate_stream(&song_id).await;
+                                        innertube.invalidate_stream(&video_id).await;
                                     }
                                     // a module that plays songs gets the first go, and youtube plays what none of them have
                                     let sources: Vec<Module> = mods.read().await.iter().filter(|m| m.enabled && m.plays_songs()).cloned().collect();
@@ -732,14 +751,14 @@ impl Backend {
                                                 if library.get_settings().await.prefs.pointer("/advanced/showStreamSourceToast").and_then(Value::as_bool) == Some(true) {
                                                     let _ = outgoing.send(Reply::Toast(format!("Playing from {}.", found.module)));
                                                 }
-                                                result = Some(Ok(start_module_stream(&innertube, &song_id, found)));
+                                                result = Some(Ok(start_module_stream(&innertube, &video_id, found)));
                                                 break;
                                             }
                                         }
                                     }
                                     let result = match result {
                                         Some(r) => r,
-                                        None => start_stream(&innertube, &song_id, high_quality).await,
+                                        None => start_stream(&innertube, &video_id, high_quality).await,
                                     };
                                     Some(Reply::Stream { song_id, handoff, result })
                                 }
@@ -861,9 +880,10 @@ impl Backend {
                                 }
                                 // youtube music's own radio for the song, the queue that plays after a single pick
                                 Request::Next(song_id) => {
+                                    let Some(video_id) = links.known_id(&song_id) else { return Ok(None) };
                                     let endpoint = WatchEndpoint {
-                                        video_id: Some(song_id.clone()),
-                                        playlist_id: Some(format!("RDAMVM{song_id}")),
+                                        playlist_id: Some(format!("RDAMVM{video_id}")),
+                                        video_id: Some(video_id),
                                         params: Some("wAEB".into()),
                                         index: None,
                                     };
@@ -871,9 +891,12 @@ impl Backend {
                                 }
                                 // the radio's next page when there is one, otherwise a fresh radio from the queue's last song
                                 Request::More { seed, continuation } => {
+                                    let Some(video_id) = links.known_id(&seed) else {
+                                        return Ok(Some(Reply::More { result: Err(import::later::TRY_AGAIN.into()), seed }));
+                                    };
                                     let endpoint = WatchEndpoint {
-                                        video_id: Some(seed.clone()),
-                                        playlist_id: Some(format!("RDAMVM{seed}")),
+                                        playlist_id: Some(format!("RDAMVM{video_id}")),
+                                        video_id: Some(video_id),
                                         params: Some("wAEB".into()),
                                         index: None,
                                     };
@@ -1431,13 +1454,37 @@ impl Backend {
                                     let lists = import::watch::wait_for_export(&folder, stopped).await;
                                     Some(Reply::Import(ImportNews::Arrived { run, lists }))
                                 }
-                                Request::ImportRun { run, lists } => {
-                                    let news = run_import(&innertube, &library, lists, run, &import_now, |done, total, found| {
-                                        if outgoing.send(Reply::Import(ImportNews::Progress { run, done, total, found })).is_ok() {
+                                Request::ImportSpotify(run) => {
+                                    let (tell, wake, now) = (outgoing.clone(), wake.clone(), import_now.clone());
+                                    std::thread::spawn(move || {
+                                        let news = read_spotify(run, &now, |news| {
+                                            if tell.send(Reply::Import(news)).is_ok() {
+                                                wake();
+                                            }
+                                        });
+                                        if tell.send(Reply::Import(news)).is_ok() {
                                             wake();
                                         }
+                                    });
+                                    None
+                                }
+                                Request::ImportFound(found) => {
+                                    if library.add_missing_covers(&found).await? && lib_outgoing.send(LibraryReply::Snapshot(library.snapshot().await)).is_ok() {
+                                        wake();
+                                    }
+                                    None
+                                }
+                                Request::ImportLinks => {
+                                    let songs = library.waiting_songs(5).await;
+                                    links.link_all(&innertube, songs, |found| {
+                                        let _ = requests.send(Request::ImportFound(found));
                                     })
                                     .await;
+                                    None
+                                }
+                                Request::ImportRun { run, lists } => {
+                                    let news = run_import(&links, &library, lists, run).await;
+                                    let _ = requests.send(Request::ImportLinks);
                                     if lib_outgoing.send(LibraryReply::Snapshot(library.snapshot().await)).is_ok() {
                                         wake();
                                     }
@@ -1553,7 +1600,7 @@ impl Backend {
                 });
             })
             .map_err(|e| format!("Couldn't start the background worker ({e})."))?;
-        let discord = Discord::start(option_env!("DISCORD_CLIENT_ID").unwrap_or_default().to_string());
+        let discord = Discord::start(crate::shell::DISCORD_APP.to_string());
         Ok(Self { downloads, requests, import_run, discord, replies, library_replies, link_replies, mcp_commands })
     }
 
@@ -1696,6 +1743,12 @@ impl Backend {
     pub fn import_watch(&self, folder: PathBuf) -> u64 {
         let run = self.import_run.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
         let _ = self.requests.send(Request::ImportWatch { run, folder });
+        run
+    }
+
+    pub fn import_spotify(&self) -> u64 {
+        let run = self.import_run.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+        let _ = self.requests.send(Request::ImportSpotify(run));
         run
     }
 
@@ -2082,65 +2135,120 @@ async fn usual_lyrics(song: &SongItem, innertube: &InnerTube, lyrics: &LyricsSer
 
 const UNREADABLE_FILE: &str = "Couldn't read that file.";
 
-async fn run_import(
-    innertube: &InnerTube,
-    library: &Library,
-    lists: Vec<ImportList>,
-    run: u64,
-    current: &std::sync::atomic::AtomicU64,
-    progress: impl Fn(usize, usize, usize),
-) -> ImportNews {
-    let total: usize = lists.iter().map(|l| l.tracks.len()).sum();
-    let (mut made, mut done, mut found) = (0, 0, 0);
-    let mut missing = Vec::new();
+async fn run_import(links: &Links, library: &Library, lists: Vec<ImportList>, run: u64) -> ImportNews {
+    let (mut made, mut found) = (0, 0);
     let mut rest = Vec::new();
     let mut trouble = None;
-    let stopped = || current.load(std::sync::atomic::Ordering::SeqCst) != run;
     for mut list in lists {
-        if trouble.is_some() || stopped() {
+        if trouble.is_some() {
             rest.push(list);
             continue;
         }
-        let matched = import::matcher::match_all(innertube, &list.tracks, |here, hits| progress(done + here, total, found + hits), stopped).await;
-        trouble = matched.trouble;
-        let left = list.tracks.split_off(matched.songs.len());
-        let songs: Vec<SongItem> = matched.songs.iter().flatten().cloned().collect();
-        let hits = songs.len();
-        if !songs.is_empty() {
-            let saved = match &list.saved_as {
-                _ if list.liked => {
-                    made += 1;
-                    library.like_all(songs).await
-                }
-                Some(id) => library.add_all_to_playlist(songs, id).await,
-                None => {
-                    let id = vinyl_core::library::new_playlist_id();
-                    match library.create_playlist(id.clone(), list.name.clone(), None, None).await {
-                        Ok(_) => {
-                            made += 1;
-                            list.saved_as = Some(id.clone());
-                            library.add_all_to_playlist(songs, &id).await
-                        }
-                        Err(message) => Err(message),
-                    }
-                }
+        let songs = links.songs_for(&list.tracks);
+        let count = songs.len();
+        let saved = if list.liked {
+            library.like_all(songs).await
+        } else {
+            let id = list.saved_as.clone().unwrap_or_else(vinyl_core::library::new_playlist_id);
+            let ready = match list.saved_as {
+                Some(_) => Ok(()),
+                None => library.create_playlist(id.clone(), list.name.clone(), None, None).await.map(|_| ()),
             };
-            if let Err(message) = saved {
+            match ready {
+                Ok(()) => {
+                    list.saved_as = Some(id.clone());
+                    library.add_all_to_playlist(songs, &id).await
+                }
+                Err(message) => Err(message),
+            }
+        };
+        match saved {
+            Ok(()) => {
+                made += 1;
+                found += count;
+            }
+            Err(message) => {
                 trouble = Some(message);
-                list.tracks.extend(left);
                 rest.push(list);
-                continue;
             }
         }
-        done += list.tracks.len();
-        found += hits;
-        missing.extend(list.tracks.iter().zip(&matched.songs).filter(|(_, song)| song.is_none()).map(|(track, _)| track.label()));
-        if !left.is_empty() {
-            list.tracks = left;
-            rest.push(list);
+    }
+    ImportNews::Finished { run, made, found, missing: Vec::new(), rest, trouble }
+}
+
+const SPOTIFY_TROUBLE: &str = "Couldn't read your Spotify library. Try again in a few minutes.";
+
+#[cfg(not(windows))]
+fn read_spotify(run: u64, _: &Arc<std::sync::atomic::AtomicU64>, _: impl Fn(ImportNews)) -> ImportNews {
+    ImportNews::Refused { run, message: SPOTIFY_TROUBLE.into() }
+}
+
+#[cfg(windows)]
+fn read_spotify(run: u64, current: &Arc<std::sync::atomic::AtomicU64>, tell: impl Fn(ImportNews)) -> ImportNews {
+    use import::spotify::{step, Step};
+    use std::io::BufRead;
+    use std::sync::atomic::Ordering::SeqCst;
+    let refused = |why: String| {
+        crate::diag::log(&format!("spotify import: {why}"));
+        ImportNews::Refused { run, message: SPOTIFY_TROUBLE.into() }
+    };
+    let started = std::env::current_exe().and_then(|exe| {
+        std::process::Command::new(exe).arg(crate::spotify_window::FLAG).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).spawn()
+    });
+    let mut window = match started {
+        Ok(window) => window,
+        Err(error) => return refused(error.to_string()),
+    };
+    let Some(lines) = window.stdout.take() else { return refused("no output".into()) };
+    let window = Arc::new(std::sync::Mutex::new(window));
+    let over = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let guard = {
+        let (window, over, current) = (window.clone(), over.clone(), current.clone());
+        std::thread::spawn(move || {
+            while !over.load(SeqCst) && current.load(SeqCst) == run {
+                std::thread::sleep(Duration::from_millis(200));
+            }
+            if let Ok(mut window) = window.lock() {
+                if !over.load(SeqCst) {
+                    let _ = window.kill();
+                }
+                let _ = window.wait();
+            }
+        })
+    };
+    let mut lists: Vec<ImportList> = Vec::new();
+    let mut lost = Vec::new();
+    let mut ending = None;
+    for line in std::io::BufReader::new(lines).lines().map_while(Result::ok) {
+        match step(&line) {
+            Some(Step::SignedIn) => tell(ImportNews::SignedIn { run }),
+            Some(Step::Progress { done, total }) => tell(ImportNews::Fetching { run, done, total }),
+            Some(Step::List(list)) if !list.tracks.is_empty() => lists.push(list),
+            Some(Step::Lost(name)) => lost.push(name),
+            Some(Step::Done) => {
+                ending = Some(Ok(()));
+                break;
+            }
+            Some(Step::Failed(why)) => {
+                ending = Some(Err(why));
+                break;
+            }
+            _ => {}
         }
     }
-    ImportNews::Finished { run, made, found, missing, rest, trouble }
+    over.store(true, SeqCst);
+    let _ = guard.join();
+    if !lost.is_empty() {
+        crate::diag::log(&format!("spotify import: {} lists couldn't be read", lost.len()));
+        tell(ImportNews::Unread(lost.len()));
+    }
+    match ending {
+        Some(Err(why)) => refused(why),
+        Some(Ok(())) if lists.is_empty() => refused("nothing to import".into()),
+        Some(Ok(())) => ImportNews::Arrived { run, lists: Some(lists) },
+        None if lists.is_empty() => ImportNews::Arrived { run, lists: None },
+        None => refused("the window closed early".into()),
+    }
 }
 
 async fn append_playlist_pages(innertube: &InnerTube, songs: &mut Vec<SongItem>, mut continuation: Option<String>) -> bool {

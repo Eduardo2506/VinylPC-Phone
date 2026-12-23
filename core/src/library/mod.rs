@@ -547,7 +547,7 @@ impl Library {
 
     // a file on this computer only means something here, the other devices never hear of it
     fn journaled(song: &SongItem) -> bool {
-        song.source.as_deref() != Some("local")
+        song.source.as_deref() != Some("local") && !crate::import::later::is_waiting(&song.id)
     }
 
     fn journal(store: &mut StoreData, kind: &str, song_id: &str, at: i64, play_time: i64) {
@@ -583,6 +583,90 @@ impl Library {
             }
         }
         self.commit(&mut current, store)
+    }
+
+    pub async fn waiting_songs(&self, at_once: usize) -> Vec<SongItem> {
+        let store = self.data.read().await;
+        let mut liked: Vec<&LibrarySong> = store.songs.values().filter(|s| s.liked_at.is_some()).collect();
+        liked.sort_by_key(|s| std::cmp::Reverse(s.liked_at));
+        let mut lists: Vec<Vec<&str>> = vec![liked.iter().map(|s| s.id.as_str()).collect()];
+        lists.extend(store.playlists.iter().map(|p| p.song_ids.iter().map(String::as_str).collect()));
+        let longest = lists.iter().map(Vec::len).max().unwrap_or(0);
+        let mut seen = HashSet::new();
+        let mut order = Vec::new();
+        for start in (0..longest).step_by(at_once.max(1)) {
+            for id in lists.iter().flat_map(|list| list.iter().skip(start).take(at_once)) {
+                if crate::import::later::is_waiting(id) && seen.insert(*id) {
+                    order.extend(store.songs.get(*id).map(|s| s.item.clone()));
+                }
+            }
+        }
+        order
+    }
+
+    pub async fn add_missing_covers(&self, links: &std::collections::BTreeMap<String, SongItem>) -> Result<bool, String> {
+        let mut current = self.data.write().await;
+        let bare = |id: &str| current.songs.get(id).is_some_and(|s| s.item.thumbnail.is_empty());
+        let found: Vec<_> = links.iter().filter(|(id, real)| bare(id) && !real.thumbnail.is_empty()).collect();
+        if found.is_empty() {
+            return Ok(false);
+        }
+        let mut store = current.clone();
+        for (id, real) in found {
+            if let Some(entry) = store.songs.get_mut(id) {
+                entry.item.thumbnail = real.thumbnail.clone();
+            }
+        }
+        self.commit(&mut current, store)?;
+        Ok(true)
+    }
+
+    pub fn use_found_songs(&self, links: &std::collections::BTreeMap<String, SongItem>) -> Result<usize, String> {
+        let Ok(mut current) = self.data.try_write() else { return Ok(0) };
+        let mut store = current.clone();
+        let mut moved = 0;
+        for (old, real) in links {
+            let Some(before) = store.songs.remove(old) else { continue };
+            moved += 1;
+            let known = store.songs.get(&real.id).is_some_and(|s| s.liked_at.is_some());
+            let entry = Self::upsert_song(&mut store, real);
+            entry.liked_at = entry.liked_at.or(before.liked_at);
+            entry.last_played_at = entry.last_played_at.max(before.last_played_at);
+            entry.play_count += before.play_count;
+            entry.listened_ms += before.listened_ms;
+            if let (false, Some(at)) = (known, before.liked_at) {
+                Self::journal(&mut store, "like", &real.id, at, 0);
+            }
+        }
+        if moved == 0 {
+            return Ok(0);
+        }
+        let real_id = |id: &mut String| {
+            if let Some(real) = links.get(id.as_str()) {
+                *id = real.id.clone();
+            }
+        };
+        for playlist in &mut store.playlists {
+            let mut seen = HashSet::new();
+            playlist.song_ids.iter_mut().for_each(real_id);
+            playlist.song_ids.retain(|id| seen.insert(id.clone()));
+        }
+        store.events.iter_mut().for_each(|e| real_id(&mut e.song_id));
+        store.skips.iter_mut().for_each(|s| real_id(&mut s.song_id));
+        store.lyrics_offsets = std::mem::take(&mut store.lyrics_offsets).into_iter().map(|(mut id, ms)| { real_id(&mut id); (id, ms) }).collect();
+        for song in store.session.iter_mut().flat_map(|s| s.queue.iter_mut()) {
+            if let Some(real) = links.get(&song.id) {
+                *song = real.clone();
+            }
+        }
+        self.commit(&mut current, store)?;
+        if let Some(mut pending) = self.read_pending() {
+            if let Some(real) = links.get(&pending.song.id) {
+                pending.song = real.clone();
+                self.checkpoint_listen(&pending);
+            }
+        }
+        Ok(moved)
     }
 
     pub async fn toggle_like(&self, song: SongItem) -> Result<bool, String> {
@@ -695,7 +779,7 @@ impl Library {
     pub async fn listening(&self) -> Listening {
         let store = self.data.read().await;
         let now = Self::now_ms();
-        let song = |id: &str| store.songs.get(id).map(|s| s.item.clone());
+        let song = |id: &str| store.songs.get(id).filter(|_| !crate::import::later::is_waiting(id)).map(|s| s.item.clone());
         let plays = store
             .events
             .iter()
@@ -703,7 +787,7 @@ impl Library {
             .filter_map(|e| Some((song(&e.song_id)?, e.played_at)))
             .collect();
 
-        let mut liked: Vec<&LibrarySong> = store.songs.values().filter(|s| s.liked_at.is_some()).collect();
+        let mut liked: Vec<&LibrarySong> = store.songs.values().filter(|s| s.liked_at.is_some() && !crate::import::later::is_waiting(&s.id)).collect();
         liked.sort_by_key(|s| std::cmp::Reverse(s.liked_at));
         let liked = liked.into_iter().take(50).map(|s| s.item.clone()).collect();
 
@@ -1592,6 +1676,45 @@ mod tests {
         assert!(!is_skip(&song(200), 45_000));
         assert!(!is_skip(&song(30), 8_000));
         assert!(!is_skip(&song(50), 28_000));
+    }
+
+    #[tokio::test]
+    async fn found_songs_take_the_place_of_imported_ones() {
+        let dir = temp_dir("found");
+        let library = Library::open(dir.join("Library.json"));
+        let song = |id: &str| SongItem {
+            id: id.into(),
+            title: id.into(),
+            artists: vec![],
+            album: None,
+            duration: Some(200),
+            thumbnail: String::new(),
+            explicit: false,
+            music_video_type: None,
+            source: None,
+        };
+        library.like_all(vec![song("import:a"), song("import:b"), song("real-c")]).await.unwrap();
+        let list = new_playlist_id();
+        library.create_playlist(list.clone(), "Viaje".into(), None, None).await.unwrap();
+        library.add_all_to_playlist(vec![song("import:x"), song("import:a"), song("real-c")], &list).await.unwrap();
+        library.record_play(song("import:a"), 5).await.unwrap();
+        library.save_session(PlayerSession { queue: vec![song("import:a"), song("import:b")], index: 0, position: 1.0, title: None }).await.unwrap();
+        assert_eq!(library.all_liked().await.len(), 1);
+        let ids = |songs: Vec<SongItem>| songs.into_iter().map(|s| s.id).collect::<Vec<_>>();
+        assert_eq!(ids(library.waiting_songs(1).await), ["import:a", "import:x", "import:b"]);
+
+        let mut found = song("real-a");
+        found.thumbnail = "https://example.com/a.jpg".into();
+        let links = std::collections::BTreeMap::from([("import:a".to_string(), found), ("import:x".to_string(), song("real-c"))]);
+        assert!(library.add_missing_covers(&links).await.unwrap());
+        assert_eq!(library.use_found_songs(&links).unwrap(), 2);
+        assert_eq!(library.use_found_songs(&links).unwrap(), 0);
+        assert_eq!(ids(library.snapshot().await.liked_songs), ["real-a", "import:b", "real-c"]);
+        assert_eq!(ids(library.playlist_songs(&list).await.unwrap().3), ["real-c", "real-a"]);
+        assert_eq!(ids(library.get_session().await.unwrap().queue), ["real-a", "import:b"]);
+        assert_eq!(library.all_liked().await.len(), 2);
+        assert_eq!(library.song("real-a").await.unwrap().thumbnail, "https://example.com/a.jpg");
+        let _ = fs::remove_dir_all(dir);
     }
 
     fn temp_dir(tag: &str) -> PathBuf {

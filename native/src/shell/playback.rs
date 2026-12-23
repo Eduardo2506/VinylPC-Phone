@@ -902,6 +902,10 @@ impl Shell {
         crate::diag::log(&format!("couldn't play {song_id}: {message}"));
         self.player.stop();
         self.play.want_now = None;
+        if vinyl_core::import::later::is_waiting(&song_id) {
+            self.toast(message);
+            return;
+        }
         self.play.failures = self.play.failures.saturating_add(1);
         if self.play.failures >= FAILURES_BEFORE_FRESH_START {
             self.start_fresh();

@@ -1,0 +1,135 @@
+use super::csv::LIKED_NAME;
+use super::{ImportList, ImportTrack};
+use serde_json::Value;
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Step {
+    SignedIn,
+    Progress { done: usize, total: usize },
+    List(ImportList),
+    Lost(String),
+    Done,
+    Failed(String),
+}
+
+pub fn step(line: &str) -> Option<Step> {
+    let said: Value = serde_json::from_str(line).ok()?;
+    let word = |key: &str| said.get(key).and_then(Value::as_str).unwrap_or_default().to_string();
+    let count = |key: &str| said.get(key).and_then(Value::as_u64).unwrap_or(0) as usize;
+    let liked = said.get("liked").and_then(Value::as_bool).unwrap_or(false);
+    let name = if liked { LIKED_NAME.to_string() } else { word("name") };
+    match said.get("kind")?.as_str()? {
+        "signed-in" => Some(Step::SignedIn),
+        "progress" => Some(Step::Progress { done: count("done"), total: count("total") }),
+        "list" => {
+            let mut tracks = Vec::new();
+            gather(said.get("items")?, None, &mut tracks);
+            Some(Step::List(ImportList { name, tracks, liked, ..ImportList::default() }))
+        }
+        "lost" => Some(Step::Lost(name)),
+        "done" => Some(Step::Done),
+        "failed" => Some(Step::Failed(word("why"))),
+        _ => None,
+    }
+}
+
+fn text(value: &Value, path: &str) -> Option<String> {
+    value.pointer(path)?.as_str().map(str::trim).filter(|s| !s.is_empty()).map(str::to_string)
+}
+
+fn first_text(value: &Value, paths: &[&str]) -> Option<String> {
+    paths.iter().find_map(|path| text(value, path))
+}
+
+fn artists(track: &Value) -> String {
+    let named = |one: &Value| first_text(one, &["/profile/name", "/data/profile/name", "/name"]);
+    let names: Vec<String> = track.pointer("/artists/items").and_then(Value::as_array).into_iter().flatten().filter_map(named).collect();
+    if names.is_empty() {
+        text(track, "/artistName").unwrap_or_default()
+    } else {
+        names.join(", ")
+    }
+}
+
+fn cover(track: &Value) -> Option<String> {
+    let pictures = ["/albumOfTrack/coverArt/sources", "/album/coverArt/sources"].iter().find_map(|path| track.pointer(path)?.as_array())?;
+    let widest = pictures.iter().max_by_key(|p| p.get("width").and_then(Value::as_i64).unwrap_or(0))?;
+    text(widest, "/url").filter(|url| url.starts_with("https://"))
+}
+
+fn gather(value: &Value, around: Option<&str>, out: &mut Vec<ImportTrack>) {
+    match value {
+        Value::Array(all) => all.iter().for_each(|v| gather(v, None, out)),
+        Value::Object(fields) => {
+            let uri = fields.get("uri").and_then(Value::as_str).or(around).unwrap_or_default();
+            let kind = fields.get("__typename").and_then(Value::as_str).unwrap_or_default();
+            if kind == "Episode" || uri.starts_with("spotify:episode:") {
+                return;
+            }
+            let is_track = matches!(kind, "Track" | "LocalTrack") || uri.starts_with("spotify:track:") || uri.starts_with("spotify:local:");
+            if let (true, Some(title)) = (is_track, text(value, "/name")) {
+                let length = ["/trackDuration/totalMilliseconds", "/duration/totalMilliseconds", "/localTrackDuration/totalMilliseconds", "/duration_ms"];
+                out.push(ImportTrack {
+                    title,
+                    artist: artists(value),
+                    album: first_text(value, &["/albumOfTrack/name", "/album/name", "/albumName"]),
+                    duration_ms: length.iter().find_map(|path| value.pointer(path)?.as_i64()),
+                    cover: cover(value),
+                    ..ImportTrack::default()
+                });
+                return;
+            }
+            let wrapped = fields.get("_uri").and_then(Value::as_str);
+            for (key, inner) in fields {
+                gather(inner, wrapped.filter(|_| key == "data"), out);
+            }
+        }
+        _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn reads_liked_songs() {
+        let line = json!({ "kind": "list", "name": "", "liked": true, "items": [
+            { "addedAt": { "isoString": "2026-01-02T03:04:05Z" }, "track": { "_uri": "spotify:track:1", "data": {
+                "__typename": "Track", "name": "Lagrimita", "duration": { "totalMilliseconds": 206000 },
+                "artists": { "items": [{ "profile": { "name": "Feid" } }, { "profile": { "name": "Alvaro Diaz" } }] },
+                "albumOfTrack": { "name": "Disco", "coverArt": { "sources": [
+                    { "url": "https://i.scdn.co/image/small", "width": 64 }, { "url": "https://i.scdn.co/image/big", "width": 640 }] } }
+            } } }
+        ] });
+        let Some(Step::List(list)) = step(&line.to_string()) else { panic!("a list") };
+        assert!(list.liked && list.name == LIKED_NAME && list.tracks.len() == 1);
+        let track = &list.tracks[0];
+        assert_eq!((track.title.as_str(), track.artist.as_str(), track.duration_ms), ("Lagrimita", "Feid, Alvaro Diaz", Some(206_000)));
+        assert_eq!((track.album.as_deref(), track.cover.as_deref()), (Some("Disco"), Some("https://i.scdn.co/image/big")));
+    }
+
+    #[test]
+    fn reads_playlists_without_podcasts() {
+        let line = json!({ "kind": "list", "name": "Viaje", "liked": false, "items": [
+            { "itemV2": { "data": { "__typename": "Track", "uri": "spotify:track:2", "name": "Uno", "trackDuration": { "totalMilliseconds": 1000 }, "artists": { "items": [{ "profile": { "name": "A" } }] } } } },
+            { "itemV2": { "data": { "__typename": "Episode", "uri": "spotify:episode:3", "name": "Charla" } } },
+            { "itemV2": { "data": { "__typename": "LocalTrack", "uri": "spotify:local:x", "name": "Maqueta", "artistName": "Yo" } } },
+            { "itemV2": { "data": { "__typename": "NotFound" } } }
+        ] });
+        let Some(Step::List(list)) = step(&line.to_string()) else { panic!("a list") };
+        assert_eq!(list.name, "Viaje");
+        assert_eq!(list.tracks.iter().map(|t| t.label()).collect::<Vec<_>>(), ["Uno · A", "Maqueta · Yo"]);
+    }
+
+    #[test]
+    fn reads_the_other_steps() {
+        assert_eq!(step(r#"{"kind":"signed-in"}"#), Some(Step::SignedIn));
+        assert_eq!(step(r#"{"kind":"progress","done":2,"total":9,"name":"x"}"#), Some(Step::Progress { done: 2, total: 9 }));
+        assert_eq!(step(r#"{"kind":"lost","name":"x","why":"403"}"#), Some(Step::Lost("x".into())));
+        assert_eq!(step(r#"{"kind":"done","lost":0}"#), Some(Step::Done));
+        assert_eq!(step("nada"), None);
+        assert_eq!(step(r#"{"kind":"other"}"#), None);
+    }
+}

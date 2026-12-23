@@ -36,6 +36,19 @@ pub struct SongItem {
 }
 
 impl SongItem {
+    pub fn web_link(&self) -> String {
+        if crate::import::later::is_waiting(&self.id) {
+            let words = format!("{} {}", self.title, self.artist_names());
+            url::Url::parse_with_params("https://music.youtube.com/search", [("q", words.trim())]).map(String::from).unwrap_or_default()
+        } else {
+            format!("https://music.youtube.com/watch?v={}", self.id)
+        }
+    }
+
+    pub fn album_page(&self) -> Option<AlbumRef> {
+        self.album.clone().filter(|album| !album.id.is_empty())
+    }
+
     pub fn artist_names(&self) -> String {
         self.artists
             .iter()

@@ -19,6 +19,8 @@ mod pages;
 mod shell;
 #[cfg(target_os = "windows")]
 mod smtc;
+#[cfg(windows)]
+mod spotify_window;
 mod system;
 mod theme;
 mod transport;
@@ -130,6 +132,14 @@ pub fn run_mcp_bridge() -> Result<(), String> {
 pub fn run() {
     tune_allocator();
     let args: Vec<String> = std::env::args().collect();
+    #[cfg(windows)]
+    if args.iter().any(|a| a == spotify_window::FLAG) {
+        if let Err(e) = spotify_window::run() {
+            eprintln!("{e}");
+            std::process::exit(1);
+        }
+        return;
+    }
     if args.iter().any(|a| a == "--mcp") {
         if let Err(e) = mcp::run_cli_bridge() {
             eprintln!("{e}");
