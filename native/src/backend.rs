@@ -155,6 +155,7 @@ pub enum Reply {
     YearFace { name: String, url: String },
     YearGenres(Vec<(String, usize)>),
     Ear { run: u64, news: EarNews },
+    IpodList { id: String, songs: Vec<SongItem> },
     VideoStream { song_id: String, stream: Option<vinyl_core::youtube::models::VideoStreamInfo> },
     LocalTracks { tracks: Vec<vinyl_core::local::LocalTrack>, scanning: bool },
 }
@@ -378,6 +379,7 @@ enum Request {
     SongAbout(SongItem),
     Year,
     Ear { run: u64, source: Source },
+    IpodList(String),
     KeepPicture { name: String, width: u32, height: u32, rgba: Vec<u8> },
     VideoStream { song: SongItem, high_quality: bool },
     DownloadUpdate(Release),
@@ -1461,6 +1463,10 @@ impl Backend {
                                     year(&recommender, &library, &outgoing, &wake).await;
                                     None
                                 }
+                                Request::IpodList(id) => {
+                                    let songs = library.playlist_songs(&id).await.map(|p| p.3).unwrap_or_default();
+                                    Some(Reply::IpodList { id, songs })
+                                }
                                 Request::Ear { run, source } => {
                                     listen(&ear, &innertube, source, run, |news| {
                                         if outgoing.send(Reply::Ear { run, news }).is_ok() {
@@ -2073,6 +2079,10 @@ impl Backend {
         let run = self.ear.next();
         let _ = self.requests.send(Request::Ear { run, source });
         run
+    }
+
+    pub fn ipod_list(&self, id: String) {
+        let _ = self.requests.send(Request::IpodList(id));
     }
 
     pub fn stop_listening(&self) {

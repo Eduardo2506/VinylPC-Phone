@@ -70,7 +70,7 @@ fn steady(ui: &mut Ui, real: f64, playing: bool) -> f64 {
     at
 }
 
-fn sung_up_to(line: &LyricLine, shown: &str, now: f64) -> Option<f32> {
+pub(super) fn sung_up_to(line: &LyricLine, shown: &str, now: f64) -> Option<f32> {
     if line.words.is_empty() {
         return None;
     }
@@ -101,7 +101,7 @@ fn sung_words<'a>(shown: String, head: Option<f32>) -> El<'a> {
     })
 }
 
-fn tidy(line: &str) -> String {
+pub(super) fn tidy(line: &str) -> String {
     line.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 

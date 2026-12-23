@@ -1,3 +1,4 @@
+use super::karaoke::Karaoke;
 use super::loudness::{Loudness, Press};
 use super::mixer::{Mixer, MixerControl};
 use super::spatial::{Ears, Spatial};
@@ -94,11 +95,16 @@ pub struct FxControl {
     version: AtomicU32,
     settings: Mutex<FxSettings>,
     pressed: AtomicU32,
+    voice: AtomicU32,
     pub stage: StageControl,
     pub mixer: MixerControl,
 }
 
 impl FxControl {
+    pub fn cut_voice(&self, cut: f32) {
+        self.voice.store(cut.clamp(0.0, 1.0).to_bits(), Ordering::Relaxed);
+    }
+
     pub fn pressed_db(&self) -> f32 {
         f32::from_bits(self.pressed.load(Ordering::Relaxed))
     }
@@ -456,6 +462,7 @@ pub struct Effects {
     channels: usize,
     seen: u32,
     now: FxSettings,
+    karaoke: Karaoke,
     room: Room,
     circle: Circle,
     echo: Room,
@@ -474,6 +481,7 @@ impl Effects {
             channels: channels.max(1),
             seen: 0,
             now: FxSettings::default(),
+            karaoke: Karaoke::new(hz),
             room: Room::new(rate),
             circle: Circle { rate, phase: 0.0, amount: 0.0, depth: 0.0 },
             echo: Room::new(rate),
@@ -486,6 +494,7 @@ impl Effects {
     }
 
     pub fn clear(&mut self) {
+        self.karaoke.clear();
         self.room.clear();
         self.echo.clear();
         self.shifter.clear();
@@ -507,6 +516,7 @@ impl Effects {
 
     pub fn process(&mut self, control: &FxControl, sound: &mut [f32], speed: f32) {
         self.refresh(control);
+        self.karaoke.run(f32::from_bits(control.voice.load(Ordering::Relaxed)), sound, self.channels);
         self.shifter.run(self.now.shift(speed), sound, self.channels);
         self.mixer.run(&control.mixer, sound, self.channels);
         self.stage.run(&control.stage, self.rate, sound, self.channels);

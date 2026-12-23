@@ -5,6 +5,7 @@ mod decode;
 pub mod ear;
 pub mod eq;
 pub mod fx;
+pub mod karaoke;
 pub mod loudness;
 pub mod mixer;
 mod output;
@@ -230,6 +231,14 @@ impl Player {
 
     pub(crate) fn tap(&self) -> Option<(&tap::Tap, u32)> {
         self.output.as_ref().map(|o| (&self.shared.tap, o.rate))
+    }
+
+    pub fn cut_voice(&self, cut: f32) {
+        self.shared.fx.cut_voice(cut);
+    }
+
+    pub fn voice_delay(&self) -> f32 {
+        self.output.as_ref().map_or(0.0, |o| karaoke::Karaoke::delay(o.rate))
     }
 
     pub fn set_stage(&mut self, sound: stage::StageSound) {
