@@ -133,7 +133,6 @@ private val SearchCategories: List<SearchCategory> = listOf(
     SearchCategory.Catalog(R.string.search_category_all, null),
     SearchCategory.Catalog(R.string.search_category_music, FILTER_SONG),
     SearchCategory.Catalog(R.string.search_category_artist, FILTER_ARTIST),
-    SearchCategory.MochyUsers,
     SearchCategory.Catalog(R.string.search_category_video, FILTER_VIDEO),
     SearchCategory.Catalog(R.string.search_category_album, FILTER_ALBUM),
     SearchCategory.Catalog(R.string.search_category_playlist, FILTER_COMMUNITY_PLAYLIST),
@@ -144,7 +143,6 @@ private val ServiceSearchCategories: List<SearchCategory> = listOf(
     SearchCategory.Catalog(R.string.search_category_all, null),
     SearchCategory.Catalog(R.string.search_category_music, FILTER_SONG),
     SearchCategory.Catalog(R.string.search_category_artist, FILTER_ARTIST),
-    SearchCategory.MochyUsers,
     SearchCategory.Catalog(R.string.search_category_album, FILTER_ALBUM),
     SearchCategory.Catalog(R.string.search_category_playlist, FILTER_COMMUNITY_PLAYLIST),
 )
@@ -168,7 +166,7 @@ fun OnlineSearchResult(
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
 
     val searchFilter by viewModel.filter.collectAsState()
-    var showingUsers by rememberSaveable(viewModel.query) { mutableStateOf(viewModel.query.trim().startsWith("@")) }
+    var showingUsers by rememberSaveable(viewModel.query) { mutableStateOf(false) }
     val web = viewModel.webProvider
     val activeServiceName = web?.second ?: viewModel.activeServiceName
     val catalogAvailable by CatalogBackend.isAvailable.collectAsState()

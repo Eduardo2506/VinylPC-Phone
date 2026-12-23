@@ -45,7 +45,6 @@ internal val SettingsCategoriesCatalog: List<SettingsCategoryDef> = listOf(
     SettingsCategoryDef("integrations", IntegrationsRoute, R.string.integrations, R.drawable.integration),
     SettingsCategoryDef("devices", DeviceIntegrationRoute, R.string.devices_title, R.drawable.cast_connected),
     SettingsCategoryDef("modules", "modules", R.string.settings_modules_category, R.drawable.library_add),
-    SettingsCategoryDef("module_store", ModuleBrowserRoute, R.string.settings_module_store, R.drawable.puzzle),
 )
 
 internal fun findSettingsCategory(raw: String): SettingsCategoryDef? {
@@ -217,7 +216,6 @@ internal val SettingsIndex = listOf(
     SettingsEntry("App language", "App behaviour", "general_settings", "language bahasa locale device system indonesia english translate", R.string.app_language),
     SettingsEntry("Haptics", "App behaviour", "general_settings", "haptics vibration tactile feedback touch buzz click feel disable off", R.string.settings_haptics),
     SettingsEntry("Haptic sensitivity", "App behaviour", "general_settings", "haptic sensitivity strength gentle strong vibration tactile intensity", R.string.settings_haptics_sensitivity),
-    SettingsEntry("Disable App Updates notice", "App behaviour", "general_settings", "update popup notification updater"),
     SettingsEntry("Offline mode", "App behaviour", "general_settings", "play downloaded cache offline"),
     SettingsEntry("Data saver", "App behaviour", "general_settings", "data saver mobile metered cellular bandwidth lower quality canvas video"),
     SettingsEntry("Proxy", "App behaviour", ProxySettingsRoute, "proxy socks http server vpn network region country blocked bot sign in"),
