@@ -1,7 +1,8 @@
 // what's playing and what's next, picking a song, youtube's radio behind it, endless autoplay, the next song fetched early for gapless and crossfade, and what to do when a song won't play
 
 use super::alert::{Alert, AlertAction};
-use super::settings_prefs::{animated_covers_enabled, autoplay_enabled, canvas_high_quality, crossfade_secs, high_quality_stream, pref_bool, pref_f32, yt_video_enabled};
+use super::transition::crossfade_secs;
+use super::settings_prefs::{animated_covers_enabled, autoplay_enabled, canvas_high_quality, high_quality_stream, pref_bool, pref_f32, yt_video_enabled};
 use super::{LyricsState, Shell};
 use crate::backend::Playable;
 use vinyl_core::library::PlayerSession;

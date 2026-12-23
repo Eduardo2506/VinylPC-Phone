@@ -1,6 +1,5 @@
 // typed access to AppSettings and its shared prefs json, so saved settings keep the same shape they always had
 
-use crate::audio::eq::{Band, BandKind, EqSettings};
 use crate::gfx::BlurQuality;
 use vinyl_core::library::AppSettings;
 use serde_json::{json, Value};
@@ -155,28 +154,6 @@ pub(crate) const SEARCH_INDEX: &[SearchEntry] = &[
     SearchEntry { title: "First-user onboarding", keywords: "welcome setup intro wizard", cat: Category::Experimental, sub: None },
 ];
 
-#[derive(Clone, Copy)]
-pub(crate) struct EqPreset {
-    pub id: &'static str,
-    pub name: &'static str,
-    pub gains: [f32; 6],
-}
-
-// the default 6 band equalizer layout
-pub(crate) const EQ_FREQS: [f32; 6] = [60.0, 230.0, 910.0, 3600.0, 7500.0, 14000.0];
-pub(crate) const EQ_LABELS: [&str; 6] = ["60", "230", "910", "3.6k", "7.5k", "14k"];
-pub(crate) const EQ_TYPES: [&str; 6] = ["LSC", "PK", "PK", "PK", "PK", "HSC"];
-
-pub(crate) const EQ_PRESETS: &[EqPreset] = &[
-    EqPreset { id: "flat", name: "Flat", gains: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0] },
-    EqPreset { id: "bass", name: "Bass nya mendat mendut", gains: [5.5, 3.0, 0.0, -0.5, 0.5, 1.0] },
-    EqPreset { id: "vocal", name: "Vocal", gains: [-1.5, 0.5, 3.5, 4.0, 1.5, -0.5] },
-    EqPreset { id: "warm", name: "Warm", gains: [3.0, 2.5, 0.5, -1.5, -2.0, -2.5] },
-    EqPreset { id: "bright", name: "Bright", gains: [-1.0, 0.0, 1.0, 2.5, 4.0, 4.5] },
-    EqPreset { id: "vshape", name: "V-Shape", gains: [4.5, 1.5, -2.5, -1.0, 2.5, 4.5] },
-    EqPreset { id: "late", name: "Late Night", gains: [-3.5, 1.0, 2.0, 1.5, -1.0, -3.0] },
-];
-
 pub(crate) fn pref_bool(settings: &AppSettings, path: &[&str], default: bool) -> bool {
     dig(&settings.prefs, path).and_then(Value::as_bool).unwrap_or(default)
 }
@@ -211,65 +188,6 @@ fn dig<'a>(root: &'a Value, path: &[&str]) -> Option<&'a Value> {
         cur = cur.get(key)?;
     }
     Some(cur)
-}
-
-// reads the 6-band EQ gains from settings.prefs.audioLab.eq.nodes (falling back to flat)
-pub(crate) fn eq_gains(settings: &AppSettings) -> [f32; 6] {
-    let mut gains = [0.0f32; 6];
-    if let Some(arr) = dig(&settings.prefs, &["audioLab", "eq", "nodes"]).and_then(Value::as_array) {
-        for (i, slot) in gains.iter_mut().enumerate() {
-            if let Some(g) = arr.get(i).and_then(|n| n.get("gain")).and_then(Value::as_f64) {
-                *slot = (g as f32).clamp(-12.0, 12.0);
-            }
-        }
-    }
-    gains
-}
-
-pub(crate) fn set_eq_gains(settings: &mut AppSettings, gains: [f32; 6], preset_id: &str) {
-    let nodes: Vec<Value> = (0..6)
-        .map(|i| {
-            json!({
-                "id": format!("b{i}"),
-                "type": EQ_TYPES[i],
-                "freq": EQ_FREQS[i],
-                "gain": (gains[i] * 10.0).round() / 10.0,
-                "q": if i == 0 || i == 5 { 0.71 } else { 1.41 },
-                "enabled": true,
-            })
-        })
-        .collect();
-    set_pref(settings, &["audioLab", "eq", "nodes"], Value::Array(nodes));
-    set_pref(settings, &["audioLab", "eq", "presetId"], Value::String(preset_id.to_string()));
-}
-
-// builds the live biquad EqSettings sent straight to the audio player
-pub(crate) fn build_eq_settings(settings: &AppSettings) -> EqSettings {
-    let enabled = pref_bool(settings, &["audioLab", "eq", "enabled"], false);
-    let auto_preamp = pref_bool(settings, &["audioLab", "eq", "autoPreamp"], true);
-    let user_preamp = pref_f32(settings, &["audioLab", "eq", "preamp"], 0.0).clamp(-12.0, 12.0);
-    let gains = eq_gains(settings);
-    let bands: Vec<Band> = (0..6)
-        .map(|i| Band {
-            kind: BandKind::parse(EQ_TYPES[i]),
-            freq: EQ_FREQS[i],
-            gain_db: gains[i],
-            q: if i == 0 || i == 5 { 0.71 } else { 1.41 },
-            enabled: true,
-        })
-        .collect();
-    let mut eq = EqSettings { enabled, preamp_db: user_preamp, bands };
-    if auto_preamp {
-        // drop headroom by peak boost across audible frequencies so loud boosts never clip
-        let mut max_boost = 0.0f32;
-        for step in 0..32 {
-            let f = 20.0 * (1000.0f32).powf(step as f32 / 31.0);
-            let db = crate::audio::eq::curve_db(&EqSettings { preamp_db: 0.0, ..eq.clone() }, f, 48_000.0);
-            max_boost = max_boost.max(db);
-        }
-        eq.preamp_db = (user_preamp - max_boost).clamp(-18.0, 12.0);
-    }
-    eq
 }
 
 // convenience getters for settings read every frame by Shell / Lyrics / Home
@@ -422,14 +340,6 @@ pub(crate) fn autoplay_enabled(s: &AppSettings) -> bool {
     pref_bool(s, &["playback", "autoplay"], true)
 }
 
-// 0 means songs join with no gap and no fade
-pub(crate) fn crossfade_secs(s: &AppSettings) -> f32 {
-    if pref_str(s, &["playback", "transition"], "gapless") != "crossfade" {
-        return 0.0;
-    }
-    pref_f32(s, &["playback", "crossfadeSecs"], 6.0).clamp(1.0, 12.0)
-}
-
 // the canvas also moves behind the player as its background, not only in the cover's square
 pub(crate) fn canvas_background_enabled(s: &AppSettings) -> bool {
     pref_bool(s, &["nowPlaying", "canvasBackground"], true)
@@ -496,17 +406,6 @@ mod tests {
         assert!(search_matches("onboarding").iter().any(|e| e.cat == Category::Experimental));
         assert!(search_matches("descriptions").is_empty());
         assert!(search_matches("한글").iter().any(|e| e.cat == Category::NowPlaying));
-    }
-
-    #[test]
-    fn eq_auto_preamp_prevents_clipping() {
-        let mut s = AppSettings::default();
-        set_pref(&mut s, &["audioLab", "eq", "enabled"], json!(true));
-        set_pref(&mut s, &["audioLab", "eq", "autoPreamp"], json!(true));
-        set_eq_gains(&mut s, [6.0, 0.0, 0.0, 0.0, 0.0, 0.0], "custom");
-        let built = build_eq_settings(&s);
-        assert!(built.enabled);
-        assert!(built.preamp_db <= -5.5, "expected negative preamp headroom, got {}", built.preamp_db);
     }
 
     #[test]

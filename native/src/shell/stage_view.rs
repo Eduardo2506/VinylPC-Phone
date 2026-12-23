@@ -220,7 +220,7 @@ fn head(scene: &mut Scene, view: &View, room: &Room, picked: bool, look: &Look<'
     if !look.small {
         parts.extend([(part(0.86, -0.36, 0.22), 0.1, ink), (part(0.86, 0.36, 0.22), 0.1, ink)]);
     }
-    let mut show = |scene: &mut Scene, behind: bool| {
+    let show = |scene: &mut Scene, behind: bool| {
         for (seen, share, color) in parts.iter().filter(|(seen, ..)| (seen.depth > middle.depth) == behind) {
             dot(scene, seen.at, radius * share, *color);
         }

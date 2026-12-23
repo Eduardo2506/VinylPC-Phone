@@ -3,13 +3,11 @@
 use super::devices;
 use super::settings_integrations::{self, IntegrationsUi};
 use super::settings_prefs::{
-    animated_covers_enabled, animations_enabled, autoplay_enabled, background_restriction_enabled, blur_enabled, blur_quality, build_eq_settings,
-    canvas_background_enabled, canvas_high_quality, element_blur_enabled, eq_gains, high_bloom_enabled, pref_bool, pref_f32, pref_str,
-    romanize_enabled, search_matches, set_eq_gains, set_pref, square_player, yt_video_enabled, Category, EQ_FREQS, EQ_LABELS, EQ_PRESETS,
+    animated_covers_enabled, animations_enabled, autoplay_enabled, background_restriction_enabled, blur_enabled, blur_quality,
+    canvas_background_enabled, canvas_high_quality, element_blur_enabled, high_bloom_enabled, pref_bool, pref_f32,
+    romanize_enabled, search_matches, set_pref, square_player, yt_video_enabled, Category,
 };
-use super::transition_picture;
 use super::Shell;
-use crate::audio::eq::curve_db;
 use crate::backend::format_bytes;
 use crate::gfx::{BlurQuality, Color, Fill, ImageId, Rect, Scene, TextSystem};
 use crate::i18n::tr;
@@ -31,7 +29,6 @@ const BADGE_BG: Color = Color::hex(0xe8e8ea);
 const BADGE_INK: Color = Color::hex(0x111111);
 const CLOSE_BG: Color = SURFACE_HOVER;
 const DANGER: Color = Color::hex(0xff8a80);
-const GREEN: Color = Color::hex(0x4ade80);
 
 // desaturated accents for subtle top-right bento geometric motifs
 const MOTIF_SLATE: Color = Color::hex(0x6e84a3);
@@ -67,6 +64,7 @@ pub(crate) struct SettingsUi {
     pub headphones: super::settings_sound::HeadphonesUi,
     pub effects: super::effects::EffectsUi,
     pub stage: super::stage::StageUi,
+    pub eq: super::equalizer::EqualizerUi,
     // typing saves a moment after the last key, so each letter isn't a write to disk
     save_at: Option<f32>,
     // on a phone the list of categories shows first and a tap opens one, and once settings cover the screen the page under them rests
@@ -86,6 +84,7 @@ impl Default for SettingsUi {
             headphones: super::settings_sound::HeadphonesUi::default(),
             effects: super::effects::EffectsUi::default(),
             stage: super::stage::StageUi::default(),
+            eq: super::equalizer::EqualizerUi::default(),
             save_at: None,
             phone_page: false,
             phone_covers: false,
@@ -560,7 +559,6 @@ pub(super) fn slider_row<'a>(
 enum BentoMotif {
     Arcs,
     Blocks,
-    Bars,
     Pills,
     Grid,
 }
@@ -597,15 +595,6 @@ fn paint_bento_motif(p: &mut Painter<'_>, r: Rect, motif: BentoMotif, tint: Colo
             p.scene.fill(b1, 14.0, fill);
             p.scene.stroke(b1, 14.0, 1.0, stroke);
             p.scene.fill(b2, 11.0, tint.with_alpha(0.11));
-        }
-        BentoMotif::Bars => {
-            let heights = [34.0f32, 54.0, 40.0, 62.0, 28.0];
-            let (bw, gap) = (8.0f32, 5.0f32);
-            let start_x = r.right() - (heights.len() as f32 * (bw + gap)) + 2.0;
-            for (i, bh) in heights.into_iter().enumerate() {
-                let bar = Rect::new(start_x + i as f32 * (bw + gap), r.y - 10.0, bw, bh);
-                p.scene.fill(bar, 4.0, tint.with_alpha(if i % 2 == 1 { 0.13 } else { 0.07 }));
-            }
         }
         BentoMotif::Pills => {
             let p1 = Rect::new(r.right() - 62.0, r.y - 6.0, 82.0, 24.0);
@@ -703,14 +692,6 @@ fn bento_toggle_card<'a>(
     (bento_card_frame(me, h, false, motif, tint, inner), flipped)
 }
 
-fn bento_open_card<'a>(ui: &mut Ui, me: Id, icon_name: &'static str, title: &'static str, line: String, on: bool, tint: Color) -> El<'a> {
-    let lit = hover(ui, me);
-    let state = row().gap(7.0).align_center().child_if(on, || div().size(6.0, 6.0).radius(3.0).bg(GREEN)).child(icon("chevron", 14.0, TEXT_SECONDARY));
-    let head = row().w_full().justify_between().align_center().child(bento_badge(icon_name)).child(state);
-    let words = col().w_full().min_w(0.0).gap(2.0).child(text(title, bold(15.0, TEXT).lines(1))).child(text_raw(line, font(12.0, TEXT_SECONDARY).lines(1)));
-    bento_card_frame(me, lit, on, BentoMotif::Grid, tint, col().w_full().min_h(112.0).p(16.0).gap(14.0).justify_between().child(head).child(words))
-}
-
 // audio lab, with the 2-column bento hub, the equalizer, transition and audio quality
 
 fn render_audio_lab<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'a> {
@@ -735,403 +716,20 @@ fn render_audio_lab<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<
     if ui.clicked(id("alab-open-headphones")) {
         shell.settings_ui.audio_lab_sub = Some("headphones");
     }
+    if shell.settings_ui.audio_lab_sub == Some("headphones") {
+        shell.settings_ui.audio_lab_sub = Some("eq");
+        shell.settings_ui.eq.tab = 2;
+    } else if ui.clicked(id("alab-open-eq")) {
+        shell.settings_ui.eq.tab = shell.settings_ui.eq.tab.min(1);
+    }
 
     match shell.settings_ui.audio_lab_sub {
-        Some("eq") => render_equalizer(shell, ui, dirty),
+        Some("eq") => super::equalizer::render_equalizer(shell, ui, dirty),
         Some("quality") => render_audio_quality(shell, ui, dirty),
-        Some("transition") => render_transition_page(shell, ui, dirty),
+        Some("transition") => super::transition::render_transition(shell, ui, dirty),
         Some("effects") => super::effects::render_effects(shell, ui, dirty),
         Some("stage") => super::stage::render_stage(shell, ui, dirty),
-        Some("headphones") => super::settings_sound::render_headphones(shell, ui, dirty),
-        _ => {
-            let eq = build_eq_settings(&shell.settings);
-            let eq_on = eq.enabled;
-            let quality_label = match shell.settings.audio_quality.as_str() {
-                "high" => "High",
-                "low" => "Low",
-                _ => "Auto",
-            };
-            let quality_sub = match shell.settings.audio_quality.as_str() {
-                "high" => "Highest stream quality",
-                "low" => "Reduced data usage",
-                _ => "Adaptive bitrate",
-            };
-            let t_mode = pref_str(&shell.settings, &["playback", "transition"], "gapless");
-            let t_secs = pref_f32(&shell.settings, &["playback", "crossfadeSecs"], 6.0).clamp(1.0, 12.0);
-            let t_cross = t_mode == "crossfade";
-            let t_label = if t_cross {
-                format!("Crossfade · {}s", t_secs.round() as i32)
-            } else {
-                "Gapless".to_string()
-            };
-            let t_overlap = if t_cross { 0.18 + 0.62 * (t_secs - 1.0) / 11.0 } else { 0.04 };
-
-            let eq_id = id("alab-open-eq");
-            let eq_h = hover(ui, eq_id);
-            let eq_card = bento_card_frame(
-                eq_id,
-                eq_h,
-                eq_on,
-                BentoMotif::Bars,
-                MOTIF_SLATE,
-                col()
-                    .w_full()
-                    .min_h(168.0)
-                    .p(16.0)
-                    .gap(12.0)
-                    .justify_between()
-                    .child(
-                        row()
-                            .w_full()
-                            .justify_between()
-                            .align_center()
-                            .child(bento_badge("volume"))
-                            .child(
-                                row()
-                                    .gap(7.0)
-                                    .align_center()
-                                    .child(div().size(6.0, 6.0).radius(3.0).bg(if eq_on { GREEN } else { TEXT_TERTIARY }))
-                                    .child(text(if eq_on { "Active" } else { "Off" }, bold(11.5, if eq_on { TEXT } else { TEXT_SECONDARY })))
-                                    .child(icon("chevron", 14.0, TEXT_SECONDARY)),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .w_full()
-                            .h(52.0)
-                            .radius(10.0)
-                            .bg(Color::hex(0x121215))
-                            .stroke(1.0, BORDER_SUBTLE)
-                            .px(8.0)
-                            .py(6.0)
-                            .child(paint(move |p: &mut Painter<'_>, r: Rect| draw_eq_curve(p, r, &eq, false)).w_full().h_full()),
-                    )
-                    .child(
-                        col()
-                            .gap(2.0)
-                            .child(text("Equalizer", bold(15.0, TEXT).lines(1)))
-                            .child(text(if eq_on { "6-band parametric · Active" } else { "6-band parametric · Off" }, font(12.0, TEXT_SECONDARY).lines(1))),
-                    ),
-            );
-
-            let tr_id = id("alab-open-transition");
-            let tr_h = hover(ui, tr_id);
-            let trans_preview = transition_picture::picture(ui, id("alab-trans-pic"), t_overlap, t_cross).w_full().h_full();
-            let tr_card = bento_card_frame(
-                tr_id,
-                tr_h,
-                t_cross,
-                BentoMotif::Arcs,
-                MOTIF_SAGE,
-                col()
-                    .w_full()
-                    .min_h(168.0)
-                    .p(16.0)
-                    .gap(12.0)
-                    .justify_between()
-                    .child(
-                        row()
-                            .w_full()
-                            .justify_between()
-                            .align_center()
-                            .child(bento_badge("shuffle"))
-                            .child(
-                                row()
-                                    .gap(7.0)
-                                    .align_center()
-                                    .child_if(t_cross, || div().size(6.0, 6.0).radius(3.0).bg(GREEN))
-                                    .child(icon("chevron", 14.0, TEXT_SECONDARY)),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .w_full()
-                            .h(52.0)
-                            .radius(10.0)
-                            .bg(Color::hex(0x121215))
-                            .stroke(1.0, BORDER_SUBTLE)
-                            .px(8.0)
-                            .py(6.0)
-                            .child(trans_preview),
-                    )
-                    .child(
-                        col()
-                            .gap(2.0)
-                            .child(text("Transition", bold(15.0, TEXT).lines(1)))
-                            .child(text(t_label, font(12.0, TEXT_SECONDARY).lines(1))),
-                    ),
-            );
-
-            let q_id = id("alab-open-quality");
-            let q_h = hover(ui, q_id);
-            let q_card = bento_card_frame(
-                q_id,
-                q_h,
-                false,
-                BentoMotif::Blocks,
-                MOTIF_AMBER,
-                col()
-                    .w_full()
-                    .min_h(118.0)
-                    .p(16.0)
-                    .gap(14.0)
-                    .justify_between()
-                    .child(
-                        row()
-                            .w_full()
-                            .justify_between()
-                            .align_center()
-                            .child(bento_badge("sparkles"))
-                            .child(
-                                row()
-                                    .gap(8.0)
-                                    .align_center()
-                                    .child(
-                                        row()
-                                            .px(10.0)
-                                            .py(3.0)
-                                            .radius(999.0)
-                                            .bg(PILL_ACTIVE)
-                                            .stroke(1.0, BORDER_SUBTLE)
-                                            .child(text(quality_label, bold(11.5, TEXT))),
-                                    )
-                                    .child(icon("chevron", 14.0, TEXT_SECONDARY)),
-                            ),
-                    )
-                    .child(
-                        col()
-                            .gap(2.0)
-                            .child(text("Audio Quality", bold(15.0, TEXT).lines(1)))
-                            .child(text(quality_sub, font(12.0, TEXT_SECONDARY).lines(1))),
-                    ),
-            );
-
-            let (norm_card, flip_norm) = bento_toggle_card(
-                ui,
-                id("alab-norm-toggle"),
-                "volume",
-                "Even out songs",
-                if shell.settings.normalize_volume { "Loudness normalised" } else { "Original dynamics" },
-                shell.settings.normalize_volume,
-                BentoMotif::Pills,
-                MOTIF_PLUM,
-            );
-            if flip_norm {
-                shell.settings.normalize_volume = !shell.settings.normalize_volume;
-                *dirty = true;
-            }
-
-            let effects = super::effects::effects_line(&shell.settings);
-            let fx_on = effects.is_some();
-            let fx_line = effects.unwrap_or_else(|| tr("Reverb, 8D audio and pitch".into()).into_owned());
-            let fx_card = bento_open_card(ui, id("alab-open-effects"), "sparkles", "Effects", fx_line, fx_on, MOTIF_ROSE);
-            let model = super::settings_sound::headphone_profile(&shell.settings).map(|p| p.name);
-            let hp_on = model.is_some() && super::settings_sound::headphones_on(&shell.settings);
-            let hp_line = model.unwrap_or_else(|| tr("Sound tuned to your model".into()).into_owned());
-            let hp_card = bento_open_card(ui, id("alab-open-headphones"), "music", "Headphones", hp_line, hp_on, MOTIF_SLATE);
-
-            col()
-                .w_full()
-                .gap(12.0)
-                .child(page_title("Audio Lab"))
-                .child(bento_row(shell.phone, eq_card, tr_card))
-                .child(bento_row(shell.phone, fx_card, hp_card))
-                .child(bento_row(shell.phone, q_card, norm_card))
-        }
-    }
-}
-
-fn render_transition_page<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'a> {
-    let body = transition_section(shell, ui, dirty);
-    col().w_full().child(back_button(ui, id("alab-back"), "Audio Lab")).child(page_title("Transition")).child(body)
-}
-
-fn render_equalizer<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'a> {
-    let enabled = pref_bool(&shell.settings, &["audioLab", "eq", "enabled"], false);
-    let auto_preamp = pref_bool(&shell.settings, &["audioLab", "eq", "autoPreamp"], true);
-    let preamp = pref_f32(&shell.settings, &["audioLab", "eq", "preamp"], 0.0);
-    let preset_id = pref_str(&shell.settings, &["audioLab", "eq", "presetId"], "flat").to_string();
-    let mut gains = eq_gains(&shell.settings);
-
-    let (master_row, flip_master) = toggle_row(ui, id("eq-master"), Some("volume"), "Enable equalizer (alpha)", enabled);
-    if flip_master {
-        set_pref(&mut shell.settings, &["audioLab", "eq", "enabled"], json!(!enabled));
-        *dirty = true;
-    }
-
-    // preset chips
-    let mut presets_row = row().w_full().wrap().gap(7.0).margin(10.0, 0.0, 12.0, 0.0);
-    for (idx, preset) in EQ_PRESETS.iter().enumerate() {
-        let me = id_at("eq-preset", idx);
-        if ui.clicked(me) {
-            gains = preset.gains;
-            set_eq_gains(&mut shell.settings, gains, preset.id);
-            set_pref(&mut shell.settings, &["audioLab", "eq", "enabled"], json!(true));
-            *dirty = true;
-        }
-        let active = preset_id == preset.id;
-        let h = hover(ui, me);
-        presets_row = presets_row.child(
-            row()
-                .id(me)
-                .px(13.0)
-                .py(7.0)
-                .radius(999.0)
-                .bg(if active { Color::WHITE } else { Color::WHITE.with_alpha(0.09 + 0.07 * h) })
-                .child(text(preset.name, bold(12.5, if active { Color::BLACK } else { TEXT }))),
-        );
-    }
-
-    let eq_preview = build_eq_settings(&shell.settings);
-    let graph = div()
-        .w_full()
-        .h(132.0)
-        .radius(22.0)
-        .bg(Color::hex(0x111113))
-        .stroke(1.0, Color::WHITE.with_alpha(0.06))
-        .p(12.0)
-        .child(paint(move |p: &mut Painter<'_>, r: Rect| draw_eq_curve(p, r, &eq_preview, true)).w_full().h_full());
-
-    // 6 band sliders
-    let mut bands_card = card_group();
-    for i in 0..6 {
-        let me = id_at("eq-band", i);
-        let (sl, changed) = slider(ui, me, gains[i], -12.0, 12.0, 0.5);
-        if let Some(v) = changed {
-            gains[i] = v;
-            set_eq_gains(&mut shell.settings, gains, "custom");
-            *dirty = true;
-        }
-        let db_str = format!("{:+.1} dB", gains[i]);
-        bands_card = bands_card.child(
-            row()
-                .w_full()
-                .px(14.0)
-                .py(5.0)
-                .gap(12.0)
-                .align_center()
-                .child(text(format!("{} Hz", EQ_LABELS[i]), bold(12.5, TEXT_SECONDARY)).w(54.0).no_shrink())
-                .child(div().grow(1.0).min_w(0.0).child(sl))
-                .child(text(db_str, bold(12.0, TEXT)).w(56.0).no_shrink()),
-        );
-    }
-
-    let (auto_row, flip_auto) = toggle_row(ui, id("eq-auto-pre"), None, "Auto-preamp", auto_preamp);
-    if flip_auto {
-        set_pref(&mut shell.settings, &["audioLab", "eq", "autoPreamp"], json!(!auto_preamp));
-        *dirty = true;
-    }
-    let (pre_row, pre_changed) = slider_row(
-        ui,
-        id("eq-preamp"),
-        "Preamp",
-        format!("{:+.1} dB", preamp),
-        preamp,
-        -12.0,
-        12.0,
-        0.5,
-    );
-    if let Some(v) = pre_changed {
-        set_pref(&mut shell.settings, &["audioLab", "eq", "preamp"], json!(v));
-        *dirty = true;
-    }
-    if ui.clicked(id("eq-reset")) {
-        set_eq_gains(&mut shell.settings, [0.0; 6], "flat");
-        set_pref(&mut shell.settings, &["audioLab", "eq", "preamp"], json!(0.0));
-        *dirty = true;
-    }
-
-    col()
-        .w_full()
-        .child(back_button(ui, id("alab-back"), "Audio Lab"))
-        .child(page_title("Equalizer"))
-        .child(card_group().child(master_row))
-        .child(presets_row)
-        .child(graph.margin(0.0, 0.0, 12.0, 0.0))
-        .child(bands_card)
-        .child(section_title("Headroom"))
-        .child(card_group().child(auto_row).child(row_divider()).child(pre_row))
-        .child(row().margin(12.0, 0.0, 0.0, 0.0).child(action_pill(ui, id("eq-reset"), "Reset to Flat", false, false)))
-}
-
-fn eq_freq_u(freq: f32) -> f32 {
-    ((freq / 20.0).ln() / (1000.0f32).ln()).clamp(0.0, 1.0)
-}
-
-fn draw_eq_curve(p: &mut Painter<'_>, r: Rect, eq: &crate::audio::eq::EqSettings, detailed: bool) {
-    let mid_y = r.y + r.h * 0.5;
-    if detailed {
-        for frac in [0.25, 0.75] {
-            p.scene.fill(Rect::new(r.x, r.y + r.h * frac, r.w, 1.0), 0.0, Color::WHITE.with_alpha(0.045));
-        }
-        // log-spaced vertical gridlines aligning near the 6 EQ center frequencies
-        for freq in EQ_FREQS {
-            let gx = r.x + eq_freq_u(freq) * r.w;
-            p.scene.fill(Rect::new(gx, r.y, 1.0, r.h), 0.0, Color::WHITE.with_alpha(0.045));
-        }
-    }
-    p.scene.fill(Rect::new(r.x, mid_y, r.w, 1.0), 0.0, Color::WHITE.with_alpha(if detailed { 0.14 } else { 0.11 }));
-
-    let samples = if detailed { 220 } else { 64 };
-    let color = if eq.enabled { Color::WHITE } else { Color::WHITE.with_alpha(0.38) };
-    let flat_eq = crate::audio::eq::EqSettings { preamp_db: 0.0, ..eq.clone() };
-    let y_at_u = |u: f32| -> (f32, f32) {
-        let freq = 20.0 * (1000.0f32).powf(u);
-        let db = if eq.enabled { curve_db(&flat_eq, freq, 48_000.0).clamp(-13.0, 13.0) } else { 0.0 };
-        let x = r.x + u * r.w;
-        let y = mid_y - (db / 14.0) * (r.h * 0.44);
-        (x, y)
-    };
-
-    let pts: Vec<(f32, f32)> = (0..samples).map(|i| y_at_u(i as f32 / (samples - 1) as f32)).collect();
-
-    // soft layered fill under boosted/cut curve regions
-    if detailed {
-        let col_w = (r.w / (samples - 1) as f32) + 0.6;
-        for &(x, y) in &pts {
-            let dist = (y - mid_y).abs();
-            if dist > 0.6 {
-                p.scene.fill(Rect::new(x - col_w * 0.5, y.min(mid_y), col_w, dist), 0.0, color.with_alpha(0.08));
-            }
-        }
-    }
-
-    // continuous anti-aliased curve pass using feathered overlapping discs interpolated along steep slopes
-    let stroke_r = if detailed { 1.45 } else { 1.05 };
-    let feather = if detailed { 0.55 } else { 0.45 };
-    let draw_ribbon = |scene: &mut crate::gfx::Scene, radius: f32, blur: f32, col: Color| {
-        for pair in pts.windows(2) {
-            let ((x0, y0), (x1, y1)) = (pair[0], pair[1]);
-            let dist = ((x1 - x0).hypot(y1 - y0)).max(0.01);
-            let sub_steps = ((dist / 1.1).ceil() as usize).clamp(1, 8);
-            for s in 0..sub_steps {
-                let t = s as f32 / sub_steps as f32;
-                let cx = x0 + (x1 - x0) * t;
-                let cy = y0 + (y1 - y0) * t;
-                scene.soft(Rect::new(cx - radius, cy - radius, radius * 2.0, radius * 2.0), radius, blur, col);
-            }
-        }
-        if let Some(&(lx, ly)) = pts.last() {
-            scene.soft(Rect::new(lx - radius, ly - radius, radius * 2.0, radius * 2.0), radius, blur, col);
-        }
-    };
-
-    if detailed && eq.enabled {
-        draw_ribbon(p.scene, stroke_r * 2.4, 3.2, Color::WHITE.with_alpha(0.11));
-    }
-    draw_ribbon(p.scene, stroke_r, feather, color);
-
-    // crisp frequency band handle dots along the curve in the editor view
-    if detailed {
-        for freq in EQ_FREQS {
-            let (nx, ny) = y_at_u(eq_freq_u(freq));
-            if eq.enabled {
-                p.scene.fill(Rect::new(nx - 5.5, ny - 5.5, 11.0, 11.0), 5.5, Color::WHITE.with_alpha(0.16));
-                p.scene.fill(Rect::new(nx - 3.2, ny - 3.2, 6.4, 6.4), 3.2, Color::WHITE);
-            } else {
-                p.scene.fill(Rect::new(nx - 2.4, ny - 2.4, 4.8, 4.8), 2.4, Color::WHITE.with_alpha(0.32));
-            }
-        }
+        _ => super::audio_menu::render_menu(shell, ui),
     }
 }
 
@@ -1197,7 +795,7 @@ fn render_playback<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'
         set_pref(&mut shell.settings, &["playback", "autoplay"], json!(!autoplay));
         *dirty = true;
     }
-    let transition = transition_section(shell, ui, dirty);
+    let transition = super::transition::mixes(shell, ui, dirty);
 
     if f_norm {
         shell.settings.normalize_volume = !shell.settings.normalize_volume;
@@ -1236,48 +834,6 @@ fn render_playback<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'
         .child(transition)
         .child(section_title("Skipping & Recovery"))
         .child(card_group().child(r_sil).child(row_divider()).child(r_fail).child(row_divider()).child(r_to))
-}
-
-// gapless or crossfade, each a card with the phone's picture of how the songs meet, and the fade's length under it
-fn transition_section<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'a> {
-    let mode = pref_str(&shell.settings, &["playback", "transition"], "gapless").to_string();
-    let secs = pref_f32(&shell.settings, &["playback", "crossfadeSecs"], 6.0).clamp(1.0, 12.0);
-    let modes = [("gapless", "Gapless", 0.04), ("crossfade", "Crossfade", 0.18 + 0.62 * (secs - 1.0) / 11.0)];
-    let mut cards = row().w_full().gap(10.0);
-    for (i, (key, label, overlap)) in modes.iter().enumerate() {
-        let me = id_at("pb-transition", i);
-        if ui.clicked(me) && mode != *key {
-            set_pref(&mut shell.settings, &["playback", "transition"], json!(key));
-            *dirty = true;
-        }
-        let picked = mode == *key;
-        let h = hover(ui, me);
-        let lit = ui.flag(crate::ui::sub(me, 3), picked, 0.3);
-        let picture = transition_picture::picture(ui, me, *overlap, picked && *key == "crossfade").w_full().h(64.0);
-        cards = cards.child(
-            col()
-                .id(me)
-                .grow(1.0)
-                .min_w(0.0)
-                .p(14.0)
-                .gap(10.0)
-                .radius(24.0)
-                .bg(CARD_BG.lerp(Color::hex(0x2a2a2a), h.max(lit * 0.6)))
-                .stroke(1.5, Color::WHITE.with_alpha(0.5 * lit))
-                .child(picture)
-                .child(row().justify_between().align_center().child(text(*label, bold(14.0, TEXT))).child_if(picked, || icon("check", 15.0, TEXT))),
-        );
-    }
-    let mut block = col().w_full().gap(10.0).child(cards);
-    if mode == "crossfade" {
-        let (r_len, len_changed) = slider_row(ui, id("pb-xfade"), "Length", format!("{}s", secs.round() as i32), secs, 1.0, 12.0, 1.0);
-        if let Some(v) = len_changed {
-            set_pref(&mut shell.settings, &["playback", "crossfadeSecs"], json!(v));
-            *dirty = true;
-        }
-        block = block.child(card_group().child(r_len));
-    }
-    block
 }
 
 // now playing

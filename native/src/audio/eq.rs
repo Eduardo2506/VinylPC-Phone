@@ -102,12 +102,6 @@ impl Coeffs {
     }
 }
 
-// the total response of a whole setting, preamp included
-pub fn curve_db(settings: &EqSettings, freq: f32, rate: f32) -> f32 {
-    let bands: f32 = settings.bands.iter().filter_map(|b| Coeffs::design(b, rate)).map(|c| c.response_db(freq, rate)).sum();
-    bands + settings.preamp_db
-}
-
 // transposed direct form ii state for one channel of one filter
 #[derive(Clone, Copy, Default)]
 struct State {

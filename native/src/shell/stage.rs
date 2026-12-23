@@ -1,5 +1,5 @@
 use super::effect_pictures::{Beat, STAGE, STAGE_LINE};
-use super::effects::{card, chip, chips, fold, knob, link, note, options, panel, percent, slide, switch_row, FAINT, SOFT};
+use super::effects::{card, chip, chips, fold, knob, link, note, options, panel, percent, segments, slide, switch_row, FAINT, SOFT};
 use super::settings::back_button;
 use super::settings_prefs::set_pref;
 use super::stage_view::{draw, Look, View, COLORS, PITCH, YAW};
@@ -558,7 +558,7 @@ fn rooms_card<'a>(ui: &mut Ui, room: &mut Room) -> El<'a> {
 }
 
 fn room_card<'a>(ui: &mut Ui, room: &mut Room) -> El<'a> {
-    let (walls, chosen) = chips(ui, "stage-walls", &WALLS.map(|w| w.0), Some(room.walls));
+    let (walls, chosen) = segments(ui, "stage-walls", &WALLS.map(|w| w.0), room.walls);
     let [w, d, _] = room.metres();
     let (size, a) = slide(ui, knob("stage-size", "Size", format!("{w:.0} × {d:.0} m"), room.size, (0.0, 1.0), 0.01));
     let (amount, b) = slide(ui, knob("stage-amount", "Room sound", percent(room.amount), room.amount, (0.0, 1.0), 0.01));
@@ -578,7 +578,7 @@ fn output_card<'a>(ui: &mut Ui, settings: &mut AppSettings, heard: Option<(Strin
     if let Some((name, guess)) = heard {
         let chosen = chosen_output(settings, &name);
         let speaker = chosen.unwrap_or(guess);
-        let (kinds, pick) = chips(ui, "stage-kind", &["Headphones", "Speaker"], Some(usize::from(speaker)));
+        let (kinds, pick) = segments(ui, "stage-kind", &["Headphones", "Speaker"], usize::from(speaker));
         let playing = col().gap(3.0).px(6.0).child(text("Playing on", font(12.0, SOFT))).child(text_raw(name.clone(), font(17.0, Color::WHITE).lines(1)));
         let line = if chosen.is_none() { "Vinyl guessed this. If it's wrong, pick the right one." } else { "You picked this for this device." };
         body = body.child(playing).child(kinds).child(note(line).margin(0.0, 0.0, 0.0, 6.0));
@@ -587,7 +587,7 @@ fn output_card<'a>(ui: &mut Ui, settings: &mut AppSettings, heard: Option<(Strin
             *dirty = true;
         }
     }
-    let (modes, pick) = chips(ui, "stage-speakers", &SPEAKERS, Some(room.speakers));
+    let (modes, pick) = segments(ui, "stage-speakers", &SPEAKERS, room.speakers);
     room.speakers = pick.unwrap_or(room.speakers);
     body.child(title("On speakers")).child(modes).child(note("3D sound is made for two ears. On speakers, plain stereo keeps your layout as left and right.").margin(0.0, 0.0, 0.0, 6.0))
 }
