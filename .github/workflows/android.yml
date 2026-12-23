@@ -71,6 +71,7 @@ jobs:
             grep -E '^e: |error:|FAILED|What went wrong|OutOfMemory' -A2 build.txt | head -120
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          grep -E '^e: |error:|What went wrong|OutOfMemory' -A1 build.txt | grep -v '^--' | head -10 | sed 's/^/::error::/'
 
       - name: Show disk space
         if: always()
