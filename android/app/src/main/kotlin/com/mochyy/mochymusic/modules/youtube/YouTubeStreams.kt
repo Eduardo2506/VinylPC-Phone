@@ -20,6 +20,7 @@ import java.util.concurrent.TimeUnit
 
 internal object YouTubeStreams {
     private val clients = listOf(YouTubeClient.VISIONOS, YouTubeClient.IPADOS)
+    private const val SessionAttempts = 3
     private val stale = ConcurrentHashMap.newKeySet<String>()
     private val cache = ConcurrentHashMap<String, Pair<Long, BackendAudioStream>>()
 
@@ -46,20 +47,25 @@ internal object YouTubeStreams {
         }
         val reasons = mutableListOf<String>()
         for (client in clients) {
-            val response = ask(client, videoId, playlistId, reasons) ?: continue
-            val format = pick(response, quality, preferMp4)
-            if (format == null) {
-                reasons += "${client.clientName}: no playable stream found"
-                continue
+            val attempts = if (client.ownVisitorId) SessionAttempts else 1
+            for (attempt in 1..attempts) {
+                val response = ask(client, videoId, playlistId, reasons) ?: break
+                val format = pick(response, quality, preferMp4)
+                if (format == null) {
+                    reasons += "${client.clientName}: no playable stream found"
+                    break
+                }
+                if (servesWholeSong(format, client)) {
+                    val stream = describe(response, format, client)
+                    if (cache.size > 48) cache.clear()
+                    cache[key] = (now + (stream.expiresInSeconds - 300L).coerceAtLeast(60L) * 1000L) to stream
+                    return stream
+                }
+                if (attempt == attempts || YouTube.refreshVisitorData(client).isFailure) {
+                    reasons += "${client.clientName}: only serves the start of the song"
+                    break
+                }
             }
-            if (!servesWholeSong(format, client)) {
-                reasons += "${client.clientName}: only serves the start of the song"
-                continue
-            }
-            val stream = describe(response, format, client)
-            if (cache.size > 48) cache.clear()
-            cache[key] = (now + (stream.expiresInSeconds - 300L).coerceAtLeast(60L) * 1000L) to stream
-            return stream
         }
         throw IOException(reasons.firstOrNull() ?: "Couldn't play this song.")
     }
