@@ -3,7 +3,7 @@ $ErrorActionPreference='Stop'
 $kit=Split-Path $PSScriptRoot
 $sourceRoot=Split-Path $kit
 $root=Split-Path $sourceRoot
-if(!$Player){$Player="$root/native/target/release/mochy-native.exe"}
+if(!$Player){$Player="$root/native/target/release/vinyl.exe"}
 $playerPath=(Resolve-Path $Player).Path
 Push-Location $PSScriptRoot
 try{

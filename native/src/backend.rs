@@ -396,7 +396,7 @@ impl Backend {
         let library = Library::open(path.clone());
         #[cfg(windows)]
         if let Some(seed) = std::env::current_exe().ok()
-            .and_then(|exe| std::fs::read_to_string(exe.with_file_name("Mochy.locale")).ok())
+            .and_then(|exe| std::fs::read_to_string(exe.with_file_name("Vinyl.locale")).ok())
         {
             let mut settings = runtime.block_on(library.get_settings());
             let key = "/behavior/language";
@@ -2346,7 +2346,7 @@ async fn recommend(recommender: &Recommender, library: &Library, hide_explicit: 
 }
 
 async fn export_user_data(library: &Library, out: &mpsc::Sender<Reply>, wake: &Wake) {
-    let Some(file) = crate::system::save_file("Export Mochy backup", "mochy-backup.json", "JSON", &["json"]).await else { return };
+    let Some(file) = crate::system::save_file("Export Vinyl backup", "vinyl-backup.json", "JSON", &["json"]).await else { return };
     let msg = match library.export_json().await {
         Ok(json) => match std::fs::write(&file, json) {
             Ok(()) => "Exported your library and settings.".into(),
@@ -2360,7 +2360,7 @@ async fn export_user_data(library: &Library, out: &mpsc::Sender<Reply>, wake: &W
 }
 
 async fn import_user_data(library: &Library, out: &mpsc::Sender<Reply>, lib_out: &mpsc::Sender<LibraryReply>, wake: &Wake) {
-    let Some(file) = crate::system::pick_file("Import Mochy backup", "JSON", &["json"]).await else { return };
+    let Some(file) = crate::system::pick_file("Import Vinyl backup", "JSON", &["json"]).await else { return };
     let msg = match std::fs::read_to_string(&file) {
         Ok(raw) => match library.import_json(&raw).await {
             Ok(snap) => {
@@ -3020,7 +3020,7 @@ fn pick_mood_covers(items: &[YTItem]) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "requires the four Android ZIPs in MOCHY_THEME_FIXTURES and a writable MOCHY_THEME_TEST_DIR"]
+    #[ignore = "requires the four Android ZIPs in VINYL_THEME_FIXTURES and a writable VINYL_THEME_TEST_DIR"]
     fn install_android_theme_archives() {
         let fixtures = std::path::PathBuf::from(std::env::var_os("MOCHY_THEME_FIXTURES").expect("Android module fixture folder"));
         let output = std::path::PathBuf::from(std::env::var_os("MOCHY_THEME_TEST_DIR").expect("theme test profiles"));
@@ -3030,7 +3030,7 @@ mod tests {
             ("mahiru-ui.zip", "com.mahiru.music", 4, Some("Lora"), 2),
             ("spotify-style-v4_4_mochyymodule.zip", "spotify-style", 0, None, 0),
         ] {
-            let root = output.join(id).join("Mochy");
+            let root = output.join(id).join("Vinyl");
             let module = mochy_core::modules::install_file(&root, &fixtures.join(zip))
                 .unwrap_or_else(|error| panic!("{zip}: {error}"));
             assert!(module.theme.is_some(), "{zip}");

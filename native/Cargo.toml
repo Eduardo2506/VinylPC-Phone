@@ -4,14 +4,14 @@ version = "1.0.8"
 description = "Mochy Music, drawn natively on the gpu instead of in a webview"
 authors = ["Mochy"]
 edition = "2021"
-default-run = "mochy-native"
+default-run = "vinyl"
 
 [[bin]]
-name = "mochy-native"
+name = "vinyl"
 path = "src/main.rs"
 
 [[bin]]
-name = "mochy-mcp"
+name = "vinyl-mcp"
 path = "src/bin/mochy_mcp.rs"
 
 [dependencies]

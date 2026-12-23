@@ -1,14 +1,13 @@
 // the app's own updates, a quiet check at start, a popup when there's something newer, and the updates card in settings
 
 use super::alert::{Alert, AlertAction};
-use super::settings::{action_pill, card_group, light_badge, row_divider, section_title, toggle_row};
-use super::settings_prefs::{auto_update_check, pref_bool, set_pref};
+use super::settings::{card_group, light_badge, section_title};
+use super::settings_prefs::{auto_update_check, pref_bool};
 use super::Shell;
 use crate::backend::UpdateNews;
-use crate::theme::{bold, font, TEXT, TEXT_SECONDARY};
-use crate::ui::{col, id, row, text, El, Ui};
+use crate::theme::{bold, TEXT};
+use crate::ui::{col, row, text, El};
 use mochy_core::updater::{Prepared, Release};
-use serde_json::json;
 
 pub(crate) const VERSION: &str = env!("CARGO_PKG_VERSION");
 const SELF_UPDATE_OFF: bool = true;
@@ -41,7 +40,7 @@ impl Shell {
         if !self.update.started {
             self.update.started = true;
             mochy_core::updater::tidy();
-            if auto_update_check(&self.settings) {
+            if !SELF_UPDATE_OFF && auto_update_check(&self.settings) {
                 self.check_update(false);
             }
         }
@@ -53,8 +52,8 @@ impl Shell {
                 self.update.checking = false;
                 self.update.note = None;
                 let notes: String = release.notes.lines().filter(|l| !l.trim().is_empty()).take(4).collect::<Vec<_>>().join("\n");
-                let message = if notes.is_empty() { format!("Mochy {} is ready to download. You're on {VERSION}.", release.version) } else { notes };
-                self.alert = Some(Alert::news(format!("Mochy {} is here", release.version), message, vec![AlertAction::UpdateLater, AlertAction::InstallUpdate]));
+                let message = if notes.is_empty() { format!("Vinyl {} is ready to download. You're on {VERSION}.", release.version) } else { notes };
+                self.alert = Some(Alert::news(format!("Vinyl {} is here", release.version), message, vec![AlertAction::UpdateLater, AlertAction::InstallUpdate]));
                 self.update.available = Some(release);
             }
             UpdateNews::UpToDate { manual } => {
@@ -104,50 +103,20 @@ impl Shell {
             return;
         }
         self.update.progress = Some(0.0);
-        self.toast(format!("Downloading Mochy {}...", release.version));
+        self.toast(format!("Downloading Vinyl {}...", release.version));
         self.backend.download_update(release);
     }
 }
 
 // the updates card in settings, advanced
-pub(super) fn section<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'a> {
-    if ui.clicked(id("upd-check")) {
-        if shell.update.available.is_some() {
-            shell.install_update();
-        } else {
-            shell.check_update(true);
-        }
-    }
-    let auto = auto_update_check(&shell.settings);
-    let previews = pref_bool(&shell.settings, &["updates", "previews"], false);
-    let (r_auto, f_auto) = toggle_row(ui, id("upd-auto"), Some("update"), "Check automatically", auto);
-    let (r_prev, f_prev) = toggle_row(ui, id("upd-previews"), Some("flask"), "Include previews", previews);
-    if f_auto {
-        set_pref(&mut shell.settings, &["updates", "autoCheck"], json!(!auto));
-        *dirty = true;
-    }
-    if f_prev {
-        set_pref(&mut shell.settings, &["updates", "previews"], json!(!previews));
-        *dirty = true;
-    }
-    let state = &shell.update;
-    let (line, button) = match (&state.available, state.progress) {
-        (_, Some(p)) => (format!("Downloading... {}%", (p * 100.0).round() as i32), "Downloading"),
-        (Some(r), None) => (format!("Mochy {} is ready to download", r.version), "Update now"),
-        (None, None) if state.checking => ("Checking...".to_string(), "Checking"),
-        (None, None) => (state.note.clone().unwrap_or_else(|| format!("You're on version {VERSION}")), "Check now"),
-    };
+pub(super) fn section<'a>() -> El<'a> {
     let head = row()
         .w_full()
         .px(14.0)
         .py(12.0)
         .gap(12.0)
         .align_center()
-        .child(light_badge("mochy"))
-        .child(col().grow(1.0).min_w(0.0).gap(2.0).child(text(format!("Mochy {VERSION}"), bold(14.0, TEXT))).child(text(crate::i18n::tr((line).into()), font(12.5, TEXT_SECONDARY).lines(2))))
-        .child(action_pill(ui, id("upd-check"), button, false, shell.update.available.is_some()));
-    col()
-        .w_full()
-        .child(section_title("Updates"))
-        .child(card_group().child(head).child(row_divider()).child(r_auto).child(row_divider()).child(r_prev))
+        .child(light_badge("vinyl"))
+        .child(text(format!("Vinyl {VERSION}"), bold(14.0, TEXT)).grow(1.0).min_w(0.0));
+    col().w_full().child(section_title("Version")).child(card_group().child(head))
 }

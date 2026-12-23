@@ -43,14 +43,14 @@ make_dmg() {
 build_mac_intel() {
   echo "== macOS Intel (x86_64)"
   (cd native && cargo build --release) || return 1
-  ./scripts/package-macos.sh native/target/release/mochy-native "$VERSION" "$OUT" x86_64 || return 1
+  ./scripts/package-macos.sh native/target/release/vinyl "$VERSION" "$OUT" x86_64 || return 1
   make_dmg x86_64
 }
 
 build_mac_arm() {
   echo "== macOS Apple Silicon (arm64)"
   (cd native && cargo build --release --target aarch64-apple-darwin) || return 1
-  ./scripts/package-macos.sh native/target/aarch64-apple-darwin/release/mochy-native "$VERSION" "$OUT" arm64 || return 1
+  ./scripts/package-macos.sh native/target/aarch64-apple-darwin/release/vinyl "$VERSION" "$OUT" arm64 || return 1
   make_dmg arm64
   drop_target aarch64-apple-darwin
 }
@@ -60,7 +60,7 @@ build_windows() {
   local triple="$1" xwin_arch="$2" word="$3" short="$4" exe stage
   echo "== Windows $short ($word)"
   (cd native && cargo xwin build --release --target "$triple" --xwin-arch "$xwin_arch") || return 1
-  exe="native/target/$triple/release/mochy-native.exe"
+  exe="native/target/$triple/release/vinyl.exe"
   stage="$(mktemp -d)"
   cp "$exe" "$stage/Mochy.exe"
   rm -f "$OUT/Mochy-$VERSION-windows-$word.zip"

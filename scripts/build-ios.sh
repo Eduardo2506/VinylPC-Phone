@@ -43,8 +43,8 @@ fi
 
 export IPHONEOS_DEPLOYMENT_TARGET="$MIN_IOS"
 echo "Building Mochy for $TARGET ($PROFILE_DIR)..."
-(cd native && cargo build --bin mochy-native --target "$TARGET" ${PROFILE_FLAG[@]+"${PROFILE_FLAG[@]}"})
-BIN="native/target/$TARGET/$PROFILE_DIR/mochy-native"
+(cd native && cargo build --bin vinyl --target "$TARGET" ${PROFILE_FLAG[@]+"${PROFILE_FLAG[@]}"})
+BIN="native/target/$TARGET/$PROFILE_DIR/vinyl"
 
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT

@@ -2518,7 +2518,7 @@ impl LinkHub {
         let folder = match settings.shared_folders.first() {
             Some(first) => PathBuf::from(first),
             None => {
-                let made = dirs::audio_dir().or_else(|| dirs::home_dir().map(|h| h.join("Music"))).ok_or("Couldn't find a music folder on this computer.")?.join("Mochy");
+                let made = dirs::audio_dir().or_else(|| dirs::home_dir().map(|h| h.join("Music"))).ok_or("Couldn't find a music folder on this computer.")?.join("Vinyl");
                 settings.shared_folders.push(made.to_string_lossy().into_owned());
                 self.library.update_settings(settings).await?;
                 made

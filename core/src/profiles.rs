@@ -60,10 +60,44 @@ pub enum Check {
 
 // the folder every profile lives under, and the first one's data stays right here so nothing moves for people upgrading
 pub fn base_dir() -> PathBuf {
-    let folder = if std::env::var("MOCHY_TOUR_DIR").is_ok() { "Mochy-tour" } else { "Mochy" };
+    let folder = if std::env::var("MOCHY_TOUR_DIR").is_ok() { "Vinyl-tour" } else { "Vinyl" };
     // android has no shared data folder, so the app hands over its own private one
     let root = std::env::var_os("MOCHY_DATA_DIR").map(PathBuf::from).or_else(dirs::data_dir);
     root.unwrap_or_else(|| PathBuf::from(".")).join(folder)
+}
+
+pub fn bring_mochy_data() -> Result<bool, String> {
+    let here = base_dir();
+    let old = here.with_file_name("Mochy");
+    if here.join("Library.json").exists() || !old.join("Library.json").is_file() {
+        return Ok(false);
+    }
+    copy_data(&old, &here).map_err(|e| format!("Couldn't copy the Mochy library: {e}"))?;
+    Ok(true)
+}
+
+const NOT_COPIED: &[&str] = &["instance.addr", "instance.lock", "firewall-asked.txt", "mochy.log", "mochy.prev.log"];
+
+fn copy_data(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    let mut library = None;
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let (name, target) = (entry.file_name(), to.join(entry.file_name()));
+        if name == "Library.json" {
+            library = Some((entry.path(), target));
+        } else if entry.file_type()?.is_dir() {
+            copy_data(&entry.path(), &target)?;
+        } else if !target.exists() && !NOT_COPIED.iter().any(|skip| name == *skip) {
+            std::fs::copy(entry.path(), target)?;
+        }
+    }
+    if let Some((source, target)) = library {
+        let half = target.with_extension("copying");
+        std::fs::copy(source, &half)?;
+        std::fs::rename(half, target)?;
+    }
+    Ok(())
 }
 
 fn registry_path() -> PathBuf {
@@ -248,5 +282,20 @@ mod tests {
         assert_ne!(stored.hash, "123456");
         assert!(matches("123456", &stored));
         assert!(!matches("654321", &stored));
+    }
+
+    #[test]
+    fn copies_the_library_without_touching_the_old_one() {
+        let root = std::env::temp_dir().join(format!("vinyl-copy-{}", uuid::Uuid::new_v4()));
+        let (old, new) = (root.join("Mochy"), root.join("Vinyl"));
+        std::fs::create_dir_all(old.join("profiles").join("ana")).unwrap();
+        std::fs::write(old.join("Library.json"), "uno").unwrap();
+        std::fs::write(old.join("instance.lock"), "").unwrap();
+        std::fs::write(old.join("profiles").join("ana").join("Library.json"), "dos").unwrap();
+        copy_data(&old, &new).unwrap();
+        assert_eq!(std::fs::read_to_string(new.join("Library.json")).unwrap(), "uno");
+        assert_eq!(std::fs::read_to_string(new.join("profiles").join("ana").join("Library.json")).unwrap(), "dos");
+        assert!(!new.join("instance.lock").exists() && old.join("Library.json").exists());
+        let _ = std::fs::remove_dir_all(root);
     }
 }

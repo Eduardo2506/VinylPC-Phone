@@ -456,7 +456,7 @@ fn draw_splash(shell: &mut Shell, ui: &mut Ui, scene: &mut Scene, text_system: &
 
     let load_frac = if shell.onboarding.pinned { 0.68 } else { Curve::Ios.at((age / SPLASH_SECS).clamp(0.0, 1.0)) };
     let dots_n = ((time * 2.4) as usize) % 4;
-    let sub_label = format!("{}{}", crate::i18n::tr_str("loading mochy-desktop"), ".".repeat(if shell.onboarding.pinned { 0 } else { dots_n }));
+    let sub_label = format!("{}{}", crate::i18n::tr_str("loading vinyl"), ".".repeat(if shell.onboarding.pinned { 0 } else { dots_n }));
 
     let left_x = (full.w * 0.11).clamp(64.0, 150.0);
     let left_block = col()
@@ -466,7 +466,7 @@ fn draw_splash(shell: &mut Shell, ui: &mut Ui, scene: &mut Scene, text_system: &
                 .opacity(logo_a)
                 .offset(0.0, logo_y)
                 .margin(0.0, 0.0, 14.0, 0.0)
-                .child(icon("mochy", 72.0, Color::WHITE)),
+                .child(icon("vinyl", 72.0, Color::WHITE)),
         )
         .child(
             text("Hello, Stranger!", bold(42.0, TEXT).tracking(-0.03))
@@ -528,7 +528,7 @@ fn draw_first_time(shell: &mut Shell, ui: &mut Ui, scene: &mut Scene, text_syste
         .h_full()
         .justify_center()
         .pad(40.0, left_x, 48.0, left_x)
-        .child(div().opacity(logo_a).offset(0.0, logo_y).margin(0.0, 0.0, 26.0, 0.0).child(icon("mochy", 76.0, Color::WHITE)))
+        .child(div().opacity(logo_a).offset(0.0, logo_y).margin(0.0, 0.0, 26.0, 0.0).child(icon("vinyl", 76.0, Color::WHITE)))
         .child(text("Looks like it's the first time you are here!", bold(38.0, TEXT).tracking(-0.03)).opacity(h1_a).offset(0.0, h1_y))
         .child(
             text("have you ever used mochy on android phone?", font(21.0, Color::WHITE.with_alpha(0.76)))
@@ -637,7 +637,7 @@ fn phone_silhouette<'a>() -> El<'a> {
         .radius(16.0)
         .center()
         .bg(Color::hex(0xd8d8dc))
-        .child(icon("mochy", 22.0, Color::hex(0x1a1a1d)))
+        .child(icon("vinyl", 22.0, Color::hex(0x1a1a1d)))
 }
 
 fn modal_action_pill<'a>(ui: &mut Ui, me: crate::ui::Id, label: &'static str) -> El<'a> {
@@ -972,7 +972,7 @@ fn draw_importer(shell: &mut Shell, ui: &mut Ui, scene: &mut Scene, text_system:
     let (h_a, h_y) = stagger(age, 0.04, 0.55, 18.0, anim);
     let left_x = (full.w * 0.065).clamp(48.0, 92.0);
 
-    let crumb = breadcrumb(ui, &[("mochy onboarding", Some(id("ob-crumb-root"))), ("Importer", None)]);
+    let crumb = breadcrumb(ui, &[("vinyl onboarding", Some(id("ob-crumb-root"))), ("Importer", None)]);
 
     let top_cards = [
         (id_at("ob-imp-svc", 0), "music", "Spotify", "Import playlists", 0.12),
@@ -990,7 +990,7 @@ fn draw_importer(shell: &mut Shell, ui: &mut Ui, scene: &mut Scene, text_system:
         .child(importer_card(ui, top_cards[3], age, anim));
     let row3 = row()
         .gap(20.0)
-        .child(importer_card(ui, (id("ob-imp-backup"), "library", "Mochy Backup", "Import .json file", 0.38), age, anim))
+        .child(importer_card(ui, (id("ob-imp-backup"), "library", "Vinyl Backup", "Import .json file", 0.38), age, anim))
         .child(importer_card(ui, (id("ob-imp-phone"), "phone", "Android Phone", "Sync over Wi-Fi", 0.44), age, anim));
 
     let skip_id = id("ob-imp-skip");
@@ -1108,7 +1108,7 @@ fn draw_profile(shell: &mut Shell, ui: &mut Ui, scene: &mut Scene, text_system: 
     let crumb = breadcrumb(
         ui,
         &[
-            ("mochy onboarding", Some(id("ob-crumb-root"))),
+            ("vinyl onboarding", Some(id("ob-crumb-root"))),
             ("Importer", Some(id("ob-crumb-imp"))),
             ("Profile Creator", None),
         ],
@@ -1286,8 +1286,8 @@ fn draw_welcome(shell: &mut Shell, ui: &mut Ui, scene: &mut Scene, text_system: 
     let top_bar = row()
         .gap(12.0)
         .align_center()
-        .child(icon("mochy", 22.0, Color::WHITE.with_alpha(0.55)))
-        .child(text("welcome to mochy", font(13.0, Color::WHITE.with_alpha(0.55))));
+        .child(icon("vinyl", 22.0, Color::WHITE.with_alpha(0.55)))
+        .child(text("welcome to vinyl", font(13.0, Color::WHITE.with_alpha(0.55))));
 
     let left_col = col()
         .w(panel_base_x)
@@ -1312,7 +1312,7 @@ fn draw_welcome(shell: &mut Shell, ui: &mut Ui, scene: &mut Scene, text_system: 
 }
 
 fn breadcrumb<'a>(ui: &mut Ui, items: &[(&'static str, Option<crate::ui::Id>)]) -> El<'a> {
-    let mut r = row().gap(10.0).align_center().child(icon("mochy", 22.0, Color::WHITE.with_alpha(0.55)));
+    let mut r = row().gap(10.0).align_center().child(icon("vinyl", 22.0, Color::WHITE.with_alpha(0.55)));
     for (idx, (label, click_id)) in items.iter().enumerate() {
         if idx > 0 {
             r = r.child(text(">", font(13.0, Color::WHITE.with_alpha(0.36))));

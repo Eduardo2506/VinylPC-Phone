@@ -2,7 +2,7 @@ use super::{ImportList, ImportTrack};
 use crate::youtube::models::{ArtistRef, SongItem};
 
 pub const LIKED_NAME: &str = "Liked songs";
-const NOT_A_PLAYLIST: &str = "This file has no songs Mochy can read. Export it as CSV from TuneMyMusic or Exportify.";
+const NOT_A_PLAYLIST: &str = "This file has no songs Vinyl can read. Export it as CSV from TuneMyMusic or Exportify.";
 
 fn is_liked_name(name: &str) -> bool {
     matches!(header_key(name).as_str(), "liked" | "liked songs" | "canciones que te gustan" | "tus me gusta" | "titres likés" | "músicas curtidas")

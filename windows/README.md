@@ -7,7 +7,7 @@ This directory builds a per-user setup package for the native player. It does no
 Use PowerShell 7 on Windows x64 with the Rust MSVC toolchain, .NET Framework 4.8, and WebView2 Runtime. Run from the repository root.
 
 ~~~powershell
-cargo build --release --locked --manifest-path native/Cargo.toml --bin mochy-native
+cargo build --release --locked --manifest-path native/Cargo.toml --bin vinyl
 $setup = "windows/Mochy-Desktop-Installer-Kit/windows"
 & "$setup/build.ps1"
 & "$setup/Verify-R8.ps1" -Installer ./dist/Mochy-Desktop-Setup-x64.exe

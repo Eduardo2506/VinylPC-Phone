@@ -69,7 +69,7 @@ install_deps() {
 }
 
 install_app() {
-  local bin_src="native/target/release/mochy-native"
+  local bin_src="native/target/release/vinyl"
   local icon_src="native/assets/app-icons/icon.png"
   local bin_dir="$HOME/.local/bin"
   local apps_dir="$HOME/.local/share/applications"
@@ -129,5 +129,5 @@ cargo build --release --manifest-path native/Cargo.toml
 if [ "$INSTALL_APP" = true ]; then
   install_app
 else
-  echo "Built native/target/release/mochy-native"
+  echo "Built native/target/release/vinyl"
 fi
