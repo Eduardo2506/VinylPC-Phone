@@ -472,7 +472,6 @@ internal fun PacksNodeFace(
                                     showStatus = false,
                                 )
                             }
-                            AddMoreRow(onAddModules)
                         }
                     }
                 }

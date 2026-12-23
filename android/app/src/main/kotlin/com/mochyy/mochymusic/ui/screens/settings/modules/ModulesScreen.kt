@@ -137,25 +137,6 @@ fun ModulesScreen(navController: NavController, viewModel: ModulesViewModel = hi
                 leading = { Icon(painterResource(R.drawable.network_node), null, tint = Color.White, modifier = Modifier.size(34.dp)) },
                 onClick = { navController.navigate(appManagerRoute()) },
             )
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.Center) {
-                Row(
-                    Modifier
-                        .clip(CircleShape)
-                        .background(Color(0xFF232327))
-                        .clickable {
-                            overlay.showFindModulesSheet(
-                                viewModel = viewModel,
-                                onOpenSecurity = { navController.navigate(com.mochyy.mochymusic.ui.screens.settings.SecuritySettingsRoute) },
-                            ) { id -> navController.navigate(moduleRoute(id)) }
-                        }
-                        .padding(horizontal = 18.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("+", fontFamily = InterFontFamily, fontSize = 16.sp, color = Color.White)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.module_manager_add), fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Color.White)
-                }
-            }
         }
     }
 }

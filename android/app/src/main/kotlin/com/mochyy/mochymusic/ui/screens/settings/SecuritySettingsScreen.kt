@@ -49,7 +49,6 @@ fun SecuritySettingsScreen(navController: NavController) {
         SettingsSection(stringResource(R.string.security_section_lock), lockItems().matching(query))
         SettingsSection(stringResource(R.string.security_section_privacy), privacyItems().matching(query))
         SettingsSection(stringResource(R.string.security_section_network), networkItems().matching(query))
-        SettingsSection(stringResource(R.string.security_section_modules), moduleItems().matching(query))
         Spacer(Modifier.height(140.dp))
     }
 }
@@ -136,29 +135,3 @@ private fun networkItems(): List<SettingsItem> {
     )
 }
 
-// script modules signed by someone else stay blocked until the person types their way through two warnings, for a week or for good
-@Composable
-private fun moduleItems(): List<SettingsItem> {
-    val context = LocalContext.current
-    val overlay = LocalZoomOutOverlayState.current
-    val until by UnverifiedCode.allowedUntil(context).collectAsState()
-    val allowed = until > System.currentTimeMillis()
-    val endsOn = remember(until) { if (!allowed || until == UnverifiedCode.Forever) "" else DateUtils.formatDateTime(context, until, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME) }
-    return listOf(
-        switchItem(
-            key = "Allow untrusted script modules",
-            title = stringResource(R.string.security_allow_unverified),
-            icon = painterResource(R.drawable.puzzle),
-            checked = allowed,
-            // turning it on only sticks once both warnings have their yes, turning it off needs nothing
-            onCheckedChange = { on ->
-                if (on) overlay.showAllowUnverifiedSheet { forAWeek -> UnverifiedCode.allow(context, forAWeek) } else UnverifiedCode.turnOff(context)
-            },
-            description = when {
-                !allowed -> stringResource(R.string.security_allow_unverified_off)
-                until == UnverifiedCode.Forever -> stringResource(R.string.security_allow_unverified_on)
-                else -> stringResource(R.string.security_allow_unverified_until, endsOn)
-            },
-        ),
-    )
-}

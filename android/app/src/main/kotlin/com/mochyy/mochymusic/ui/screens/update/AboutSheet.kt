@@ -99,6 +99,7 @@ private data class LicenseEntry(
     val assetPath: String? = null,
 )
 
+private const val VinylNoticeAsset = "licenses/vinyl_notice.txt"
 private const val Gpl3Asset = "licenses/gpl-3.0.txt"
 private const val Gpl2Asset = "licenses/gpl-2.0.txt"
 private const val Lgpl21Asset = "licenses/lgpl-2.1.txt"
@@ -106,26 +107,13 @@ private const val Ofl11Asset = "licenses/ofl-1.1.txt"
 private const val ThirdPartyNoticesAsset = "licenses/third_party_notices.txt"
 private val LicenseParagraphSplit = Regex("\\r?\\n\\r?\\n")
 
-@Immutable
-private data class ContributorEntry(
-    val login: String,
-    val avatarUrl: String,
-    val profileUrl: String,
-)
-
 private val LeadDevs =
     listOf(
         LeadDevEntry(
-            name = "Roo",
-            githubUser = "realidkroo",
+            name = "Eduardo2506",
+            githubUser = "Eduardo2506",
             devSpaceIndex = 0,
-            fallbackAvatar = R.drawable.frame_51_3,
-        ),
-        LeadDevEntry(
-            name = "key",
-            githubUser = "realkeichi",
-            devSpaceIndex = 1,
-            fallbackAvatar = R.drawable.dev_keycii,
+            fallbackAvatar = R.drawable.ic_vinyl_module,
         ),
     )
 
@@ -215,228 +203,8 @@ private val MoreCredits =
         ),
     )
 
-private val Licenses =
-    listOf(
-        LicenseEntry(
-            tag = "GPL-3.0 · Offline",
-            title = "Mochy Music · GNU General Public License v3.0",
-            subtitle = "Free and open source software, full license bundled offline",
-            url = "$GithubRepoUrl/blob/main/LICENSE",
-            assetPath = Gpl3Asset,
-        ),
-        LicenseEntry(
-            tag = "Offline",
-            title = "Third-party notices & source links",
-            subtitle = "Bundled copyrights, MIT/ISC/BSD notices and upstream repos",
-            url = "$GithubRepoUrl/blob/main/app/src/main/assets/licenses/third_party_notices.txt",
-            assetPath = ThirdPartyNoticesAsset,
-        ),
-        LicenseEntry(
-            tag = "GPL-3.0",
-            title = "ViviMusic · GNU General Public License v3.0",
-            subtitle = "by vivizzz007 · base project this app was forked from",
-            url = "https://github.com/vivizzz007/vivi-music/blob/main/LICENSE",
-            assetPath = Gpl3Asset,
-        ),
-        LicenseEntry(
-            tag = "GPL-3.0",
-            title = "Metrolist · GNU General Public License v3.0",
-            subtitle = "by Mostafa Alagamy · base framework",
-            url = "https://github.com/mostafaalagamy/Metrolist/blob/main/LICENSE",
-            assetPath = Gpl3Asset,
-        ),
-        LicenseEntry(
-            tag = "GPL-3.0",
-            title = "SimpMusic · GNU General Public License v3.0",
-            subtitle = "by maxrave-dev · lyrics provider integration",
-            url = "https://github.com/maxrave-dev/SimpMusic/blob/dev/LICENSE",
-            assetPath = Gpl3Asset,
-        ),
-        LicenseEntry(
-            tag = "GPL-3.0",
-            title = "ArchiveTune · GNU General Public License v3.0",
-            subtitle = "by Rukamori · design and architectural inspiration",
-            url = "https://github.com/rukamori/ArchiveTune/blob/main/LICENSE",
-            assetPath = Gpl3Asset,
-        ),
-        LicenseEntry(
-            tag = "GPL-3.0",
-            title = "RiMusic · GNU General Public License v3.0",
-            subtitle = "by fast4x · InnerTube API wrapper",
-            url = "https://github.com/fast4x/RiMusic/blob/master/LICENSE",
-            assetPath = Gpl3Asset,
-        ),
-        LicenseEntry(
-            tag = "GPL-3.0+",
-            title = "NewPipeExtractor · GNU General Public License v3.0",
-            subtitle = "by TeamNewPipe · stream extraction library",
-            url = "https://github.com/TeamNewPipe/NewPipeExtractor/blob/dev/LICENSE",
-            assetPath = Gpl3Asset,
-        ),
-        LicenseEntry(
-            tag = "GPL-3.0",
-            title = "InnertubeX · GNU General Public License v3.0",
-            subtitle = "by MetrolistGroup · YouTube stream extraction library",
-            url = "https://github.com/MetrolistGroup/innertubex",
-            assetPath = Gpl3Asset,
-        ),
-        LicenseEntry(
-            tag = "GPL-3.0",
-            title = "Jellyfin Media3 FFmpeg · GNU General Public License v3.0",
-            subtitle = "by Jellyfin · prebuilt FFmpeg audio decoder and source scripts",
-            url = "https://github.com/jellyfin/jellyfin-androidx-media",
-            assetPath = Gpl3Asset,
-        ),
-        LicenseEntry(
-            tag = "GPL-3.0",
-            title = "JDSP4Linux · GNU General Public License v3.0",
-            subtitle = "by Tim Schneeberger · the libjamesdsp Liveprog runs from",
-            url = "https://github.com/Audio4Linux/JDSP4Linux/blob/master/LICENSE",
-            assetPath = Gpl3Asset,
-        ),
-        LicenseEntry(
-            tag = "GPL-2.0",
-            title = "libjamesdsp · GNU General Public License v2.0",
-            subtitle = "by James Fung · EEL2 extensions from JDSP4Linux subtree",
-            url = "https://github.com/james34602/JamesDSPManager",
-            assetPath = Gpl2Asset,
-        ),
-        LicenseEntry(
-            tag = "zlib",
-            title = "EEL2 · zlib-style license",
-            subtitle = "by Cockos & Nullsoft · the script language Liveprog runs",
-            url = "https://github.com/justinfrankel/WDL",
-            assetPath = ThirdPartyNoticesAsset,
-        ),
-        LicenseEntry(
-            tag = "MIT",
-            title = "sndfilter · MIT License",
-            subtitle = "by Sean Connelly · Progenitor 2 reverb",
-            url = "https://github.com/voidqk/sndfilter/blob/master/LICENSE",
-            assetPath = ThirdPartyNoticesAsset,
-        ),
-        LicenseEntry(
-            tag = "MIT",
-            title = "LRCLIB · MIT License",
-            subtitle = "by tranxuanthang · synchronized lyrics database",
-            url = "https://github.com/tranxuanthang/lrclib/blob/main/LICENSE",
-        ),
-        LicenseEntry(
-            tag = "GPL-3.0",
-            title = "Tryptify · GNU General Public License v3.0",
-            subtitle = "by tryptz · mixer, FX chain, decay graph & USB DAC inspiration",
-            url = "https://github.com/tryptz/Tryptify/blob/main/LICENSE",
-            assetPath = Gpl3Asset,
-        ),
-        LicenseEntry(
-            tag = "LGPL-2.1+",
-            title = "libusb · GNU Lesser General Public License v2.1",
-            subtitle = "by libusb · optional USB DAC transport (conveyed under GPL-3.0)",
-            url = "https://github.com/libusb/libusb/blob/master/COPYING",
-            assetPath = Lgpl21Asset,
-        ),
-        LicenseEntry(
-            tag = "BSD-3-Clause",
-            title = "libFLAC · BSD 3-Clause License",
-            subtitle = "by Josh Coalson & the Xiph.Org Foundation · Audio Pass native FLAC decoder",
-            url = "https://github.com/xiph/flac/blob/master/COPYING.Xiph",
-            assetPath = ThirdPartyNoticesAsset,
-        ),
-        LicenseEntry(
-            tag = "Unlicense / MIT / ISC",
-            title = "yt-dlp/ejs, astring & meriyah",
-            subtitle = "bundled YouTube JS challenge solver libraries",
-            url = "https://github.com/yt-dlp/ejs",
-            assetPath = ThirdPartyNoticesAsset,
-        ),
-        LicenseEntry(
-            tag = "OFL-1.1",
-            title = "Inter & BBH Bartle · SIL Open Font License 1.1",
-            subtitle = "bundled app fonts by The Inter Project & Studio DRAMA",
-            url = "https://openfontlicense.org",
-            assetPath = Ofl11Asset,
-        ),
-        LicenseEntry(
-            tag = "Attribution",
-            title = "MIT KEMAR HRTF · MIT Media Laboratory",
-            subtitle = "by Bill Gardner & Keith Martin · 3D Sims ear measurements",
-            url = "https://sound.media.mit.edu/resources/KEMAR.html",
-            assetPath = ThirdPartyNoticesAsset,
-        ),
-        LicenseEntry(
-            tag = "MIT",
-            title = "AutoEq · MIT License",
-            subtitle = "by Jaakko Pasanen · headphone correction profiles",
-            url = "https://github.com/jaakkopasanen/AutoEq/blob/master/LICENSE",
-        ),
-    )
-
-//  this guy promote the app
-private val ExtraContributors =
-    listOf(
-        ContributorEntry(
-            login = "swtstvn",
-            avatarUrl = githubAvatarUrl("swtstvn"),
-            profileUrl = "https://github.com/swtstvn",
-        ),
-    )
-
-private val FallbackContributors =
-    listOf(
-        ContributorEntry(
-            login = "realidkroo",
-            avatarUrl = githubAvatarUrl("realidkroo"),
-            profileUrl = "https://github.com/realidkroo",
-        ),
-        ContributorEntry(
-            login = "realkeichi",
-            avatarUrl = githubAvatarUrl("realkeichi"),
-            profileUrl = "https://github.com/realkeichi",
-        ),
-    ) + ExtraContributors
-
-// kept in memory for the session so reopening the about sheet never hits github twice
-@Volatile
-private var cachedContributors: List<ContributorEntry>? = null
-
 // github redirects username.png straight to the user's current avatar without counting against the api rate limit
 private fun githubAvatarUrl(githubUser: String): String = "https://github.com/$githubUser.png?size=160"
-
-private suspend fun fetchContributors(): List<ContributorEntry> {
-    cachedContributors?.let { return it }
-    return withContext(Dispatchers.IO) {
-        runCatching {
-            val url = URL("https://api.github.com/repos/$GithubOwner/$GithubRepo/contributors?per_page=30")
-            val conn =
-                (url.openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 8_000
-                    readTimeout = 8_000
-                    setRequestProperty("Accept", "application/vnd.github+json")
-                    setRequestProperty("User-Agent", "mochy-android")
-                }
-            try {
-                val arr = JSONArray(conn.inputStream.bufferedReader().use { it.readText() })
-                buildList {
-                    for (i in 0 until arr.length()) {
-                        val obj = arr.getJSONObject(i)
-                        val type = obj.optString("type", "User")
-                        if (type.equals("Bot", ignoreCase = true)) continue
-                        val login = obj.optString("login").takeIf { it.isNotBlank() } ?: continue
-                        if (login.endsWith("[bot]", ignoreCase = true)) continue
-                        val avatar = obj.optString("avatar_url").ifBlank { githubAvatarUrl(login) }
-                        val html = obj.optString("html_url").ifBlank { "https://github.com/$login" }
-                        add(ContributorEntry(login = login, avatarUrl = avatar, profileUrl = html))
-                    }
-                }.ifEmpty { FallbackContributors }
-                    .plus(ExtraContributors)
-                    .distinctBy { it.login.lowercase() }
-                    .also { cachedContributors = it }
-            } finally {
-                conn.disconnect()
-            }
-        }.getOrDefault(FallbackContributors)
-    }
-}
 
 fun PopupSheetState.showAboutSheet(onOpenDevSpace: (Int) -> Unit = {}) {
     val popup = this
@@ -452,22 +220,14 @@ private fun PopupSheetState.showCreditsSheet() {
     }
 }
 
-private fun PopupSheetState.showLicenseSheet() {
-    val popup = this
-    show(buttonBar = { SheetPrimaryButton(text = stringResource(R.string.done), onClick = popup::dismiss) }) {
-        LicenseSheetContent(popup = popup)
-    }
-}
-
 private fun PopupSheetState.showLicenseTextSheet(
     tag: String,
     title: String,
-    assetPath: String,
-    url: String? = null,
+    assetPaths: List<String>,
 ) {
     val popup = this
     show(buttonBar = { SheetPrimaryButton(text = stringResource(R.string.done), onClick = popup::dismiss) }) {
-        LicenseTextSheetContent(tag = tag, title = title, assetPath = assetPath, url = url)
+        LicenseTextSheetContent(tag = tag, title = title, assetPaths = assetPaths)
     }
 }
 
@@ -480,12 +240,6 @@ private fun ColumnScope.AboutSheetContent(
     val installed = shortVersion(BuildConfig.VERSION_NAME)
     val scrollState = rememberScrollState()
     val ringScrollRangePx = with(LocalDensity.current) { 180.dp.toPx() }
-    var contributors by remember { mutableStateOf(cachedContributors ?: FallbackContributors) }
-
-    LaunchedEffect(Unit) {
-        contributors = fetchContributors()
-    }
-
     // the page starts under the sheet's handle now, so the ring and the first row sit that much lower
     val room = sheetHandleRoom()
     Box(Modifier.fillMaxWidth()) {
@@ -583,10 +337,6 @@ private fun ColumnScope.AboutSheetContent(
                     text = stringResource(R.string.supplemental_support_star),
                     onClick = { context.openUrl(VinylRepoUrl) },
                 )
-                AboutPillRow(
-                    text = stringResource(R.string.about_github),
-                    onClick = { context.openUrl(GithubRepoUrl) },
-                )
             }
 
             Spacer(Modifier.height(18.dp))
@@ -649,7 +399,7 @@ private fun ColumnScope.AboutSheetContent(
                     tag = "GPL-3.0",
                     title = offlineGplTitle,
                     subtitle = stringResource(R.string.about_license_offline_subtitle),
-                    url = "$GithubRepoUrl/blob/main/LICENSE",
+                    url = "$VinylRepoUrl/blob/main/LICENSE",
                     assetPath = Gpl3Asset,
                 )
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -659,38 +409,12 @@ private fun ColumnScope.AboutSheetContent(
                         popup.showLicenseTextSheet(
                             tag = offlineGplEntry.tag,
                             title = offlineGplTitle,
-                            assetPath = Gpl3Asset,
-                            url = offlineGplEntry.url,
+                            assetPaths = listOf(VinylNoticeAsset, Gpl3Asset, ThirdPartyNoticesAsset, Ofl11Asset),
                         )
                     },
                 )
-                AboutCardButton(
-                    text = stringResource(R.string.about_more_license),
-                    onClick = { popup.showLicenseSheet() },
-                )
             }
 
-            Spacer(Modifier.height(18.dp))
-            SectionHeader(stringResource(R.string.about_cool_contributors))
-            Spacer(Modifier.height(8.dp))
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(MenuRowSurface)
-                        .padding(vertical = 6.dp),
-            ) {
-                contributors.forEach { contributor ->
-                    PersonRow(
-                        name = contributor.login,
-                        subtitle = null,
-                        avatarUrl = contributor.avatarUrl,
-                        showArrow = false,
-                        onClick = { context.openUrl(contributor.profileUrl) },
-                    )
-                }
-            }
             Spacer(Modifier.height(8.dp))
         }
     }
@@ -738,66 +462,21 @@ private fun ColumnScope.CreditsSheetContent() {
 }
 
 @Composable
-private fun ColumnScope.LicenseSheetContent(popup: PopupSheetState) {
-    val context = LocalContext.current
-    Column(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(top = sheetHandleRoom()),
-    ) {
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = stringResource(R.string.about_license),
-            fontSize = 36.sp,
-            lineHeight = 38.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = (-1.4).sp,
-        )
-        Spacer(Modifier.height(16.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Licenses.forEach { entry ->
-                LicenseCard(
-                    entry = entry,
-                    onClick = {
-                        val asset = entry.assetPath
-                        if (asset != null) {
-                            popup.showLicenseTextSheet(
-                                tag = entry.tag,
-                                title = entry.title,
-                                assetPath = asset,
-                                url = entry.url,
-                            )
-                        } else {
-                            context.openUrl(entry.url)
-                        }
-                    },
-                )
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-    }
-}
-
-// reads a bundled license from assets off the main thread and splits paragraphs so long texts scroll smoothly
-@Composable
 private fun ColumnScope.LicenseTextSheetContent(
     tag: String,
     title: String,
-    assetPath: String,
-    url: String?,
+    assetPaths: List<String>,
 ) {
     val context = LocalContext.current
-    var paragraphs by remember(assetPath) { mutableStateOf<List<String>?>(null) }
-    var failed by remember(assetPath) { mutableStateOf(false) }
+    var paragraphs by remember(assetPaths) { mutableStateOf<List<String>?>(null) }
+    var failed by remember(assetPaths) { mutableStateOf(false) }
 
-    LaunchedEffect(assetPath) {
+    LaunchedEffect(assetPaths) {
         failed = false
         val loaded =
             withContext(Dispatchers.IO) {
                 runCatching {
-                    context.assets.open(assetPath).bufferedReader().use { it.readText() }
+                    assetPaths.joinToString("\n\n") { path -> context.assets.open(path).bufferedReader().use { it.readText() } }
                         .trim()
                         .split(LicenseParagraphSplit)
                         .filter { it.isNotBlank() }
@@ -833,13 +512,6 @@ private fun ColumnScope.LicenseTextSheetContent(
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.8).sp,
                 )
-                if (!url.isNullOrBlank()) {
-                    Spacer(Modifier.height(14.dp))
-                    AboutPillRow(
-                        text = stringResource(R.string.about_license_open_online),
-                        onClick = { context.openUrl(url) },
-                    )
-                }
                 Spacer(Modifier.height(8.dp))
             }
         }
