@@ -12,16 +12,25 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import timber.log.Timber
 import java.io.File
 import java.io.IOException
+import java.net.ConnectException
+import java.net.UnknownHostException
 import java.security.MessageDigest
+
+class ImportedSongException(message: String, cause: Throwable? = null) : IOException(message, cause)
 
 object ImportedSongs {
     private const val Prefix = "import:"
     private const val FileName = "import_links.json"
+    private const val OrderFileName = "import_order.txt"
+    private const val PlayBudgetMs = 8_000L
+    private const val RetryAfterMs = 2_000L
+    private const val Turn = 5
     private const val StepMs = 2_500L
     private const val FirstRestMs = 60_000L
     private const val LongestRestMs = 15 * 60_000L
@@ -31,6 +40,7 @@ object ImportedSongs {
     private val lock = Any()
     private var links: HashMap<String, SongItem>? = null
     private var linking: Job? = null
+    private val newLists = mutableListOf<List<String>>()
 
     fun isPlaceholder(id: String): Boolean = id.startsWith(Prefix)
 
@@ -43,17 +53,57 @@ object ImportedSongs {
     )
 
     suspend fun onlineId(context: Context, id: String): String {
-        val song = linked(context, id) ?: find(context, id)
-        return song?.id ?: throw IOException(context.getString(R.string.import_song_not_found))
+        linked(context, id)?.let { return it.id }
+        val found = try {
+            withTimeoutOrNull(PlayBudgetMs) {
+                try {
+                    Found(find(context, id))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    delay(RetryAfterMs)
+                    Found(find(context, id))
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: ConnectException) {
+            throw e
+        } catch (e: UnknownHostException) {
+            throw e
+        } catch (e: Exception) {
+            throw ImportedSongException(context.getString(R.string.import_song_try_again), e)
+        } ?: throw ImportedSongException(context.getString(R.string.import_song_try_again))
+        return found.song?.id ?: throw ImportedSongException(context.getString(R.string.import_song_not_found))
     }
 
     fun publicId(id: String): String? = if (isPlaceholder(id)) linked(App.appContext(), id)?.id else id
 
     fun start(context: Context) {
         synchronized(lock) {
-            if (linking?.isActive == true) return
+            linking?.cancel()
             linking = ImportedVersions.scope.launch { linkAll(context) }
         }
+    }
+
+    fun lineUp(ids: List<String>) {
+        val waiting = ids.filter(::isPlaceholder)
+        if (waiting.isNotEmpty()) synchronized(lock) { newLists += waiting }
+    }
+
+    internal fun takeTurns(lists: List<List<String>>): List<String> {
+        val longest = lists.maxOfOrNull { it.size } ?: return emptyList()
+        return (0 until longest step Turn).flatMap { from -> lists.flatMap { it.drop(from).take(Turn) } }.distinct()
+    }
+
+    private fun linkingOrder(context: Context): List<String> = synchronized(lock) {
+        val file = File(context.filesDir, OrderFileName)
+        val earlier = runCatching { file.readLines() }.getOrDefault(emptyList())
+        val pending = ImportMatches.get(context).withPrefix(Prefix).map { it.songId }.toSet()
+        val order = (takeTurns(newLists) + earlier + pending).distinct().filter { it in pending }
+        newLists.clear()
+        runCatching { file.writeText(order.joinToString("\n")) }
+        order
     }
 
     suspend fun applyLinks(context: Context, database: MusicDatabase) {
@@ -75,11 +125,11 @@ object ImportedSongs {
 
     private suspend fun linkAll(context: Context) {
         var rest = FirstRestMs
-        for (match in ImportMatches.get(context).withPrefix(Prefix)) {
+        for (id in linkingOrder(context)) {
             var asked = false
-            while (!asked && linked(context, match.songId) == null) {
+            while (!asked && linked(context, id) == null) {
                 try {
-                    find(context, match.songId)
+                    find(context, id)
                     asked = true
                     rest = FirstRestMs
                     delay(StepMs)
@@ -92,6 +142,8 @@ object ImportedSongs {
             }
         }
     }
+
+    private class Found(val song: SongItem?)
 
     private suspend fun find(context: Context, id: String): SongItem? = searching.withLock {
         linked(context, id)?.let { return@withLock it }

@@ -8,4 +8,5 @@
     <string name="essentials_vinyl_note">YouTube Music, 9 lyrics sources, covers, animated covers and song info.</string>
     <string name="essentials_vinyl_off">Without it, Vinyl only plays the music saved on your phone.</string>
     <string name="import_song_not_found">This song isn\'t on YouTube Music</string>
+    <string name="import_song_try_again">Couldn\'t load this song. Tap play to try again</string>
 </resources>

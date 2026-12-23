@@ -8,4 +8,5 @@
     <string name="essentials_vinyl_note">YouTube Music, 9 fuentes de letras, portadas, portadas animadas e información de canciones.</string>
     <string name="essentials_vinyl_off">Sin este paquete, Vinyl solo reproduce la música guardada en tu celular.</string>
     <string name="import_song_not_found">Esta canción no está en YouTube Music</string>
+    <string name="import_song_try_again">No se pudo cargar esta canción. Toca play para reintentar</string>
 </resources>
