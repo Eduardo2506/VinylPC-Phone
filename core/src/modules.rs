@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 const ASK_TIMEOUT: Duration = Duration::from_secs(10);
-const PUBLIC_CATALOG: &str = "https://raw.githubusercontent.com/realidkroo/Mochy-Music/main/modules/catalog.json";
+const OWN_CATALOG: &[u8] = br#"{"modules": []}"#;
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct CatalogEntry {
@@ -23,19 +23,8 @@ pub struct CatalogEntry {
     pub author: Option<String>,
 }
 
-pub async fn catalog(http: &reqwest::Client) -> Result<Vec<CatalogEntry>, String> {
-    const LIMIT: usize = 256 * 1024;
-    let no_connection = "Couldn't load the module catalog. Check your connection and try again.";
-    let mut response = http.get(PUBLIC_CATALOG).timeout(ASK_TIMEOUT).send().await.map_err(|_| no_connection)?
-        .error_for_status().map_err(|_| no_connection)?;
-    let mut bytes = Vec::new();
-    while let Some(chunk) = response.chunk().await.map_err(|_| no_connection)? {
-        if bytes.len() + chunk.len() > LIMIT {
-            return Err("Couldn't read the module catalog.".into());
-        }
-        bytes.extend_from_slice(&chunk);
-    }
-    parse_catalog(&bytes)
+pub async fn catalog(_http: &reqwest::Client) -> Result<Vec<CatalogEntry>, String> {
+    parse_catalog(OWN_CATALOG)
 }
 
 fn parse_catalog(bytes: &[u8]) -> Result<Vec<CatalogEntry>, String> {

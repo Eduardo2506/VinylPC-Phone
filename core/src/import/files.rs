@@ -41,7 +41,7 @@ fn read_zip(bytes: &[u8]) -> Result<Vec<ImportList>, String> {
         .flatten()
         .collect();
     if lists.is_empty() {
-        return Err("This ZIP has no playlists Mochy can read.".into());
+        return Err("This ZIP has no playlists Vinyl can read.".into());
     }
     Ok(lists)
 }

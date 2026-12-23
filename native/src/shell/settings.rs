@@ -1553,7 +1553,7 @@ fn tray_rows<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool, group: El<'a>
     } else if top_bar {
         ("Installed. Log out and back in once so GNOME can load it.", Color::hex(0xfbbf24))
     } else {
-        ("Shows Mochy, Previous, Play/Pause and Next in the top bar", TEXT_SECONDARY)
+        ("Shows Vinyl, Previous, Play/Pause and Next in the top bar", TEXT_SECONDARY)
     };
     let (r_bar, f_bar) = toggle_row_note(ui, id("bh-topbar"), Some("play"), "Show playback buttons in top bar (GNOME)", note, top_bar);
     if f_bar {
@@ -1988,7 +1988,7 @@ fn render_advanced<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool, reset_d
     if ui.clicked(id("adv-reset")) {
         *reset_defaults = true;
     }
-    let updates = super::update::section(shell, ui, dirty);
+    let updates = super::update::section();
 
     col()
         .w_full()
@@ -2022,7 +2022,7 @@ fn render_experimental<'a>(shell: &mut Shell, ui: &mut Ui) -> El<'a> {
         .gap(13.0)
         .radius(20.0)
         .align_center()
-        .child(light_badge("mochy"))
+        .child(light_badge("vinyl"))
         .child(text("First-user onboarding", bold(14.0, TEXT)).grow(1.0).min_w(0.0))
         .child(action_pill(ui, id("exp-onboarding"), "Launch", false, true));
 

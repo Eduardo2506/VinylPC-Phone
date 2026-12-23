@@ -100,7 +100,7 @@
           '';
 
           postInstall = ''
-            mv "$out/bin/mochy-native" "$out/bin/mochy"
+            mv "$out/bin/vinyl" "$out/bin/mochy"
           ''
           + lib.optionalString stdenv.hostPlatform.isLinux ''
             install -Dm644 native/assets/app-icons/32x32.png \

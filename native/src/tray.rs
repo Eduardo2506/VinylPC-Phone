@@ -9,7 +9,7 @@ use ksni::menu::{MenuItem, StandardItem};
 use ksni::{Category, Icon, Status, ToolTip, Tray, TrayMethods};
 use tokio::sync::{mpsc, watch};
 
-const MOCHY_TRAY_SVG: &str = include_str!("../assets/icons/mochy.svg");
+const MOCHY_TRAY_SVG: &str = include_str!("../assets/icons/vinyl.svg");
 
 static TRAY_ICONS: LazyLock<Vec<Icon>> = LazyLock::new(decode_tray_icons);
 
@@ -99,7 +99,7 @@ impl Tray for MochyTray {
     }
 
     fn title(&self) -> String {
-        "Mochy".into()
+        "Vinyl".into()
     }
 
     fn status(&self) -> Status {
@@ -118,7 +118,7 @@ impl Tray for MochyTray {
         ToolTip {
             icon_name: String::new(),
             icon_pixmap: TRAY_ICONS.clone(),
-            title: "Mochy".into(),
+            title: "Vinyl".into(),
             description: format_tooltip(&self.snapshot),
         }
     }
@@ -161,9 +161,9 @@ impl Tray for MochyTray {
         }
 
         let (vis_label, vis_icon, hide_action) = if self.snapshot.window_visible {
-            ("Hide Mochy", "view-conceal-symbolic", true)
+            ("Hide Vinyl", "view-conceal-symbolic", true)
         } else {
-            ("Show Mochy", "view-restore-symbolic", false)
+            ("Show Vinyl", "view-restore-symbolic", false)
         };
         items.push(
             StandardItem {
@@ -329,7 +329,7 @@ fn format_tooltip(snapshot: &TraySnapshot) -> String {
     if snapshot.has_track && !snapshot.track_label.is_empty() {
         snapshot.track_label.clone()
     } else {
-        "Mochy Music".into()
+        "Vinyl".into()
     }
 }
 
@@ -379,7 +379,7 @@ mod tests {
     #[test]
     fn tooltip_falls_back_when_stopped() {
         let snap = TraySnapshot::default();
-        assert_eq!(format_tooltip(&snap), "Mochy Music");
+        assert_eq!(format_tooltip(&snap), "Vinyl");
         let playing = TraySnapshot {
             has_track: true,
             track_label: "Bairan — Banjaare".into(),
@@ -408,8 +408,8 @@ mod tests {
             Some(MenuItem::Standard(item)) => item.label,
             _ => panic!("expected first item to be standard menu item"),
         };
-        assert_eq!(label(tray.menu()), "Hide Mochy");
+        assert_eq!(label(tray.menu()), "Hide Vinyl");
         tray.snapshot.window_visible = false;
-        assert_eq!(label(tray.menu()), "Show Mochy");
+        assert_eq!(label(tray.menu()), "Show Vinyl");
     }
 }

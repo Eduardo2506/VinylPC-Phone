@@ -84,7 +84,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          $exe = "native/target/${{ matrix.target }}/release/mochy-native.exe"
+          $exe = "native/target/${{ matrix.target }}/release/vinyl.exe"
           Copy-Item -Path $exe -Destination dist/Mochy.exe -Force
           Compress-Archive -Path dist/Mochy.exe -DestinationPath "dist/Mochy-$($env:VERSION)-windows-${{ matrix.word }}.zip" -Force
           Copy-Item -Path $exe -Destination "dist/Mochy-$($env:VERSION)-${{ matrix.short }}.exe" -Force
@@ -149,17 +149,17 @@ jobs:
         shell: bash
         run: |
           chmod +x scripts/package-macos.sh
-          ./scripts/package-macos.sh native/target/x86_64-apple-darwin/release/mochy-native "$VERSION" dist x86_64
+          ./scripts/package-macos.sh native/target/x86_64-apple-darwin/release/vinyl "$VERSION" dist x86_64
           suffixes="x86_64"
 
           if [ "$INTEL_ONLY" != "true" ]; then
             mkdir -p dist/universal
             lipo -create \
-              native/target/aarch64-apple-darwin/release/mochy-native \
-              native/target/x86_64-apple-darwin/release/mochy-native \
-              -output dist/universal/mochy-native
-            ./scripts/package-macos.sh native/target/aarch64-apple-darwin/release/mochy-native "$VERSION" dist arm64
-            ./scripts/package-macos.sh dist/universal/mochy-native "$VERSION" dist universal
+              native/target/aarch64-apple-darwin/release/vinyl \
+              native/target/x86_64-apple-darwin/release/vinyl \
+              -output dist/universal/vinyl
+            ./scripts/package-macos.sh native/target/aarch64-apple-darwin/release/vinyl "$VERSION" dist arm64
+            ./scripts/package-macos.sh dist/universal/vinyl "$VERSION" dist universal
             suffixes="arm64 x86_64 universal"
           fi
 
@@ -234,7 +234,7 @@ jobs:
         run: |
           pkg_dir="dist/Mochy-${VERSION}-linux-x64"
           mkdir -p "$pkg_dir"
-          cp native/target/release/mochy-native "$pkg_dir/mochy"
+          cp native/target/release/vinyl "$pkg_dir/mochy"
           chmod +x "$pkg_dir/mochy"
           cp native/assets/app-icons/icon.png "$pkg_dir/mochy.png"
 

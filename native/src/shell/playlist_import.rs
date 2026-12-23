@@ -307,9 +307,9 @@ pub(super) fn draw(shell: &mut Shell, ui: &mut Ui, scene: &mut Scene, text_syste
             .child(text("Bring everything from Spotify", bold(15.0, TEXT)))
             .child(step("1", "Sign in with Spotify on the page that opened in your browser."))
             .child(step("2", "Press Export All, at the top right of the table."))
-            .child(step("3", "That's it. Mochy finds the download and shows your playlists here."))
+            .child(step("3", "That's it. Vinyl finds the download and shows your playlists here."))
             .child(text("Waiting for the download…", font(12.5, TEXT_SECONDARY)))
-            .child(text("Exportify is a separate website, not part of Mochy. It asks Spotify for read access.", font(12.0, TEXT_TERTIARY)))
+            .child(text("Exportify is a separate website, not part of Vinyl. It asks Spotify for read access.", font(12.0, TEXT_TERTIARY)))
             .child(div().grow(1.0))
             .child(actions.child(button(ui, id("pi-back"), "Cancel", false, true)).child(button(ui, id("pi-file"), "Choose files", false, true)).child(button(ui, id("pi-page"), "Open page", true, true))),
         Stage::Ready(lists, off) => {

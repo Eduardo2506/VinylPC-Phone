@@ -14,7 +14,7 @@ use super::{estimated_position_secs, MprisCommand, MprisLoop, MprisPlayback, Mpr
 
 const MPRIS_BUS_NAME: &str = "org.mpris.MediaPlayer2.mochy";
 const MPRIS_OBJECT_PATH: &str = "/org/mpris/MediaPlayer2";
-const TRACK_PATH_PREFIX: &str = "/org/mochy/Mochy/track/";
+const TRACK_PATH_PREFIX: &str = "/org/mochy/Vinyl/track/";
 
 impl MprisPlayback {
     pub fn as_str(self) -> &'static str {
@@ -149,7 +149,7 @@ impl RootInterface {
 
     #[zbus(property(emits_changed_signal = "const"))]
     async fn identity(&self) -> &'static str {
-        "Mochy"
+        "Vinyl"
     }
 
     #[zbus(property(emits_changed_signal = "const"))]
@@ -573,11 +573,11 @@ mod tests {
     #[test]
     fn track_object_path_encodes_hyphens_and_specials() {
         let p = track_object_path("dQw4w9WgXcQ-1_a");
-        assert_eq!(p, "/org/mochy/Mochy/track/dQw4w9WgXcQ_2d1__a");
+        assert_eq!(p, "/org/mochy/Vinyl/track/dQw4w9WgXcQ_2d1__a");
         assert!(ObjectPath::try_from(p.as_str()).is_ok());
 
         let empty = track_object_path("");
-        assert_eq!(empty, "/org/mochy/Mochy/track/unknown");
+        assert_eq!(empty, "/org/mochy/Vinyl/track/unknown");
         assert!(ObjectPath::try_from(empty.as_str()).is_ok());
     }
 

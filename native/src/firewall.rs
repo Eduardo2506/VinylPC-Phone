@@ -190,9 +190,9 @@ pub(crate) fn ensure(_problem_seen: bool) -> Outcome {
 // what to tell the person, if anything
 pub(crate) fn message(outcome: Outcome, problem_seen: bool) -> Option<&'static str> {
     match outcome {
-        Outcome::Fixed => Some("Windows Firewall now lets your phone reach Mochy on this network."),
-        Outcome::Declined if problem_seen => Some("Your phone can't reach Mochy because Windows Firewall is blocking it. Allow Mochy when Windows asks, or add an inbound rule for it."),
-        Outcome::Failed if problem_seen => Some("Your phone can't reach Mochy. Check that Windows Firewall allows Mochy on this network."),
+        Outcome::Fixed => Some("Windows Firewall now lets your phone reach Vinyl on this network."),
+        Outcome::Declined if problem_seen => Some("Your phone can't reach Vinyl because Windows Firewall is blocking it. Allow Vinyl when Windows asks, or add an inbound rule for it."),
+        Outcome::Failed if problem_seen => Some("Your phone can't reach Vinyl. Check that Windows Firewall allows Vinyl on this network."),
         _ => None,
     }
 }
@@ -215,9 +215,9 @@ mod tests {
     #[test]
     fn exe_paths_are_quoted_for_powershell() {
         assert_eq!(ps_literal(r"D:\Games\mochy-native.exe"), r"'D:\Games\mochy-native.exe'");
-        assert_eq!(ps_literal(r"C:\Users\O'Neil\Mochy.exe"), r"'C:\Users\O''Neil\Mochy.exe'");
-        let check = check_script(r"C:\Users\O'Neil\Mochy.exe");
-        assert!(check.starts_with(r"$p = 'C:\Users\O''Neil\Mochy.exe';"));
+        assert_eq!(ps_literal(r"C:\Users\O'Neil\Vinyl.exe"), r"'C:\Users\O''Neil\Vinyl.exe'");
+        let check = check_script(r"C:\Users\O'Neil\Vinyl.exe");
+        assert!(check.starts_with(r"$p = 'C:\Users\O''Neil\Vinyl.exe';"));
         let fix = fix_script(r"D:\Games\mochy-native.exe");
         assert!(fix.contains("-RemoteAddress LocalSubnet") && fix.contains("-Profile Any") && fix.contains("Remove-NetFirewallRule"));
     }
