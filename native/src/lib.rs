@@ -789,7 +789,7 @@ impl Running {
             return None;
         }
         if self.float.is_none() {
-            match float_window::FloatWindow::open(event_loop, &self.gpu, self.shell.floating_spot()) {
+            match float_window::FloatWindow::open(event_loop, &self.gpu, self.shell.floating_spot(), self.shell.floating_tall()) {
                 Ok(float) => self.float = Some(float),
                 Err(why) => {
                     diag::log(&format!("floating lyrics: {why}"));
@@ -2035,6 +2035,20 @@ fn headless(args: &[String], gpu_prefs: &gfx::GpuPrefs) -> Result<(), String> {
                 text.shape_misses as f64 / nf,
                 text.layout_hits as f64 / nf,
             );
+        }
+    }
+
+    if flag("--floating") {
+        let mut small = ui::Ui::new();
+        small.input.pointer = pair("--pointer");
+        for i in 0..90 {
+            shell.pump(&gpu, &mut renderer);
+            scene.begin(w, h, scale);
+            small.begin(time + i as f32 / 60.0, 1.0 / 60.0);
+            shell.draw_floating(&mut small, &mut scene, &mut text, w, h);
+            small.end();
+            renderer.render(&gpu, &mut scene, &mut text, pw, ph, Some((&stand_in, surface_format, wgpu::SurfaceColorSpace::Srgb)));
+            std::thread::sleep(Duration::from_millis(16));
         }
     }
 
