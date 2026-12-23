@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the splash icon, icon new - transparent 9.svg as it is; LaunchIntro.kt draws the same shapes to morph it into home's logo -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="235dp"
+    android:height="235dp"
+    android:viewportWidth="235"
+    android:viewportHeight="235">
+    <path
+        android:pathData="M66.25 118A57 57 0 1 1 180.25 118A57 57 0 1 1 66.25 118Z"
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#212121"
+        android:strokeWidth="19"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M94.25 118A29 29 0 0 1 123.25 89M152.25 118A29 29 0 0 1 123.25 147"
+        android:fillColor="#00000000"
+        android:strokeColor="#212121"
+        android:strokeWidth="11"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M116.25 118A7 7 0 1 1 130.25 118A7 7 0 1 1 116.25 118Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#212121"
+        android:strokeWidth="11"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

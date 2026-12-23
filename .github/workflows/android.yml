@@ -1,0 +1,78 @@
+name: Vinyl Android
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v5
+        with:
+          java-version: "21"
+          distribution: temurin
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Prepare memory
+        run: |
+          sudo fallocate -l 8G /mnt/vinylswap
+          sudo chmod 600 /mnt/vinylswap
+          sudo mkswap /mnt/vinylswap
+          sudo swapon /mnt/vinylswap
+          mkdir -p ~/.gradle
+          {
+            echo "org.gradle.jvmargs=-Xmx5g -XX:+UseParallelGC -XX:MaxMetaspaceSize=1g"
+            echo "kotlin.compiler.execution.strategy=in-process"
+            echo "org.gradle.workers.max=2"
+            echo "org.gradle.configuration-cache=false"
+          } >> ~/.gradle/gradle.properties
+          free -h
+
+      - name: Build the APK
+        run: |
+          chmod +x gradlew
+          set -o pipefail
+          ./gradlew assembleArm64FossFast --no-configuration-cache --console=plain --warning-mode none 2>&1 | tee build.txt
+
+      - name: Show the errors
+        if: failure()
+        run: |
+          {
+            echo '```'
+            grep -E '^e: |error:|FAILED|What went wrong|OutOfMemory' -A2 build.txt | head -120
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@v6
+        with:
+          name: vinyl-android
+          path: android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+
+      - name: Upload the log
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: build-log
+          path: android/build.txt
+          if-no-files-found: ignore

@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Saludos -->
+    <string name="profile_greeting_hello_again">Hola de nuevo</string>
+    <string name="profile_greeting_hey">Hola</string>
+    <string name="profile_greeting_welcome_back">Te damos la bienvenida de nuevo</string>
+    <string name="profile_greeting_good_to_see_you">Gusto en verte</string>
+    <string name="profile_greeting_fallback">por aquí</string>
+    <string name="profile_greeting_format">¡%1$s, %2$s!</string>
+
+    <!-- Encabezado de perfil y tarjeta de ID -->
+    <string name="profile_joined_at">Se unió el %1$s</string>
+    <string name="profile_pull_down_cd">Deslizar hacia abajo</string>
+    <string name="profile_swipe_down_hint">¡¡Desliza hacia abajo aquí!!</string>
+    <string name="profile_scratch_hint">¡Raspa aquí!</string>
+    <string name="profile_come_back_later">Vuelve más tarde</string>
+    <string name="profile_swipe_up_to_close">Desliza hacia arriba para cerrar</string>
+
+    <!-- Tarjeta de tiempo de escucha y estadísticas -->
+    <string name="profile_total_listening_time">"Tiempo total\nde escucha"</string>
+    <string name="profile_view_stats">"Ver estadísticas  &gt;"</string>
+    <string name="profile_unit_hour_short">h</string>
+    <string name="profile_unit_minute_short">m</string>
+
+    <!-- Versión y tarjeta Acerca de -->
+    <string name="profile_version_about_app">Versión y acerca de la app</string>
+    <string name="profile_capsule_about">Acerca de</string>
+    <string name="profile_capsule_update">Actualizar</string>
+
+    <!-- Comunidad y Ajustes -->
+    <string name="profile_meet_dev_contributors">Conoce al dev y a los colaboradores :3</string>
+    <string name="profile_join_discord">¡Únete al servidor de Discord de Vinyl!</string>
+    <string name="profile_discord_cd">Discord</string>
+    <string name="profile_settings_title">Ajustes</string>
+    <string name="profile_open_settings">Abrir ajustes</string>
+
+    <!-- Editar perfil -->
+    <string name="profile_edit_title">Editar perfil</string>
+    <string name="profile_data_privacy_hint">¡Vinyl nunca guardará tus datos en línea!</string>
+    <string name="profile_done">Listo</string>
+    <string name="profile_username_label">Nombre de usuario</string>
+    <string name="profile_username_placeholder">Usuario</string>
+    <string name="profile_picture_label">Foto de perfil</string>
+    <string name="profile_picture_cd">Foto de perfil</string>
+    <string name="profile_picture_add_cd">Añadir foto de perfil</string>
+
+    <!-- Página de perfil de usuario -->
+    <string name="profile_tag">PERFIL USR#%1$s</string>
+    <string name="profile_edit_button">Editar perfil</string>
+    <string name="profile_total_listens">Escuchas totales</string>
+    <plurals name="profile_unit_songs">
+        <item quantity="one">Canción</item>
+        <item quantity="many">Canciones</item>
+        <item quantity="other">Canciones</item>
+    </plurals>
+    <plurals name="profile_unit_minutes">
+        <item quantity="one">Min</item>
+        <item quantity="many">Mins</item>
+        <item quantity="other">Mins</item>
+    </plurals>
+    <plurals name="profile_unit_hours">
+        <item quantity="one">Hora</item>
+        <item quantity="many">Horas</item>
+        <item quantity="other">Horas</item>
+    </plurals>
+    <string name="profile_listening_to">Escuchando</string>
+    <string name="profile_recent_empty">Las canciones que reproduzcas aparecerán aquí.</string>
+    <string name="profile_your_playlists">Tus listas de reproducción</string>
+    <string name="profile_top_artists">Artistas principales</string>
+    <string name="profile_top_artists_empty">Los artistas que más escuches aparecerán aquí.</string>
+    <string name="profile_card_usr">USR  #%1$s</string>
+    <string name="profile_section_what_to_do">¿Qué quieres hacer?</string>
+    <string name="profile_section_mochy_stuff">Cosas de Vinyl</string>
+    <string name="profile_listening_stats">Estadísticas de escucha</string>
+    <string name="profile_module_store">Tienda de módulos</string>
+    <string name="profile_version_label">Versión</string>
+    <string name="profile_join_bar_eyebrow">¡Vamos a divertirnos!</string>
+    <string name="profile_join_bar_title">¡Únete al vinyl bar!</string>
+    <string name="profile_app_info_contributors">Info de la app y colaboradores geniales</string>
+    <string name="profile_support_project">Apoya el\nproyecto</string>
+    <string name="profile_developer_playground">Zona de\ndesarrolladores</string>
+    <string name="home_recommended_eyebrow">PARA TI</string>
+    <string name="home_recommended_for_you">Recomendado para ti</string>
+    <string name="home_recommended_for_user">Recomendado para %1$s</string>
+    <string name="search_top_matches">Mejores resultados</string>
+    <string name="search_recommended_songs">Canciones recomendadas</string>
+    <string name="search_recommended_for_you">Recomendado para ti</string>
+    <string name="playback_queue_moods">Estados de ánimo en la cola</string>
+    <string name="playback_queue_moods_desc">Muestra filtros de estado de ánimo y descubrimiento en A continuación</string>
+    <string name="profile_socials_eyebrow">Escuchar juntos, compartir playlists</string>
+    <string name="profile_socials_title">Social</string>
+</resources>

@@ -1,0 +1,217 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- común -->
+    <string name="onb_next">Siguiente</string>
+    <string name="onb_next_lower">Siguiente</string>
+    <string name="onb_done">Listo</string>
+    <string name="onb_close">Cerrar</string>
+    <string name="onb_go_back">Mejor no, volver atrás</string>
+    <string name="onb_yes">¡Sí!</string>
+    <string name="onb_skip">Omitir</string>
+    <string name="onb_stop">Detener</string>
+    <string name="onb_selected">Seleccionado</string>
+
+    <!-- bienvenida -->
+    <string name="onb_welcome_title">¡Te damos la bienvenida a\nmochy!</string>
+    <string name="onb_welcome_subtitle">Una forma de escuchar y ser dueño de tu\nmúsica, totalmente diferente.</string>
+
+    <!-- recortador de foto -->
+    <string name="onb_adjust_photo">Ajusta tu foto de perfil</string>
+    <string name="onb_select_new_image">Seleccionar nueva imagen</string>
+
+    <!-- importación -->
+    <string name="onb_import_title">Importando música</string>
+    <string name="onb_import_ask_subtitle">¿Quieres importar música desde plataformas como Spotify, Apple Music, Tidal o SoundCloud, o sincronizar tus datos con YouTube Music?</string>
+    <string name="onb_import_mode_subtitle">¿Qué prefieres hacer?</string>
+    <string name="onb_import_previous_title">Importar datos anteriores</string>
+    <string name="onb_import_previous_desc">El archivo .zip exportado de tu app anterior, con biblioteca, historial, descargas y ajustes</string>
+    <string name="onb_import">Importar</string>
+    <string name="onb_import_desc">Importa música, listas y álbumes desde proveedores como Apple Music, Spotify, Tidal y YouTube Music</string>
+    <string name="onb_import_backup_title">Importar desde copia de seguridad</string>
+    <string name="onb_import_backup_desc">Si tienes una copia de seguridad previa de Vinyl</string>
+
+    <!-- restauración -->
+    <string name="onb_all_set">¡Todo listo!</string>
+    <string name="onb_bringing_over">Trayendo tu música</string>
+    <string name="onb_restart_once">Vinyl se reiniciará para finalizar. ¡Nos vemos en un segundo!</string>
+    <string name="onb_restore_counts">%1$s, %2$s y %3$s de tu app anterior.</string>
+    <string name="onb_reading_export">Leyendo tu exportación…</string>
+    <string name="onb_restarting">Reiniciando…</string>
+    <string name="onb_restore_progress">%1$d%% · mantén Vinyl abierto, se reiniciará automáticamente</string>
+    <plurals name="onb_songs">
+        <item quantity="one">%1$,d canción</item>
+        <item quantity="many">%1$,d canciones</item>
+        <item quantity="other">%1$,d canciones</item>
+    </plurals>
+    <plurals name="onb_playlists">
+        <item quantity="one">%1$,d lista de reproducción</item>
+        <item quantity="many">%1$,d listas de reproducción</item>
+        <item quantity="other">%1$,d listas de reproducción</item>
+    </plurals>
+    <plurals name="onb_plays">
+        <item quantity="one">%1$,d reproducción</item>
+        <item quantity="many">%1$,d reproducciones</item>
+        <item quantity="other">%1$,d reproducciones</item>
+    </plurals>
+
+    <!-- proveedor -->
+    <string name="onb_select_provider">Seleccionar proveedor</string>
+    <string name="onb_provider_spotify_desc">Canciones que te gustan y listas de reproducción</string>
+    <string name="onb_provider_apple_desc">Listas de biblioteca y Canciones favoritas</string>
+    <string name="onb_provider_youtube_desc">Música preferida y listas · también compatible con sincronización</string>
+    <string name="onb_provider_tidal_desc">Mis Pistas y tus listas de reproducción</string>
+    <string name="onb_or">o</string>
+    <string name="onb_import_from_link">Importar desde un enlace de lista</string>
+    <string name="onb_import_from_link_desc">Spotify, Apple Music, YouTube, Deezer o SoundCloud. Sin inicio de sesión.</string>
+    <string name="onb_link_title">Pega un enlace</string>
+    <string name="onb_link_subtitle">Cualquier lista o álbum público de Spotify, Apple Music, YouTube Music, Deezer o SoundCloud.</string>
+    <string name="onb_link_hint">Enlace de lista o álbum</string>
+    <string name="onb_link_paste">Pegar</string>
+    <string name="onb_link_clear">Limpiar</string>
+    <string name="onb_link_read">Leer lista</string>
+    <string name="onb_link_reading">Leyendo…</string>
+    <string name="onb_link_reading_body">Leyendo la lista de reproducción…</string>
+    <string name="onb_link_unknown">El enlace no proviene de un servicio compatible actualmente.</string>
+    <string name="onb_link_source_songs">%1$s · %2$s</string>
+    <string name="onb_link_by">Por %1$s</string>
+    <plurals name="onb_link_import_songs">
+        <item quantity="one">Importar %d canción</item>
+        <item quantity="many">Importar %d canciones</item>
+        <item quantity="other">Importar %d canciones</item>
+    </plurals>
+    <string name="onb_provider_setup_title">Configuración de %1$s</string>
+    <string name="onb_provider_setup_subtitle">Iniciarás sesión en tu cuenta. Nunca vemos tu contraseña.</string>
+    <string name="onb_sign_in_again">Iniciar sesión de nuevo</string>
+    <string name="onb_try_again">Reintentar</string>
+    <string name="onb_open_sign_in">Abrir inicio de sesión</string>
+    <string name="onb_provider_setup_body">Inicia sesión en la página oficial de %1$s.</string>
+    <string name="onb_sign_in_to">Iniciar sesión en %1$s</string>
+
+    <!-- qué importar -->
+    <string name="onb_what_to_import">Qué importar</string>
+    <string name="onb_signed_in_as">Sesión iniciada como %1$s</string>
+    <string name="onb_choose_what_to_import">Elige qué importar</string>
+    <string name="onb_import_count">Importar %1$d</string>
+    <string name="onb_reading_progress">%1$s (%2$d de %3$d)</string>
+    <string name="onb_select_none">Deseleccionar todo</string>
+    <string name="onb_select_all">Seleccionar todo</string>
+    <string name="onb_nothing_in_account">Nada en esta cuenta todavía.</string>
+
+    <!-- opciones de sincronización -->
+    <string name="onb_sync_title">¿Mantener sincronizado?</string>
+    <string name="onb_sync_subtitle">YouTube Music puede mantenerse al día con Vinyl: tus listas, me gusta e historial.</string>
+    <string name="onb_import_and_sync">Importar y sincronizar</string>
+    <string name="onb_just_import">Solo importar</string>
+    <string name="onb_sync_launch_title">Sincronizar biblioteca al iniciar</string>
+    <string name="onb_sync_launch_desc">Me gusta, biblioteca y listas elegidas al abrir Vinyl</string>
+    <string name="onb_sync_new_playlists_title">Las nuevas listas van a YouTube</string>
+    <string name="onb_sync_new_playlists_desc">Las listas creadas aquí también se crean en YouTube</string>
+    <string name="onb_sync_push_plays_title">Enviar reproducciones al historial de YouTube</string>
+    <string name="onb_sync_push_plays_desc">Lo que escuches aquí aparecerá en tu historial de YouTube</string>
+    <string name="onb_sync_bring_history_title">Traer historial de YouTube aquí</string>
+    <string name="onb_sync_bring_history_desc">Las reproducciones de otros dispositivos se unen al historial de Vinyl</string>
+
+    <!-- perfil -->
+    <string name="onb_profile_title">¡Creemos tu perfil!</string>
+    <string name="onb_never_store">¡Vinyl nunca almacenará tus datos en línea!</string>
+    <string name="onb_username_prompt">¿Cuál es tu nombre de usuario?</string>
+    <string name="onb_username_hint">Usuario</string>
+    <string name="onb_set_photo">¡Elige una foto de perfil aquí!</string>
+    <string name="onb_profile_picture">Foto de perfil</string>
+    <string name="onb_add_profile_picture">Añadir foto de perfil</string>
+    <string name="onb_card_profile_usr">PERFIL USR#%1$s</string>
+    <string name="onb_card_id_of">TARJETA DE IDENTIDAD DE</string>
+    <string name="onb_card_of_name">TARJETA DE %1$s</string>
+
+    <!-- inicio / listo -->
+    <string name="onb_hello">¡Hola!</string>
+    <string name="onb_welcome_to_mochy">¡Te damos la bienvenida a Vinyl!</string>
+    <string name="onb_all_good">Todo listo para comenzar</string>
+
+    <!-- aviso de desenfoque -->
+    <string name="onb_warning">Advertencia</string>
+    <string name="onb_blur_warning_body">Tu teléfono podría tener bajo rendimiento con los efectos de cristal desenfocado. ¿Deseas desactivar el desenfoque? Puedes cambiarlo en Ajustes.</string>
+    <string name="onb_disable_blur">Desactivar Desenfoque</string>
+    <string name="onb_measured">Medido: %1$s</string>
+    <string name="onb_continue">Continuar</string>
+    <string name="onb_no_continue">No, continuar</string>
+    <string name="onb_blur_needs_android_12">El desenfoque requiere Android 12</string>
+    <string name="onb_blur_slow_frames">%1$d%% fotogramas lentos a %2$d Hz</string>
+    <string name="onb_blur_low_memory">%1$s · dispositivo de memoria limitada</string>
+
+    <!-- último paso -->
+    <string name="onb_last_one">Último paso</string>
+    <string name="onb_last_one_subtitle">Desactiva cualquier opción que no prefieras</string>
+    <string name="onb_auto_crossfade_title">Fundido cruzado automático</string>
+    <string name="onb_auto_crossfade_desc">Aplica mezcla analizando tono, tempo y momento ideal</string>
+    <string name="onb_ai_filter_title">Filtro de artistas IA</string>
+    <string name="onb_ai_filter_desc">Desactivar esto podría mostrarte sugerencias generadas por IA de baja calidad</string>
+    <string name="onb_terms_updated">Actualizado %1$s</string>
+    <string name="onb_terms_read_first">Lee hasta el final primero</string>
+    <string name="onb_terms_agree">Leí todo esto y estoy de acuerdo</string>
+    <string name="onb_continue_button">Continuar</string>
+    <string name="onb_before_title">Antes de eso…</string>
+    <string name="onb_new_title">Soy nuevo en Vinyl</string>
+    <string name="onb_new_desc">Te guiaremos en la configuración y te mostraremos las funciones que vale la pena conocer.</string>
+    <string name="onb_old_title">Ya he usado Vinyl</string>
+    <string name="onb_old_desc">Inicia sesión en la nube de tu copia de seguridad o recupera tus datos desde un archivo de este teléfono.</string>
+    <string name="onb_welcome_back_title">Te damos la bienvenida de nuevo</string>
+    <string name="onb_welcome_back_subtitle">Vuelve a entrar mediante</string>
+    <string name="onb_log_in_to">Inicia sesión en</string>
+    <string name="onb_import_local_title">Importar desde el dispositivo</string>
+    <string name="onb_import_local_desc">Una exportación o copia de seguridad de Vinyl (.zip), o una playlist .csv</string>
+    <string name="onb_cloud_in_browser">Termina de iniciar sesión en %1$s en tu navegador y vuelve aquí.</string>
+    <string name="onb_cloud_unavailable">Esta versión no puede iniciar sesión en %1$s.</string>
+    <string name="onb_not_a_backup">Ese archivo no es una copia de seguridad de Vinyl ni una playlist .csv.</string>
+    <string name="onb_import_music_subtitle">Desde otras plataformas</string>
+    <string name="onb_import_csv_title">Importar desde .csv</string>
+    <string name="onb_import_csv_desc">Un archivo de playlist de TuneMyMusic, Exportify o Vinyl</string>
+    <string name="onb_pack_title">Elijamos un modulepack esencial</string>
+    <string name="onb_pack_body">Digamos que quieres reproducir en línea. Un modulepack puede traer su propio servicio de streaming, su búsqueda y varias funciones más. A continuación solo te mostraremos los modulepacks esenciales para reproducir en línea. Puedes omitir este paso e instalar uno cuando quieras desde la tienda de módulos. Mientras no haya un modulepack esencial instalado, Vinyl sigue funcionando por completo como reproductor local sin conexión.</string>
+    <string name="onb_pack_note">Los modulepacks son de terceros, así que las solicitudes de eliminación se dirigen a sus propietarios. Vinyl solo les da un lugar donde ejecutarse.</string>
+    <string name="onb_pack_skip">Nah, omitir. Me quedo sin conexión</string>
+    <string name="essentials_title">Esenciales</string>
+    <string name="essentials_subtitle">Por ahora, solo puedes elegir uno</string>
+    <string name="essentials_by">De %1$s</string>
+    <string name="essentials_by_version">De %1$s · %2$s</string>
+    <string name="essentials_loading">Buscando packs esenciales…</string>
+    <string name="essentials_unavailable">No se pudo cargar la lista. Revisa tu conexión e inténtalo de nuevo.</string>
+    <string name="essentials_empty">Aún no hay packs esenciales. Omite este paso por ahora y agrega uno más tarde desde la tienda de módulos.</string>
+    <string name="essentials_installing">Instalando…</string>
+    <string name="essentials_installed">Instalado</string>
+    <string name="essentials_preinstalled">Preinstalado</string>
+    <string name="essentials_preinstalled_note">Viene con Vinyl. Puedes desactivarlo cuando quieras en Ajustes → Módulos.</string>
+    <string name="essentials_install_changed">El archivo de este pack cambió después de ser aprobado, por lo que no se instaló.</string>
+    <string name="essentials_install_broken">No se pudo instalar este pack. Inténtalo de nuevo en un momento.</string>
+    <string name="essentials_install_offline">No se pudo descargar este pack. Revisa tu conexión e inténtalo de nuevo.</string>
+    <string name="essentials_install_not_signed">Este pack no está firmado para esta versión de Vinyl.</string>
+    <string name="essentials_install_no_release">Este pack aún no tiene una versión para instalar.</string>
+    <string name="tutorial_subtitle">Lo básico para usar Vinyl</string>
+    <string name="tutorial_editor_label">Editor del reproductor</string>
+    <string name="tutorial_gesture_label">Gestos del reproductor</string>
+    <string name="tutorial_menu_label">Menú del reproductor</string>
+    <string name="tutorial_sheet_label">Hojas</string>
+    <string name="tutorial_hold_cover">Mantén presionada la portada del reproductor</string>
+    <string name="tutorial_hold_done">Eso abre el editor. Elige un estilo, mueve cosas y hazlo tuyo.</string>
+    <string name="tutorial_swipe_cover">Desliza la portada a la izquierda o a la derecha</string>
+    <string name="tutorial_swipe_card">Ahora desliza la tarjeta inferior</string>
+    <string name="tutorial_gestures_done">La portada cambia de canción; la tarjeta alterna entre la letra y lo que sigue.</string>
+    <string name="tutorial_open_pill">Toca el reproductor pequeño de la parte inferior</string>
+    <string name="tutorial_swipe_down">Esto es una hoja. Deslízala hacia abajo para cerrarla</string>
+    <string name="tutorial_sheet_done">Todo lo que sube deslizándose en Vinyl es una hoja, y se cierra de la misma forma.</string>
+    <string name="tutorial_finish">Finalizar</string>
+    <string name="tutorial_skip">Omitir tutorial</string>
+    <string name="tutorial_slide_card">Desliza la tarjeta inferior hacia arriba o hacia abajo para cambiarla</string>
+    <string name="tutorial_swipe_up_lyrics">Desliza hacia arriba en los controles para abrir la letra</string>
+    <string name="tutorial_tap_cover_close">Toca la portada, o desliza hacia abajo en el área del reproductor, para cerrarlas</string>
+    <string name="tutorial_lyrics_done">Así se abre y se cierra la letra. Puedes tocar la portada o deslizar hacia abajo en el área del reproductor cuando quieras.</string>
+    <string name="tutorial_tap_chevron">Toca el botón de la flecha para abrir las acciones rápidas</string>
+    <string name="tutorial_tap_other_menu">Toca Otro menú para abrir la hoja de ajustes</string>
+    <string name="tutorial_menu_done">Más opciones de la canción y ajustes del reproductor están en esta hoja. Desliza hacia abajo para cerrar cualquier hoja.</string>
+    <string name="tutorial_title">Tutorial</string>
+    <string name="tutorial_step">%1$d/%2$d · %3$s</string>
+    <string name="tutorial_song_one">Tarde azul</string>
+    <string name="tutorial_song_two">Por un café</string>
+    <string name="tutorial_artist">Vinyl</string>
+    <string name="tutorial_lyric">Y toda la ciudad tararea</string>
+</resources>
