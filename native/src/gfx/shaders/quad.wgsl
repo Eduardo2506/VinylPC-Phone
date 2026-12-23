@@ -50,14 +50,15 @@ fn vs(@builtin(vertex_index) vi: u32, q: Quad) -> VOut {
     let corner = vec2<f32>(f32(vi & 1u), f32(vi >> 1u));
     let kind = q.params.x;
     let rounded = max(max(q.radii.x, q.radii.y), max(q.radii.z, q.radii.w)) > 0.0;
-    let needs_sdf = rounded || q.params.y > 0.0 || q.params.w > 0.0;
+    let turn = select(select(0.0, q.grad.x, kind == KIND_IMAGE || kind == KIND_GLYPH), q.uv.x, kind < KIND_IMAGE);
+    let needs_sdf = rounded || q.params.y > 0.0 || q.params.w > 0.0 || turn != 0.0;
     // only shapes with soft edges or rounded corners need padding, plain rects and glyphs stay tight
     let pad = select(0.0, 1.0 + q.params.w, (kind < KIND_IMAGE && needs_sdf) || (kind == KIND_IMAGE && rounded));
     let center = q.rect.xy + q.rect.zw * 0.5;
     var extent = q.rect.zw * 0.5 + vec2(pad);
-    if (kind == KIND_IMAGE && q.grad.x != 0.0) {
-        let ca = abs(cos(q.grad.x));
-        let sa = abs(sin(q.grad.x));
+    if (turn != 0.0) {
+        let ca = abs(cos(turn));
+        let sa = abs(sin(turn));
         extent = extent * ca + extent.yx * sa + vec2(1.0);
     }
     var lo = max(center - extent, q.clip.xy);
@@ -120,6 +121,13 @@ fn fs(in: VOut) -> @location(0) vec4<f32> {
         image_alpha = clamp(min(edge.x, edge.y) + 0.5, 0.0, 1.0);
         picture = uv + half;
     }
+    if (kind == KIND_GLYPH && in.grad.x != 0.0) {
+        let ca = cos(in.grad.x);
+        let sa = sin(in.grad.x);
+        let half = in.rect.zw * 0.5;
+        let p = picture - half;
+        picture = vec2(p.x * ca + p.y * sa, p.y * ca - p.x * sa) + half;
+    }
     let local = picture / max(in.rect.zw, vec2(1e-4));
 
     var color = in.color;
@@ -153,9 +161,16 @@ fn fs(in: VOut) -> @location(0) vec4<f32> {
 
     var coverage = 1.0;
     let rounded = max(max(in.radii.x, in.radii.y), max(in.radii.z, in.radii.w)) > 0.0;
-    if (rounded || (kind < KIND_IMAGE && (border > 0.0 || feather > 0.0))) {
+    let turned = kind < KIND_IMAGE && in.uv.x != 0.0;
+    if (rounded || turned || (kind < KIND_IMAGE && (border > 0.0 || feather > 0.0))) {
         let center = in.rect.xy + in.rect.zw * 0.5;
-        var d = sd_round_box(in.p - center, in.rect.zw * 0.5, in.radii);
+        var from_center = in.p - center;
+        if (turned) {
+            let ca = cos(in.uv.x);
+            let sa = sin(in.uv.x);
+            from_center = vec2(from_center.x * ca + from_center.y * sa, from_center.y * ca - from_center.x * sa);
+        }
+        var d = sd_round_box(from_center, in.rect.zw * 0.5, in.radii);
         if (border > 0.0) {
             d = abs(d + border * 0.5) - border * 0.5;
         }

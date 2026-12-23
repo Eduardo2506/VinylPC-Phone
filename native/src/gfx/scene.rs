@@ -371,6 +371,7 @@ pub struct Scene {
     height: f32,
     clips: Vec<([f32; 4], f32)>,
     transforms: Vec<Xf>,
+    turns: Vec<(f32, (f32, f32))>,
     opacities: Vec<f32>,
     open_layers: usize,
 }
@@ -395,6 +396,7 @@ impl Scene {
             height: 0.0,
             clips: Vec::new(),
             transforms: Vec::new(),
+            turns: Vec::new(),
             opacities: Vec::new(),
             open_layers: 0,
         }
@@ -412,6 +414,7 @@ impl Scene {
         self.fills.clear();
         self.clips.clear();
         self.transforms.clear();
+        self.turns.clear();
         self.opacities.clear();
         self.open_layers = 0;
     }
@@ -431,6 +434,7 @@ impl Scene {
         self.clips.clear();
         self.clips.shrink_to_fit();
         self.transforms.clear();
+        self.turns.clear();
         self.transforms.shrink_to_fit();
         self.opacities.clear();
         self.opacities.shrink_to_fit();
@@ -461,6 +465,25 @@ impl Scene {
     pub fn stroke(&mut self, rect: Rect, radius: f32, width: f32, color: Color) {
         let quad = self.shape_quad(rect, [radius; 4], Fill::Solid(color), width, 0.0);
         self.push_quad(quad, QuadTex::None);
+    }
+
+    pub fn line(&mut self, from: (f32, f32), to: (f32, f32), width: f32, color: Color) {
+        let (dx, dy) = (to.0 - from.0, to.1 - from.1);
+        let long = dx.hypot(dy) + width;
+        let middle = ((from.0 + to.0) * 0.5, (from.1 + to.1) * 0.5);
+        let rect = Rect::new(middle.0 - long * 0.5, middle.1 - width * 0.5, long, width);
+        let mut quad = self.shape_quad(rect, [width * 0.5; 4], Fill::Solid(color), 0.0, 0.0);
+        quad.uv[0] = dy.atan2(dx);
+        self.push_quad(quad, QuadTex::None);
+    }
+
+    pub fn push_turn(&mut self, angle: f32, pivot: (f32, f32)) {
+        let s = self.scale;
+        self.turns.push((angle, self.xf().point(pivot.0 * s, pivot.1 * s)));
+    }
+
+    pub fn pop_turn(&mut self) {
+        self.turns.pop();
     }
 
     // a rounded rect with an edge this soft, a drop shadow that costs one quad instead of a blur pass
@@ -757,6 +780,18 @@ impl Scene {
                 quad.grad = [c.0, c.1, quad.grad[2] * xf.s, quad.grad[3] * xf.s];
             }
         }
+        for (angle, pivot) in self.turns.iter().rev() {
+            let (w, h) = (quad.rect[2], quad.rect[3]);
+            let (dx, dy) = (quad.rect[0] + w * 0.5 - pivot.0, quad.rect[1] + h * 0.5 - pivot.1);
+            let (sin, cos) = angle.sin_cos();
+            quad.rect[0] = pivot.0 + dx * cos - dy * sin - w * 0.5;
+            quad.rect[1] = pivot.1 + dx * sin + dy * cos - h * 0.5;
+            if quad.params[0] < KIND_IMAGE {
+                quad.uv[0] += angle;
+            } else if quad.params[0] == KIND_IMAGE || quad.params[0] == KIND_GLYPH {
+                quad.grad[0] += angle;
+            }
+        }
         let alpha = self.opacity();
         if alpha <= 0.0005 {
             return;
@@ -772,7 +807,8 @@ impl Scene {
         if quad.color[3] <= 0.0005 && quad.color2[3] <= 0.0005 {
             return;
         }
-        let pad = 1.0 + quad.params[3];
+        let turned = quad.params[0] < KIND_IMAGE && quad.uv[0] != 0.0 || quad.params[0] == KIND_GLYPH && quad.grad[0] != 0.0;
+        let pad = 1.0 + quad.params[3] + if turned { quad.rect[2].max(quad.rect[3]) * 0.5 } else { 0.0 };
         let x0 = (quad.rect[0] - pad).max(quad.clip[0]);
         let y0 = (quad.rect[1] - pad).max(quad.clip[1]);
         let x1 = (quad.rect[0] + quad.rect[2] + pad).min(quad.clip[2]);

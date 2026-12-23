@@ -844,7 +844,7 @@ fn playback_options<'a>(shell: &Shell, ui: &mut Ui, page: Page) -> (Vec<El<'a>>,
             for (i, (rate, label)) in RATES.into_iter().enumerate() {
                 options = options.child(action_pill(ui, id_at("speed-menu-choice", i), label, false, shell.player.playback_rate() == rate));
             }
-            ("Playback speed", "Changing speed also changes pitch.")
+            ("Playback speed", if super::effects::keeps_pitch(&shell.settings) { "Pitch stays where it is" } else { "Changing speed also changes pitch." })
         }
         _ => {
             let translated = shell.translated_lyrics.as_ref();

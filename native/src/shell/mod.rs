@@ -36,6 +36,8 @@ mod module_motion;
 mod module_editor;
 mod settings_prefs;
 mod settings_sound;
+mod effect_pictures;
+mod effects;
 mod playlist_form;
 mod playlist_import;
 mod sheet;
@@ -500,7 +502,8 @@ impl Shell {
         crate::i18n::set_choice(settings_prefs::language(&self.settings));
         romanize::HANGUL.store(settings_prefs::hangul_readings(&self.settings), std::sync::atomic::Ordering::Relaxed);
         self.player.set_eq(settings_sound::build_sound_eq(&self.settings));
-        self.player.set_fx(settings_sound::build_fx(&self.settings));
+        self.player.set_fx(effects::build_fx(&self.settings));
+        self.player.set_volume_curve(effects::build_curve(&self.settings));
         self.player.set_crossfade(settings_prefs::crossfade_secs(&self.settings));
         self.player.set_playback_rate(settings_prefs::pref_f32(&self.settings, &["playback", "speed"], 1.0));
         self.player.set_output(play_on::picked_output(self));
@@ -1446,7 +1449,7 @@ impl Shell {
         self.theme.apply_fonts(text, full > 0.5);
         self.theme.tick(time, self.current.as_ref().map(|song| song.id.as_str()), full > 0.001, self.playing(), self.current_liked());
         self.player.measure_theme_audio(self.theme.has_animation() && full > 0.001
-            && settings_prefs::animations_enabled(&self.settings));
+            && settings_prefs::animations_enabled(&self.settings) || effects::listening(self));
 
         scene.background = BG;
         if !self.onboarding.covers_app() {

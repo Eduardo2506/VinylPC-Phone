@@ -65,6 +65,7 @@ pub(crate) struct SettingsUi {
     pub devices: devices::DevicesUi,
     pub integrations: IntegrationsUi,
     pub headphones: super::settings_sound::HeadphonesUi,
+    pub effects: super::effects::EffectsUi,
     // typing saves a moment after the last key, so each letter isn't a write to disk
     save_at: Option<f32>,
     // on a phone the list of categories shows first and a tap opens one, and once settings cover the screen the page under them rests
@@ -82,6 +83,7 @@ impl Default for SettingsUi {
             devices: devices::DevicesUi::default(),
             integrations: IntegrationsUi::default(),
             headphones: super::settings_sound::HeadphonesUi::default(),
+            effects: super::effects::EffectsUi::default(),
             save_at: None,
             phone_page: false,
             phone_covers: false,
@@ -731,7 +733,7 @@ fn render_audio_lab<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<
         Some("eq") => render_equalizer(shell, ui, dirty),
         Some("quality") => render_audio_quality(shell, ui, dirty),
         Some("transition") => render_transition_page(shell, ui, dirty),
-        Some("effects") => super::settings_sound::render_effects(shell, ui, dirty),
+        Some("effects") => super::effects::render_effects(shell, ui, dirty),
         Some("headphones") => super::settings_sound::render_headphones(shell, ui, dirty),
         _ => {
             let eq = build_eq_settings(&shell.settings);
@@ -911,7 +913,7 @@ fn render_audio_lab<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<
                 *dirty = true;
             }
 
-            let effects = super::settings_sound::effects_line(&shell.settings);
+            let effects = super::effects::effects_line(&shell.settings);
             let fx_on = effects.is_some();
             let fx_line = effects.unwrap_or_else(|| tr("Reverb, 8D audio and pitch".into()).into_owned());
             let fx_card = bento_open_card(ui, id("alab-open-effects"), "sparkles", "Effects", fx_line, fx_on, MOTIF_ROSE);

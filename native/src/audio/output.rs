@@ -129,6 +129,7 @@ fn open_on(device: &cpal::Device, shared: Arc<Shared>, make_ring: &mut impl FnMu
         let read = available.min(needed);
         let step_level = if paused { -1.0 / FADE_FRAMES } else { 1.0 / FADE_FRAMES };
         let step_gain = (target_gain - gain) / frames.max(1) as f32;
+        let (level_before, gain_before) = (level, gain);
         let mut n = 0;
         let mut taken = 0;
         if let Ok(chunk) = ring.read_chunk(read) {
@@ -145,8 +146,6 @@ fn open_on(device: &cpal::Device, shared: Arc<Shared>, make_ring: &mut impl FnMu
                     break;
                 }
                 let next = (index + 1).min(source_frames - 1);
-                level = (level + step_level).clamp(0.0, 1.0);
-                gain += step_gain;
                 for (channel, target) in frame.iter_mut().enumerate() {
                     let from = sample(index * ch + channel);
                     let to = sample(next * ch + channel);
@@ -158,7 +157,7 @@ fn open_on(device: &cpal::Device, shared: Arc<Shared>, make_ring: &mut impl FnMu
                             *sum += band * band;
                         }
                     }
-                    *target = input * level * gain;
+                    *target = input;
                 }
                 source_phase += rate;
                 n += ch;
@@ -178,7 +177,13 @@ fn open_on(device: &cpal::Device, shared: Arc<Shared>, make_ring: &mut impl FnMu
             chunk.commit(taken as usize * ch);
         }
         equalizer.process(&shared.eq, &mut out[..n]);
-        effects.process(&shared.fx, &mut out[..n]);
+        effects.process(&shared.fx, &mut out[..n], rate as f32);
+        (level, gain) = (level_before, gain_before);
+        for frame in out[..n].chunks_exact_mut(ch) {
+            level = (level + step_level).clamp(0.0, 1.0);
+            gain += step_gain;
+            frame.iter_mut().for_each(|x| *x = (*x * level * gain).clamp(-1.0, 1.0));
+        }
         out[n..].fill(0.0);
         gain = target_gain;
         // the next song starts somewhere in these frames, and from there on the position counts it
