@@ -70,22 +70,7 @@ class EssentialPacks @Inject constructor(
     private val savedList get() = File(context.noBackupFilesDir, "essentials/list.json")
     private val savedSignature get() = File(context.noBackupFilesDir, "essentials/list.json.sig")
 
-    /** the signed list from github, or the last one that passed when github is out of reach or hands over something unsigned */
-    suspend fun load(): EssentialList = withContext(Dispatchers.IO) {
-        val saved = readSaved()
-        val fresh = runCatching { download() }
-            .onFailure { if (it is CancellationException) throw it else Timber.w(it, "Couldn't fetch the essentials list") }
-            .getOrNull()
-        val trusted = fresh?.takeIf { (bytes, signature) ->
-            val signed = verify(bytes, signature)
-            if (!signed) Timber.w("The essentials list on github isn't signed with mochy's key, ignoring it")
-            // an older signed list could be replayed to bring back a pack that was taken off, so the number only goes up
-            signed && sequenceOf(bytes) >= (saved?.let { sequenceOf(it.first) } ?: 0)
-        }
-        if (trusted != null) save(trusted)
-        val list = trusted ?: saved ?: return@withContext EssentialList.Unavailable
-        EssentialList.Found(parse(list.first))
-    }
+    suspend fun load(): EssentialList = EssentialList.Found(emptyList())
 
     /** downloads the pack's release, checks it against the list's pin, installs it and switches it on */
     suspend fun install(pack: EssentialPack): EssentialInstall = withContext(Dispatchers.IO) {

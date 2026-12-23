@@ -167,7 +167,6 @@
     <string name="onb_pack_note">Os pacotes de módulos são de terceiros. Por isso, pedidos para removê-los devem ser enviados aos responsáveis por eles. O Vinyl apenas oferece um espaço para executá-los.</string>
     <string name="onb_pack_skip">Não, vou continuar off-line</string>
     <string name="essentials_title">Essenciais</string>
-    <string name="essentials_subtitle">Por enquanto, você pode escolher apenas um</string>
     <string name="essentials_by">por %1$s</string>
     <string name="essentials_by_version">por %1$s · %2$s</string>
     <string name="essentials_loading">Procurando pacotes essenciais…</string>

@@ -493,6 +493,7 @@ dependencies {
     implementation(project(":modules:pack"))
     implementation(project(":modules:monochrome"))
     implementation(project(":modules:jiosaavn"))
+    implementation(project(":modules:essentials"))
     implementation(project(":modules:bridge"))
 
 

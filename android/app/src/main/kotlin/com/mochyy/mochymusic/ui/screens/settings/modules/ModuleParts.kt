@@ -59,11 +59,15 @@ internal val StatusOn = Color(0xFF30D158)
 internal val StatusOff = Color(0xFF5C5C63)
 internal val StatusTrouble = Color(0xFFFFB340)
 
+private val VinylEssentialIds = com.mochyy.mochymusic.modules.pack.VinylEssentials.ProviderIds + com.mochyy.mochymusic.modules.pack.VinylEssentials.PackId
+
 private fun logoFor(id: String): Int? = when (id) {
     ServiceIds.APPLE_MUSIC -> R.drawable.provider_apple_music
     ServiceIds.SPOTIFY -> R.drawable.provider_spotify
     ServiceIds.NAVIDROME -> R.drawable.provider_navidrome
     MonochromeModule.Id -> R.drawable.provider_monochrome
+    com.mochyy.mochymusic.modules.youtube.YouTubeModule.Id -> R.drawable.provider_youtube_music
+    in VinylEssentialIds -> R.drawable.ic_vinyl_module
     else -> null
 }
 

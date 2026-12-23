@@ -172,7 +172,6 @@
     <string name="onb_pack_note">모듈팩은 서드파티가 만든 것이므로 삭제 요청은 각 제작자에게 보내 주세요. Mochy는 모듈팩이 실행될 공간만 제공해요.</string>
     <string name="onb_pack_skip">아니요, 건너뛸래요. 오프라인으로 쓸게요</string>
     <string name="essentials_title">필수 팩</string>
-    <string name="essentials_subtitle">지금은 하나만 고를 수 있어요</string>
     <string name="essentials_by">제작: %1$s</string>
     <string name="essentials_by_version">제작: %1$s · %2$s</string>
     <string name="essentials_loading">필수 팩을 찾는 중…</string>

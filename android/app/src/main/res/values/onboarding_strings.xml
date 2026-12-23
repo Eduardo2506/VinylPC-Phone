@@ -177,7 +177,7 @@
     <string name="onb_pack_note">Modulepacks come from third parties, so removal requests go to their owners. Vinyl only gives modulepacks a place to run.</string>
     <string name="onb_pack_skip">nah, skip. I\'ll stay offline</string>
     <string name="essentials_title">Essentials</string>
-    <string name="essentials_subtitle">For now, you can only pick one</string>
+    <string name="essentials_subtitle">This is what lets Vinyl find and play music online. Tap to turn it on or off.</string>
     <string name="essentials_by">by %1$s</string>
     <string name="essentials_by_version">by %1$s · %2$s</string>
     <string name="essentials_loading">Finding essential packs…</string>

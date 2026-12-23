@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vinyl_module_youtube">Search, home, playlists and playback from YouTube Music.</string>
+    <string name="vinyl_module_lyrics">Better Lyrics, Unison, YouLyPlus, lrc.red, LRCLIB, Deezer, NetEase, QQ Music and KuGou.</string>
+    <string name="vinyl_module_covers">High-resolution covers and artist photos from Apple Music and Deezer.</string>
+    <string name="vinyl_module_canvas">Animated album covers and artist pages from Apple Music.</string>
+    <string name="vinyl_module_info">Credits, genres and stories from Genius and Wikipedia, and album notes from Apple Music.</string>
+    <string name="essentials_vinyl_note">YouTube Music, 9 lyrics sources, covers, animated covers and song info.</string>
+    <string name="essentials_vinyl_off">Without it, Vinyl only plays the music saved on your phone.</string>
+</resources>

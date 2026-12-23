@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,49 +46,20 @@ import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.modules.EssentialList
 import com.mochyy.mochymusic.modules.EssentialPack
 import com.mochyy.mochymusic.modules.pack.InstalledPackInfo
+import com.mochyy.mochymusic.modules.pack.VinylEssentials
 import com.mochyy.mochymusic.ui.component.rememberRevealSeenState
 import com.mochyy.mochymusic.ui.component.revealOnAppear
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import java.io.File
 
-@Composable
-internal fun ModulePackPage(onContinue: () -> Unit, onSkip: () -> Unit) {
-    OnboardingPage(
-        // nudged left to trim the drawing's transparent margin so her hair sits flush above the title, like the concept
-        badge = { PoppingMascot(R.drawable.mochy_box, width = 128.dp, modifier = Modifier.offset(x = (-14).dp)) },
-        title = stringResource(R.string.onb_pack_title),
-        contentTop = Onb.TopClearance + 6.dp,
-        footer = {
-            Text(
-                stringResource(R.string.onb_pack_note),
-                color = Onb.Faint,
-                fontSize = 11.sp,
-                lineHeight = 14.sp,
-                fontStyle = FontStyle.Italic,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
-            )
-            OnbButton(stringResource(R.string.onb_continue_button), onClick = onContinue)
-            OnbButton(stringResource(R.string.onb_pack_skip), onClick = onSkip, style = OnbButtonStyle.Secondary)
-        },
-    ) {
-        Text(
-            stringResource(R.string.onb_pack_body),
-            color = Onb.Subtitle,
-            fontSize = 15.sp,
-            lineHeight = 21.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = OnbSubtitleTracking,
-        )
-    }
-}
-
 /** [list] null while it loads; [preinstalled] is the pack that came with mochy; [installing] and [installed] are pack ids */
 @Composable
 internal fun EssentialsPage(
     list: EssentialList?,
     preinstalled: InstalledPackInfo?,
+    preinstalledOn: Boolean,
+    onTogglePreinstalled: () -> Unit,
     installing: String?,
     installed: String?,
     problem: String?,
@@ -108,7 +80,7 @@ internal fun EssentialsPage(
         },
     ) {
         if (preinstalled != null) {
-            PreinstalledRow(preinstalled)
+            PreinstalledRow(preinstalled, preinstalledOn, onTogglePreinstalled)
             Spacer(Modifier.height(10.dp))
         }
         AnimatedContent(
@@ -212,22 +184,22 @@ private fun PackRow(pack: EssentialPack, busy: Boolean, done: Boolean, dimmed: B
 
 // the pack that comes with mochy: already in, so it only says so and where to turn it off
 @Composable
-private fun PreinstalledRow(pack: InstalledPackInfo) {
+private fun PreinstalledRow(pack: InstalledPackInfo, on: Boolean, onToggle: () -> Unit) {
     val icon = remember(pack.iconPath) { pack.iconPath?.let(::File) }
-    OnbCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+    OnbCard(modifier = Modifier.fillMaxWidth(), onClick = onToggle, shape = RoundedCornerShape(20.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
         ) {
-            PackIcon(icon)
+            PackIcon(icon ?: R.drawable.ic_vinyl_module.takeIf { pack.packId == VinylEssentials.PackId })
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(pack.name, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(stringResource(R.string.essentials_preinstalled), color = Onb.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(stringResource(R.string.essentials_preinstalled_note), color = Onb.Subtitle, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(if (on) R.string.essentials_vinyl_note else R.string.essentials_vinyl_off), color = Onb.Subtitle, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(10.dp))
-            DoneCheck()
+            if (on) DoneCheck() else Box(Modifier.size(24.dp).border(2.dp, Onb.Faint, CircleShape))
         }
     }
 }

@@ -48,8 +48,7 @@ import com.mochyy.mochymusic.modules.pack.InstalledPackInfo
 import com.mochyy.mochymusic.modules.pack.MochyPackManager
 import com.mochyy.mochymusic.modules.pack.PackCheckOutcome
 import com.mochyy.mochymusic.modules.pack.PreinstalledPacks
-import com.mochyy.mochymusic.modules.youtube.LrcLibModule
-import com.mochyy.mochymusic.modules.youtube.YouTubeModule
+import com.mochyy.mochymusic.modules.pack.VinylEssentials
 import com.mochyy.mochymusic.modules.pack.PreparedPack
 import com.mochyy.mochymusic.modules.pack.sandbox.PackSandbox
 import com.mochyy.mochymusic.modules.security.ModuleNetworkAccess
@@ -342,7 +341,7 @@ class ModuleRegistry @Inject constructor(
 
     fun all(): List<MochyModule> = modules.map { it.first }
 
-    fun isEnabled(id: String): Boolean = prefs.getBoolean("enabled_$id", id == YouTubeModule.Id || id == LrcLibModule.Id)
+    fun isEnabled(id: String): Boolean = prefs.getBoolean("enabled_$id", id in VinylEssentials.ProviderIds)
 
     fun hasAcknowledgedScriptWarning(id: String): Boolean = prefs.getBoolean("script_warn_ack_$id", false)
 
@@ -892,7 +891,7 @@ class ModuleRegistry @Inject constructor(
                 closeCodeModule(m)
             }
 
-            _installedPacks.value = MochyPackManager.savedPacks(prefs)
+            _installedPacks.value = allPacks()
             val pairs = installed.providers.map { p ->
                 p.module.attach(hostFor(p.module, packOrigin))
                 handValues(p.module)
@@ -902,7 +901,7 @@ class ModuleRegistry @Inject constructor(
                 (o as? ModuleOrigin.Pack)?.packId != installed.info.packId && m.info.id !in newIds
             }
             loaded = kept + pairs
-            _installedPacks.value = MochyPackManager.savedPacks(prefs)
+            _installedPacks.value = allPacks()
         }
         refresh()
         return installed.providers.map { it.module.info.id }
@@ -915,6 +914,8 @@ class ModuleRegistry @Inject constructor(
         prefs.edit { ids.forEach { putBoolean("enabled_$it", on) } }
         refresh()
     }
+
+    private fun allPacks(): List<InstalledPackInfo> = listOf(VinylEssentials.Info) + MochyPackManager.savedPacks(prefs)
 
     private fun providersOf(packId: String): List<String> =
         modules.filter { (_, o) -> (o as? ModuleOrigin.Pack)?.packId == packId }.map { it.first.info.id }
@@ -938,7 +939,7 @@ class ModuleRegistry @Inject constructor(
         synchronized(this) {
             MochyPackManager.removePack(context, prefs, packId)
             loaded = modules.filter { (_, o) -> (o as? ModuleOrigin.Pack)?.packId != packId }
-            _installedPacks.value = MochyPackManager.savedPacks(prefs)
+            _installedPacks.value = allPacks()
         }
         refresh()
     }
@@ -1105,7 +1106,8 @@ class ModuleRegistry @Inject constructor(
     // ---- loading --------------------------------------------------------------------------------
 
     private fun load(): List<Pair<MochyModule, ModuleOrigin>> {
-        val builtIn = listOf<MochyModule>(YouTubeModule(), LrcLibModule(), MonochromeModule(), JioSaavnModule()).map { it to ModuleOrigin.BuiltIn }
+        val essentials: List<Pair<MochyModule, ModuleOrigin>> = VinylEssentials.modules().map { it to VinylEssentials.Origin }
+        val builtIn = essentials + listOf<MochyModule>(MonochromeModule(), JioSaavnModule()).map { it to ModuleOrigin.BuiltIn }
         val apps = discover()
         val savedCode = savedCodeModules()
         CodeModules.tidy(context, savedCode.map { it.optString("folder") }.toSet())
@@ -1131,7 +1133,7 @@ class ModuleRegistry @Inject constructor(
             LocalModule(manifest, filesFor(LocalModule.idFor(manifest))) to ModuleOrigin.File(saved.optString("file"))
         }
         val loadedPacks = MochyPackManager.loadAll(context, prefs)
-        _installedPacks.value = MochyPackManager.savedPacks(prefs)
+        _installedPacks.value = allPacks()
         val packProviders = loadedPacks.flatMap { pack ->
             val origin = ModuleOrigin.Pack(
                 packId = pack.info.packId,
@@ -1300,7 +1302,7 @@ class ModuleRegistry @Inject constructor(
 
     companion object {
         private const val LocalNetworkKey = "local_network_"
-        private val BuiltInIds = setOf(YouTubeModule.Id, LrcLibModule.Id, MonochromeModule.Id, JioSaavnModule.Id)
+        private val BuiltInIds = VinylEssentials.ProviderIds.toSet() + MonochromeModule.Id + JioSaavnModule.Id
         private const val Tag = "ModuleRegistry"
         private const val WebModulesKey = "web_modules"
         private const val LocalModulesKey = "local_modules"
