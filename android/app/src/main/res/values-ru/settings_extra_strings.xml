@@ -182,7 +182,7 @@
     <string name="discord_target_spotify">Spotify</string>
     <string name="discord_target_apple_music">Apple Music</string>
     <string name="discord_target_tidal">Tidal</string>
-    <string name="discord_target_mochy">Mochy на GitHub</string>
+    <string name="discord_target_mochy">Vinyl на GitHub</string>
     <string name="discord_ph_name">Название трека</string>
     <string name="discord_ph_artist">Имя исполнителя</string>
     <string name="discord_ph_album">Альбом</string>
