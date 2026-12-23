@@ -28,12 +28,12 @@ class EssentialLyrics : MultiLyricsModule {
     )
 
     override val lyricsProviders = listOf(
-        LyricsProviderDescriptor("BetterLyrics", "Better Lyrics", 0, projectName = "Better Lyrics", projectUrl = "https://github.com/better-lyrics/better-lyrics"),
-        LyricsProviderDescriptor("Unison", "Unison", 1, projectName = "Unison", projectUrl = Unison.RepoUrl, websiteUrl = Unison.BaseUrl),
-        LyricsProviderDescriptor("YouLyPlus", "YouLyPlus", 2, projectName = "LyricsPlus", projectUrl = "https://github.com/ibratabian17/LyricsPlus"),
-        LyricsProviderDescriptor("LrcRed", "lrc.red", 3, websiteUrl = LrcRed.BaseUrl),
-        LyricsProviderDescriptor("LrcLib", "LRCLIB", 4, projectName = "LRCLIB", projectUrl = "https://github.com/tranxuanthang/lrclib"),
-        LyricsProviderDescriptor("Deezer", "Deezer", 5),
+        LyricsProviderDescriptor("BetterLyrics", "Better Lyrics", 4, projectName = "Better Lyrics", projectUrl = "https://github.com/better-lyrics/better-lyrics"),
+        LyricsProviderDescriptor("Unison", "Unison", 5, projectName = "Unison", projectUrl = Unison.RepoUrl, websiteUrl = Unison.BaseUrl),
+        LyricsProviderDescriptor("YouLyPlus", "YouLyPlus", 0, projectName = "LyricsPlus", projectUrl = "https://github.com/ibratabian17/LyricsPlus"),
+        LyricsProviderDescriptor("LrcRed", "lrc.red", 1, websiteUrl = LrcRed.BaseUrl),
+        LyricsProviderDescriptor("LrcLib", "LRCLIB", 2, projectName = "LRCLIB", projectUrl = "https://github.com/tranxuanthang/lrclib"),
+        LyricsProviderDescriptor("Deezer", "Deezer", 3),
         LyricsProviderDescriptor("NetEase", "NetEase", 6),
         LyricsProviderDescriptor("QQMusic", "QQ Music", 7),
         LyricsProviderDescriptor("Kugou", "KuGou", 8),
