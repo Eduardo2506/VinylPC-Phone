@@ -222,7 +222,6 @@ pub struct Shell {
     pub(crate) settings_ui: settings::SettingsUi,
     pub(crate) onboarding: onboarding::OnboardingUi,
     settings_loaded: bool,
-    library_empty: Option<bool>,
     liked_ids: HashSet<String>,
     mirror_pushed_at: f32,
     mirror_sig: u64,
@@ -402,7 +401,6 @@ impl Shell {
             settings_ui: settings::SettingsUi::default(),
             onboarding: onboarding::OnboardingUi::default(),
             settings_loaded: false,
-            library_empty: None,
             liked_ids: HashSet::new(),
             mirror_pushed_at: -10.0,
             mirror_sig: 0,
@@ -458,13 +456,12 @@ impl Shell {
         self.onboarding.launch_at(s, m, &self.settings);
     }
 
-    fn maybe_auto_launch_onboarding(&mut self) {
+    pub(crate) fn welcome_new_people(&mut self) {
         if self.onboarding.auto_checked || self.onboarding.open || !self.settings_loaded {
             return;
         }
-        let Some(empty) = self.library_empty else { return };
         self.onboarding.auto_checked = true;
-        if empty && !settings_prefs::onboarding_completed(&self.settings) {
+        if !settings_prefs::onboarding_completed(&self.settings) {
             self.onboarding.launch(&self.settings);
         }
     }
@@ -796,6 +793,7 @@ impl Shell {
                 let was_canvas = settings_prefs::animated_covers_enabled(&self.settings);
                 let was_hq = settings_prefs::canvas_high_quality(&self.settings);
                 self.settings = s.clone();
+                self.settings_loaded = true;
                 self.settings_ui.devices.device_name_synced = false;
                 self.onboarding.sync_profile_from_settings(&s);
                 self.apply_settings();

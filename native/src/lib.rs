@@ -1126,6 +1126,7 @@ impl Running {
             self.dirty = true;
         }
         self.shell.pump(&self.gpu, &mut self.renderer);
+        self.shell.welcome_new_people();
         let scale = window.scale_factor() as f32;
         let (lw, lh) = (size.width as f32 / scale, size.height as f32 / scale);
         self.shell.insets = safe_insets(&window);

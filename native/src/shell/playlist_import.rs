@@ -70,6 +70,10 @@ impl PlaylistImport {
 }
 
 pub(super) fn accept(shell: &mut Shell, news: ImportNews) {
+    if let ImportNews::Account { name, photo } = news {
+        shell.onboarding.use_account(name, photo, &shell.settings);
+        return;
+    }
     let import = &mut shell.playlist_import;
     let current = match import.stage {
         Stage::Running { run, .. } | Stage::Fetching { run, .. } | Stage::Waiting(run) | Stage::Signing(run) => Some(run),

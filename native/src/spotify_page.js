@@ -2,7 +2,7 @@
   if (window.top !== window || location.origin !== 'https://open.spotify.com' || window.__vinyl) return;
   window.__vinyl = true;
   var wanted = ['authorization', 'client-token', 'app-platform', 'spotify-app-version'];
-  var names = 'libraryV\\d+|fetchLibraryTracks|fetchPlaylistContents|fetchPlaylistWithGatedEntityRelations|fetchPlaylist';
+  var names = 'libraryV\\d+|fetchLibraryTracks|fetchPlaylistContents|fetchPlaylistWithGatedEntityRelations|fetchPlaylist|profileAttributes';
   var likedNames = ['fetchLibraryTracks'];
   var playlistNames = ['fetchPlaylistContents', 'fetchPlaylist', 'fetchPlaylistWithGatedEntityRelations'];
   var session = {};
@@ -82,6 +82,7 @@
         limit: 50, offset: 0, flatten: true, expandedFolders: [], folderUri: null, includeFoldersWhenFlattening: true
       };
     }
+    if (name === 'profileAttributes') return {};
     if (name === 'fetchPlaylistContents') return { offset: 0, limit: 100 };
     if (/^fetchPlaylist/.test(name)) return { offset: 0, limit: 100, enableWatchFeedEntrypoint: false };
     return { offset: 0, limit: 50 };
@@ -176,6 +177,17 @@
     });
   }
 
+  function readProfile() {
+    var query = queries.profileAttributes;
+    if (!query) return Promise.resolve();
+    return ask(query, {}).then(function (page) {
+      var profile = follow(page, ['data', 'me', 'profile']) || {};
+      var photos = (follow(profile, ['avatar', 'sources']) || []).slice();
+      photos.sort(function (a, b) { return (b.width || 0) - (a.width || 0); });
+      tell({ kind: 'account', name: profile.name || '', photo: (photos[0] && photos[0].url) || '' });
+    }).catch(function () {});
+  }
+
   function readLibrary(library) {
     var lists = [];
     var lost = 0;
@@ -213,7 +225,7 @@
         if (reading || !follow(page, ['data', 'me', library.name])) return;
         reading = true;
         tell({ kind: 'signed-in' });
-        return readLibrary(library).catch(function (e) { tell({ kind: 'failed', why: String(e && e.message) }); });
+        return readProfile().then(function () { return readLibrary(library); }).catch(function (e) { tell({ kind: 'failed', why: String(e && e.message) }); });
       });
     }).catch(function () {});
   }

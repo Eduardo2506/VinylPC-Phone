@@ -5,6 +5,7 @@ use serde_json::Value;
 #[derive(Clone, Debug, PartialEq)]
 pub enum Step {
     SignedIn,
+    Account { name: String, photo: Option<String> },
     Progress { done: usize, total: usize },
     List(ImportList),
     Lost(String),
@@ -20,6 +21,7 @@ pub fn step(line: &str) -> Option<Step> {
     let name = if liked { LIKED_NAME.to_string() } else { word("name") };
     match said.get("kind")?.as_str()? {
         "signed-in" => Some(Step::SignedIn),
+        "account" => Some(Step::Account { name: word("name").trim().to_string(), photo: Some(word("photo")).filter(|url| url.starts_with("https://")) }),
         "progress" => Some(Step::Progress { done: count("done"), total: count("total") }),
         "list" => {
             let items = said.get("items")?;
@@ -150,6 +152,9 @@ mod tests {
     #[test]
     fn reads_the_other_steps() {
         assert_eq!(step(r#"{"kind":"signed-in"}"#), Some(Step::SignedIn));
+        let me = step(r#"{"kind":"account","name":" Eduardo ","photo":"https://i.scdn.co/image/a"}"#);
+        assert_eq!(me, Some(Step::Account { name: "Eduardo".into(), photo: Some("https://i.scdn.co/image/a".into()) }));
+        assert_eq!(step(r#"{"kind":"account","name":"x","photo":"file:///c:/a"}"#), Some(Step::Account { name: "x".into(), photo: None }));
         assert_eq!(step(r#"{"kind":"progress","done":2,"total":9,"name":"x"}"#), Some(Step::Progress { done: 2, total: 9 }));
         assert_eq!(step(r#"{"kind":"lost","name":"x","why":"403"}"#), Some(Step::Lost("x".into())));
         assert_eq!(step(r#"{"kind":"done","lost":0}"#), Some(Step::Done));

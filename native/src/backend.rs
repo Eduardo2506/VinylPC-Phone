@@ -224,6 +224,7 @@ pub enum ImportNews {
     Arrived { run: u64, lists: Option<Vec<ImportList>> },
     NothingPicked,
     SignedIn { run: u64 },
+    Account { name: String, photo: Option<String> },
     Unread(usize),
     Fetching { run: u64, done: usize, total: usize },
     Refused { run: u64, message: String },
@@ -354,6 +355,7 @@ enum Request {
     ImportFile,
     ImportWatch { run: u64, folder: PathBuf },
     ImportSpotify(u64),
+    ImportAccount { name: String, photo: Option<String> },
     ImportFound(std::collections::BTreeMap<String, SongItem>),
     ImportLinks,
     ImportRun { run: u64, lists: Vec<ImportList> },
@@ -1458,6 +1460,10 @@ impl Backend {
                                     let (tell, wake, now) = (outgoing.clone(), wake.clone(), import_now.clone());
                                     std::thread::spawn(move || {
                                         let news = read_spotify(run, &now, |news| {
+                                            if let ImportNews::Account { name, photo } = news {
+                                                let _ = requests.send(Request::ImportAccount { name, photo });
+                                                return;
+                                            }
                                             if tell.send(Reply::Import(news)).is_ok() {
                                                 wake();
                                             }
@@ -1467,6 +1473,13 @@ impl Backend {
                                         }
                                     });
                                     None
+                                }
+                                Request::ImportAccount { name, photo } => {
+                                    let photo = match photo {
+                                        Some(url) => save_photo(&innertube.http, &url, &library.data_dir()).await,
+                                        None => None,
+                                    };
+                                    Some(Reply::Import(ImportNews::Account { name, photo }))
                                 }
                                 Request::ImportFound(found) => {
                                     if library.add_missing_covers(&found).await? && lib_outgoing.send(LibraryReply::Snapshot(library.snapshot().await)).is_ok() {
@@ -2139,13 +2152,17 @@ async fn run_import(links: &Links, library: &Library, lists: Vec<ImportList>, ru
     let (mut made, mut found) = (0, 0);
     let mut rest = Vec::new();
     let mut trouble = None;
+    let held = library.waiting_ids().await;
     for mut list in lists {
         if trouble.is_some() {
             rest.push(list);
             continue;
         }
-        let songs = links.songs_for(&list.tracks);
+        let songs = links.songs_for(&list.tracks, &held);
         let count = songs.len();
+        if list.saved_as.is_none() && !list.liked {
+            list.saved_as = library.same_playlist(&list.name, &songs).await;
+        }
         let saved = if list.liked {
             library.like_all(songs).await
         } else {
@@ -2174,6 +2191,21 @@ async fn run_import(links: &Links, library: &Library, lists: Vec<ImportList>, ru
         }
     }
     ImportNews::Finished { run, made, found, missing: Vec::new(), rest, trouble }
+}
+
+const PHOTO_LIMIT: usize = 8 * 1024 * 1024;
+
+async fn save_photo(http: &reqwest::Client, url: &str, folder: &std::path::Path) -> Option<String> {
+    let sent = http.get(url).timeout(Duration::from_secs(15)).send().await.ok()?.error_for_status().ok()?;
+    if sent.content_length().is_some_and(|size| size > PHOTO_LIMIT as u64) {
+        return None;
+    }
+    let bytes = sent.bytes().await.ok().filter(|bytes| bytes.len() <= PHOTO_LIMIT)?;
+    let path = folder.join("SpotifyPhoto.png");
+    let saved = path.clone();
+    let done = tokio::task::spawn_blocking(move || image::load_from_memory(&bytes).ok()?.thumbnail(512, 512).save(&saved).ok()).await;
+    done.ok()??;
+    Some(path.to_string_lossy().into_owned())
 }
 
 const SPOTIFY_TROUBLE: &str = "Couldn't read your Spotify library. Try again in a few minutes.";
@@ -2222,6 +2254,7 @@ fn read_spotify(run: u64, current: &Arc<std::sync::atomic::AtomicU64>, tell: imp
     for line in std::io::BufReader::new(lines).lines().map_while(Result::ok) {
         match step(&line) {
             Some(Step::SignedIn) => tell(ImportNews::SignedIn { run }),
+            Some(Step::Account { name, photo }) => tell(ImportNews::Account { name, photo }),
             Some(Step::Progress { done, total }) => tell(ImportNews::Fetching { run, done, total }),
             Some(Step::List(list)) if !list.tracks.is_empty() => lists.push(list),
             Some(Step::Lost(name)) => lost.push(name),
