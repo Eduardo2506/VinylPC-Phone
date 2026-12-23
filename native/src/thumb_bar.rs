@@ -8,12 +8,13 @@ use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
 use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
 use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow};
 use windows::Win32::UI::Shell::{
-    DefSubclassProc, ITaskbarList3, SetWindowSubclass, TaskbarList, THBF_DISABLED, THBF_ENABLED, THB_FLAGS, THB_ICON, THB_TOOLTIP, THUMBBUTTON,
+    DefSubclassProc, ITaskbarList3, SHChangeNotify, SetWindowSubclass, SHCNE_UPDATEITEM, SHCNF_PATHW, TaskbarList, THBF_DISABLED, THBF_ENABLED, THB_FLAGS, THB_ICON, THB_TOOLTIP, THUMBBUTTON,
 };
 use windows::Win32::UI::WindowsAndMessaging::{CreateIcon, GetSystemMetrics, RegisterWindowMessageW, HICON, SM_CXSMICON, WM_COMMAND};
 
 const CLICKED: usize = 0x1800;
 const FIRST: u32 = 0xA10;
+const FACE: u32 = 21;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Press {
@@ -103,7 +104,7 @@ pub fn introduce(hwnd: *mut c_void) {
     let program = program.display().to_string();
     let told = || -> windows::core::Result<()> {
         let store: IPropertyStore = unsafe { SHGetPropertyStoreForWindow(HWND(hwnd)) }?;
-        let words = [(2, format!("\"{program}\"")), (3, format!("{program},0")), (4, "Vinyl".to_string()), (5, "Eduardo2506.Vinyl".to_string())];
+        let words = [(2, format!("\"{program}\"")), (3, format!("{program},-{FACE}")), (4, "Vinyl".to_string()), (5, "Eduardo2506.Vinyl".to_string())];
         for (pid, value) in words {
             unsafe { store.SetValue(&PROPERTYKEY { fmtid: IDENTITY, pid }, &PROPVARIANT::from(value.as_str())) }?;
         }
@@ -112,6 +113,8 @@ pub fn introduce(hwnd: *mut c_void) {
     if let Err(why) = told() {
         crate::diag::log(&format!("taskbar identity: {why}"));
     }
+    let path = windows::core::HSTRING::from(program.as_str());
+    unsafe { SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW, Some(path.as_ptr().cast()), None) };
 }
 
 impl ThumbBar {
