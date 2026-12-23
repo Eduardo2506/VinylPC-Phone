@@ -427,7 +427,7 @@
     <string name="wrapped_ready_title">WRAPPED ANDA SUDAH SIAP!</string>
     <string name="wrapped_ready_subtitle">Saatnya melihat apa yang Anda sukai sepanjang tahun ini.</string>
     <string name="wrapped_thank_you">Terima kasih telah mendengarkan</string>
-    <string name="wrapped_special_thanks">Terima kasih khusus kepada MO Agamy karena telah membuat vinyl</string>
+    <string name="wrapped_special_thanks">Terima kasih khusus kepada MO Agamy karena telah membuat mochy</string>
     <string name="wrapped_close">Tutup wrapped</string>
     <string name="wrapped_playlist_title">Wrapped %s Anda</string>
     <string name="wrapped_create_playlist">Buat playlist</string>
@@ -450,7 +450,7 @@
     <string name="import_error_title">Error Impor</string>
     <string name="error_title">Error</string>
     <string name="error_eq_apply_failed">Gagal menerapkan profil ekualiser: %1$s</string>
-    <string name="mochy_equalizer">mochyEqualizer</string>
+    <string name="mochy_equalizer">Vinyl Equalizer</string>
     <string name="mochy_equalizer_desc">Pengaturan dan efek audio tingkat profesional</string>
     <string name="eq_simple">Sederhana</string>
     <string name="eq_advanced">Lanjutan</string>
@@ -475,7 +475,7 @@
     <string name="eq_preset_dirac_music">Dirac Music</string>
     <string name="eq_preset_dirac_movie">Dirac Movie</string>
     <string name="eq_preset_dirac_game">Dirac Game</string>
-    <string name="eq_enable_title">mochyEqualizer</string>
+    <string name="eq_enable_title">Vinyl Equalizer</string>
     <string name="eq_enable_summary">Aktifkan atau nonaktifkan pemrosesan audio profesional</string>
     <string name="eq_label_mochy">vinyl Signature</string>
     <string name="eq_label_dolby">Dolby Atmos</string>

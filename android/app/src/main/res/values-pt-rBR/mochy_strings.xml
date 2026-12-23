@@ -453,7 +453,7 @@ do ano</string>
     <string name="wrapped_ready_title">SUA RETROSPECTIVA ESTÁ PRONTA!</string>
     <string name="wrapped_ready_subtitle">Veja agora o que você mais curtiu neste ano.</string>
     <string name="wrapped_thank_you">Obrigado por ouvir</string>
-    <string name="wrapped_special_thanks">Agradecimentos especiais a mochydh por criar o Vinyl</string>
+    <string name="wrapped_special_thanks">Agradecimentos especiais a mochydh por criar o Mochy</string>
     <string name="wrapped_close">Fechar retrospectiva</string>
     <string name="wrapped_playlist_title">Sua Retrospectiva %s</string>
     <string name="wrapped_create_playlist">Criar playlist</string>
@@ -480,7 +480,7 @@ do ano</string>
     <string name="error_title">Erro</string>
     <string name="error_eq_apply_failed">Falha ao aplicar o perfil do equalizador: %1$s</string>
     <!-- mochyEqualizer Strings -->
-    <string name="mochy_equalizer">mochyEqualizer</string>
+    <string name="mochy_equalizer">Vinyl Equalizer</string>
     <string name="mochy_equalizer_desc">Ajuste acústico e efeitos em nível profissional</string>
     <string name="eq_simple">Simples</string>
     <string name="eq_advanced">Avançado</string>
@@ -505,7 +505,7 @@ do ano</string>
     <string name="eq_preset_dirac_music">Dirac Music</string>
     <string name="eq_preset_dirac_movie">Dirac Movie</string>
     <string name="eq_preset_dirac_game">Dirac Game</string>
-    <string name="eq_enable_title">mochyEqualizer</string>
+    <string name="eq_enable_title">Vinyl Equalizer</string>
     <string name="eq_enable_summary">Ativar/desativar processamento de áudio profissional</string>
     <string name="eq_label_mochy">Assinatura Vinyl</string>
     <string name="eq_label_dolby">Dolby Atmos</string>

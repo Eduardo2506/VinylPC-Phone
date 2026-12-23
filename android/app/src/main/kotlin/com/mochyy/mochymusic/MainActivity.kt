@@ -905,18 +905,12 @@ class MainActivity : ComponentActivity() {
                         showModulePackPrompt = false
                         return@LaunchedEffect
                     }
-                    if (essentialPacks.get().hasAnyPack()) {
-                        dataStore.updateData { prefs ->
-                            prefs.toMutablePreferences().apply {
-                                set(com.mochyy.mochymusic.constants.ModulePackPromptedKey, true)
-                            }
+                    dataStore.updateData { prefs ->
+                        prefs.toMutablePreferences().apply {
+                            set(com.mochyy.mochymusic.constants.ModulePackPromptedKey, true)
                         }
-                        showModulePackPrompt = false
-                    } else {
-                        com.mochyy.mochymusic.ui.launch.LaunchGate.awaitIntro()
-                        delay(120)
-                        showModulePackPrompt = true
                     }
+                    showModulePackPrompt = false
                 }
 
 
@@ -994,7 +988,7 @@ class MainActivity : ComponentActivity() {
                         },
                     )
                     com.mochyy.mochymusic.ui.screens.donate.DonatePromptScheduler(
-                        enabled = setupCompleted && onboardedHere && !forceShowSetup && !finishingSetup && !showModulePackPrompt,
+                        enabled = false,
                     )
                         SetupWizardContainer(
                             isVisible = !setupCompleted || !onboardedHere || forceShowSetup || finishingSetup || showModulePackPrompt,

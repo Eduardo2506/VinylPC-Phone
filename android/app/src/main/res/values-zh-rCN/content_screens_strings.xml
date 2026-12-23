@@ -2,7 +2,7 @@
 <resources>
     <!-- About Sheet -->
     <string name="about_app">关于应用</string>
-    <string name="about_mochy_music_version">Mochy Music | %1$s</string>
+    <string name="about_mochy_music_version">Vinyl | %1$s</string>
     <string name="about_app_description">Vinyl 是一款音乐应用，\n但有点酷。</string>
     <string name="about_actions">操作</string>
     <string name="about_support_me">请支持我 :3 \u2192</string>

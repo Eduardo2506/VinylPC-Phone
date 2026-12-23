@@ -93,7 +93,7 @@
     <string name="album_other_versions">Các phiên bản khác</string>
     <string name="album_releases_for_you">Phát hành dành cho bạn</string>
     <string name="album_load_failed">Không thể tải album này. Nhấn để thử lại</string>
-    <string name="about_mochy_music_version">Mochy Music | %1$s</string>
+    <string name="about_mochy_music_version">Vinyl | %1$s</string>
     <string name="about_license_offline_title">GNU General Public License v3.0</string>
     <string name="about_license_offline_subtitle">Đọc toàn bộ giấy phép GPL-3.0 ngoại tuyến</string>
     <string name="about_license_loading">Đang tải nội dung giấy phép…</string>

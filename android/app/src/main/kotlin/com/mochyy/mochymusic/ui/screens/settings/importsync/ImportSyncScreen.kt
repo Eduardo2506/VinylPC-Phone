@@ -153,7 +153,7 @@ fun ImportSyncScreen(
             items = listOf(
                 SettingsItem(
                     title = { Text(stringResource(R.string.import_sync_export_csv_title)) },
-                    highlightKey = "Export to Mochy CSV",
+                    highlightKey = "Export to Vinyl CSV",
                     icon = painterResource(R.drawable.backup),
                     iconShape = CircleShape,
                     onClick = { exportLauncher.launch("mochy-library-${LocalDate.now()}.csv") },

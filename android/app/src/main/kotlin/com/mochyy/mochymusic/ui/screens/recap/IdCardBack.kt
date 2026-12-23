@@ -238,7 +238,7 @@ internal fun IdCardBack(
                 }
             }
             MarqueeStrip(
-                text = "MOCHY",
+                text = "VINYL",
                 color = Color(0xFF6B6B6B),
                 background = Color(0xFF222222),
                 modifier = Modifier
@@ -265,7 +265,7 @@ private fun ScratchCoating(
     val measurer = rememberTextMeasurer()
     val microStyle = remember { TextStyle(color = Color(0xFF8E9096), fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 9.sp, letterSpacing = 2.sp) }
     val micro = remember(measurer, microStyle) {
-        measurer.measure("SCRATCH · MOCHY · ", microStyle, softWrap = false, maxLines = 1)
+        measurer.measure("SCRATCH · VINYL · ", microStyle, softWrap = false, maxLines = 1)
     }
     Box(
         modifier = Modifier

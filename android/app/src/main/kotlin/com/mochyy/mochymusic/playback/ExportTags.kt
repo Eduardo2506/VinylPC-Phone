@@ -138,7 +138,7 @@ internal object ExportTagWriter {
             tags.mochyId?.let { add("MOCHY_ID=$it") }
         }
         val out = ByteArrayOutputStream()
-        val vendor = "Mochy".toByteArray(Charsets.UTF_8)
+        val vendor = "Vinyl".toByteArray(Charsets.UTF_8)
         out.le32(vendor.size)
         out.write(vendor)
         out.le32(fields.size)

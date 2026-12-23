@@ -186,7 +186,7 @@ object ChyLog {
     }
 
     private fun infoText(settings: ChyLogSettings): String = buildString {
-        appendLine("mochy ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) ${BuildConfig.BUILD_TYPE} ${BuildConfig.ARCHITECTURE}")
+        appendLine("vinyl ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) ${BuildConfig.BUILD_TYPE} ${BuildConfig.ARCHITECTURE}")
         appendLine("built ${stamp(BuildConfig.BUILD_TIME_MILLIS)}")
         appendLine("${Build.MANUFACTURER} ${Build.MODEL} (${Build.DEVICE}), android ${Build.VERSION.RELEASE} sdk ${Build.VERSION.SDK_INT}")
         appendLine("abis ${Build.SUPPORTED_ABIS.joinToString()}")

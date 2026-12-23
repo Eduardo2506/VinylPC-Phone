@@ -162,7 +162,7 @@ private fun listeningItems(): List<SettingsItem> {
         ),
         // realme, oppo and xiaomi close a swiped away app even mid song unless it's let off battery optimisation
         linkItem(
-            key = "Let Mochy run in the background",
+            key = "Let Vinyl run in the background",
             title = stringResource(R.string.playback_run_in_background),
             value = stringResource(R.string.playback_run_in_background_desc),
             icon = rememberVectorPainter(Icons.Rounded.BatteryChargingFull),

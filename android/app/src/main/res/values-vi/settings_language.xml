@@ -76,7 +76,7 @@
     <string name="customise_icons">Biểu tượng</string>
     <string name="customise_icons_caption">Màn hình chính có thể mất vài giây để hiện biểu tượng mới. Mở Vinyl từ đó cũng sẽ bắt đầu với biểu tượng ấy.</string>
     <string name="app_icon_family_outline">Vinyl viền</string>
-    <string name="app_icon_family_anime">Vinyl anime</string>
+    <string name="app_icon_family_anime">Record</string>
     <string name="app_icon_default">Mặc định</string>
     <string name="app_icon_white">Trắng</string>
     <string name="app_icon_black">Đen</string>

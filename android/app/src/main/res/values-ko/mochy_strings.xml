@@ -462,7 +462,7 @@
     <string name="import_error_title">가져오기 오류</string>
     <string name="error_title">오류</string>
     <string name="error_eq_apply_failed">이퀄라이저 프로필을 적용하지 못했어요: %1$s</string>
-    <string name="mochy_equalizer">mochyEqualizer</string>
+    <string name="mochy_equalizer">Vinyl Equalizer</string>
     <string name="mochy_equalizer_desc">전문적인 음향 조절 및 효과</string>
     <string name="eq_simple">간단 설정</string>
     <string name="eq_advanced">고급 설정</string>
@@ -487,7 +487,7 @@
     <string name="eq_preset_dirac_music">Dirac 음악</string>
     <string name="eq_preset_dirac_movie">Dirac 영화</string>
     <string name="eq_preset_dirac_game">Dirac 게임</string>
-    <string name="eq_enable_title">mochyEqualizer</string>
+    <string name="eq_enable_title">Vinyl Equalizer</string>
     <string name="eq_enable_summary">전문 오디오 처리 사용 여부를 전환해요</string>
     <string name="eq_label_mochy">vinyl 시그니처</string>
     <string name="eq_label_dolby">Dolby Atmos</string>

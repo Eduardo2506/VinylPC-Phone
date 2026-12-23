@@ -103,7 +103,7 @@ internal object SurfaceSession {
             requestedExtras = extras.map { it.absolutePath }
             stopped = false
             state = SurfaceState.Loading
-            val worker = Thread({ runLoop(surface) }, "MochyModuleSurface").apply {
+            val worker = Thread({ runLoop(surface) }, "VinylModuleSurface").apply {
                 isDaemon = true
                 start()
             }

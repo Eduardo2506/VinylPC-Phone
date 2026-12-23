@@ -431,7 +431,7 @@
     <string name="wrapped_ready_title">ÖZETİNİZ HAZIR!</string>
     <string name="wrapped_ready_subtitle">Bu yıl neleri sevdiğini görme zamanı.</string>
     <string name="wrapped_thank_you">Dinlediğin için teşekkürler</string>
-    <string name="wrapped_special_thanks">vinyl\'i oluşturduğu için MO Agamy\'ye özel teşekkürler</string>
+    <string name="wrapped_special_thanks">mochy\'i oluşturduğu için MO Agamy\'ye özel teşekkürler</string>
     <string name="wrapped_close">Özeti kapat</string>
     <string name="wrapped_playlist_title">%s Özetin</string>
     <string name="wrapped_create_playlist">Çalma listesi oluştur</string>
@@ -456,7 +456,7 @@
     <string name="import_error_title">İçe Aktarma Hatası</string>
     <string name="error_title">Hata</string>
     <string name="error_eq_apply_failed">Ekolayzır profilini kaydederken sorun oluştu: %1$s</string>
-    <string name="mochy_equalizer">mochyEqualizer</string>
+    <string name="mochy_equalizer">Vinyl Equalizer</string>
     <string name="mochy_equalizer_desc">Profesyonel seviye akustik ayar ve efektler</string>
     <string name="eq_simple">Basit</string>
     <string name="eq_advanced">Gelişmiş</string>
@@ -481,7 +481,7 @@
     <string name="eq_preset_dirac_music">Dirac Müzik</string>
     <string name="eq_preset_dirac_movie">Dirac Film</string>
     <string name="eq_preset_dirac_game">Dirac Oyun</string>
-    <string name="eq_enable_title">mochyEqualizer</string>
+    <string name="eq_enable_title">Vinyl Equalizer</string>
     <string name="eq_enable_summary">Profesyonel ses işlemeyi aç veya kapat</string>
     <string name="eq_label_mochy">vinyl İmzası</string>
     <string name="eq_label_dolby">Dolby Atmos</string>

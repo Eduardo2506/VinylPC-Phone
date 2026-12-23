@@ -62,7 +62,7 @@ internal suspend fun preloadAnimations(context: Context) = withContext(Dispatche
         val prefs = context.dataStore.data.first()
         if (prefs[PreloadAnimationsKey] == false || prefs[EnableElementBlurAnimatorKey] == false) return@withContext
         if (!prepared.compareAndSet(false, true)) return@withContext
-        Trace.beginSection("Mochy.preloadAnimations")
+        Trace.beginSection("Vinyl.preloadAnimations")
         try {
             prepareCardMotion()
             val glass = prefs[DisableBlurKey] != true

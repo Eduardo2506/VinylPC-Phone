@@ -125,7 +125,7 @@
     <string name="customise_icons_caption">Your home screen can take a few seconds to show the new icon. Opening Vinyl from it starts from that icon too.</string>
     <string name="app_icon_family_mark">Vinyl</string>
     <string name="app_icon_family_outline">Vinyl outline</string>
-    <string name="app_icon_family_anime">Anime Vinyl</string>
+    <string name="app_icon_family_anime">Record</string>
     <string name="app_icon_default">Default</string>
     <string name="app_icon_white">White</string>
     <string name="app_icon_black">Black</string>

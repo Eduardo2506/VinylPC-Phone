@@ -76,7 +76,7 @@ private fun DonateSheetContent() {
         val room = sheetHandleRoom()
 
         VersionRing(
-            text = "MOCHY MUSIC",
+            text = "VINYL",
             modifier =
                 Modifier
                     .align(Alignment.TopEnd)

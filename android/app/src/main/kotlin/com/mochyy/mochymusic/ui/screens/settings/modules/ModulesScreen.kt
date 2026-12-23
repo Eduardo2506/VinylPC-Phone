@@ -119,17 +119,6 @@ fun ModulesScreen(navController: NavController, viewModel: ModulesViewModel = hi
                 letterSpacing = (-0.03).em, color = Color.White,
                 modifier = Modifier.padding(top = 10.dp, bottom = 8.dp),
             )
-            WideHubCard(
-                title = stringResource(R.string.settings_module_store),
-                leading = {
-                    Image(
-                        rememberResourcePainter(R.drawable.mochy_box), null,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.size(66.dp),
-                    )
-                },
-                onClick = { navController.navigate(ModuleBrowserRoute) },
-            )
             HubShelves.chunked(columns).forEach { row ->
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     row.forEach { category ->

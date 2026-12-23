@@ -70,6 +70,6 @@ class LocalDiscovery(context: Context) {
 
     private companion object {
         const val ServiceType = "_mochyl2g._tcp"
-        const val NamePrefix = "Mochy room "
+        const val NamePrefix = "Vinyl room "
     }
 }

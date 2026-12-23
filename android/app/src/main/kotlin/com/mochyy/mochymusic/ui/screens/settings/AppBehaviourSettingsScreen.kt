@@ -154,7 +154,7 @@ private fun generalItems(): List<SettingsItem> {
     return listOf(
         languageItem(),
         switchItem(
-            key = "Preload mochy",
+            key = "Preload vinyl",
             title = stringResource(R.string.settings_preload_animations),
             description = stringResource(R.string.settings_preload_animations_desc),
             icon = painterResource(R.drawable.speed),

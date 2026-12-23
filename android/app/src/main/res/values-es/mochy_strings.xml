@@ -352,7 +352,7 @@
     <string name="wrapped_ready_title">¡TU RECAP ESTÁ LISTO!</string>
     <string name="wrapped_ready_subtitle">Es hora de ver lo que te gustó este año.</string>
     <string name="wrapped_thank_you">Gracias por escuchar</string>
-    <string name="wrapped_special_thanks">Un agradecimiento especial a MO Agamy por crear vinyl</string>
+    <string name="wrapped_special_thanks">Un agradecimiento especial a MO Agamy por crear mochy</string>
     <string name="wrapped_close">Cerrar Recap</string>
     <string name="wrapped_playlist_title">Tu Recap %s</string>
     <string name="wrapped_create_playlist">Crear lista de reproducción</string>
@@ -1131,7 +1131,7 @@
     <string name="integration_discord_desc">Rich Presence</string>
     <string name="scrobble_page_subtitle">Scrobbling</string>
     <string name="lyrics_animation_metro">MetroLyrics</string>
-    <string name="mochy_equalizer">mochyEqualizer</string>
+    <string name="mochy_equalizer">Vinyl Equalizer</string>
     <string name="eq_simple">Simple</string>
     <string name="eq_preset_mochy_signature">vinyl Signature</string>
     <string name="eq_preset_rock">Rock</string>
@@ -1143,7 +1143,7 @@
     <string name="eq_preset_dirac_music">Dirac Music</string>
     <string name="eq_preset_dirac_movie">Dirac Movie</string>
     <string name="eq_preset_dirac_game">Dirac Game</string>
-    <string name="eq_enable_title">mochyEqualizer</string>
+    <string name="eq_enable_title">Vinyl Equalizer</string>
     <string name="eq_label_mochy">vinyl Signature</string>
     <string name="eq_label_dolby">Dolby Atmos</string>
     <string name="eq_label_dirac">Dirac Audio</string>

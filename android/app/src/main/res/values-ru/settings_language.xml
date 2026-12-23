@@ -123,7 +123,7 @@
     <string name="customise_icons_caption">Обновление значка на главном экране может занять пару секунд. Запуск Vinyl с него также будет использовать этот значок.</string>
     <string name="app_icon_family_mark">Vinyl</string>
     <string name="app_icon_family_outline">Контурный Vinyl</string>
-    <string name="app_icon_family_anime">Аниме Vinyl</string>
+    <string name="app_icon_family_anime">Record</string>
     <string name="app_icon_default">Стандартный</string>
     <string name="app_icon_white">Белый</string>
     <string name="app_icon_black">Чёрный</string>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="about_app">앱 정보</string>
-    <string name="about_mochy_music_version">Mochy Music | %1$s</string>
+    <string name="about_mochy_music_version">Vinyl | %1$s</string>
     <string name="about_app_description">Vinyl은 조금 멋진\n음악 앱이에요.</string>
     <string name="about_actions">작업</string>
     <string name="about_support_me">후원해 주세요 :3 \u2192</string>

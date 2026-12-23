@@ -124,7 +124,7 @@
     <string name="customise_icons_caption">홈 화면에 새 아이콘이 표시되기까지 몇 초 걸릴 수 있어요. 해당 아이콘으로 Mochy를 열면 앱 시작 화면에도 같은 아이콘이 표시돼요.</string>
     <string name="app_icon_family_mark">Vinyl</string>
     <string name="app_icon_family_outline">Vinyl 윤곽선</string>
-    <string name="app_icon_family_anime">애니풍 Vinyl</string>
+    <string name="app_icon_family_anime">Record</string>
     <string name="app_icon_default">기본</string>
     <string name="app_icon_white">흰색</string>
     <string name="app_icon_black">검은색</string>
