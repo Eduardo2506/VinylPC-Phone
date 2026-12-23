@@ -173,6 +173,13 @@ class App : Application(), SingletonImageLoader.Factory {
         }
 
         applicationScope.launch(Dispatchers.IO) {
+            com.mochyy.mochymusic.ui.launch.LaunchGate.awaitIntro()
+            runCatching { com.mochyy.mochymusic.importer.ImportedSongs.applyLinks(this@App, musicDatabase.get()) }
+                .onFailure { Timber.w(it, "Linking imported songs failed") }
+            com.mochyy.mochymusic.importer.ImportedSongs.start(this@App)
+        }
+
+        applicationScope.launch(Dispatchers.IO) {
             // local songs whose cover file was cleared away get it back from the song's own file, after the intro so it doesn't share the disk with the first frames
             com.mochyy.mochymusic.ui.launch.LaunchGate.awaitIntro()
             runCatching { com.mochyy.mochymusic.importer.LocalArtwork.repair(this@App, musicDatabase.get()) }
@@ -197,6 +204,7 @@ class App : Application(), SingletonImageLoader.Factory {
     private fun initializeStaticHooks() {
         com.mochyy.mochymusic.utils.DataSaver.attach(this)
         com.music.lastfm.Audioscrobbler.httpClient = AppProxy.sharedClient
+        CatalogBackend.importedSongId = { id -> com.mochyy.mochymusic.importer.ImportedSongs.onlineId(this, id) }
         CatalogBackend.onPremiumDetected = { isPremium ->
             applicationScope.launch(Dispatchers.IO) {
                 runCatching { dataStore.edit { it[YtAccountIsPremiumKey] = isPremium } }

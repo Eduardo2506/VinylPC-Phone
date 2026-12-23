@@ -2,7 +2,7 @@
 <resources>
     <string name="import_notice_channel">Importación de música</string>
     <string name="import_notice_finished">Importación finalizada</string>
-    <string name="import_notice_matched">%1$d de %2$d canciones coincidieron</string>
+    <string name="import_notice_matched">Se añadieron %1$d de %2$d canciones</string>
     <string name="import_notice_resync_failed">No se pudo volver a sincronizar “%1$s”. %2$s</string>
     <plurals name="import_notice_added_missing">
         <item quantity="one">Se añadió %1$d canción nueva a “%2$s”. No se encontró %3$d más en YouTube Music</item>

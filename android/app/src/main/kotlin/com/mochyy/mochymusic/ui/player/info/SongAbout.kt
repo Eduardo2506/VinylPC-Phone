@@ -240,7 +240,7 @@ object SongAboutLoader {
                 AccountService.SPOTIFY,
                 spotifyId?.let { "https://open.spotify.com/track/$it" } ?: "https://open.spotify.com/search/$query",
             ),
-            StoreLink(AccountService.YOUTUBE_MUSIC, "https://music.youtube.com/watch?v=${song.id}").takeIf { !song.id.startsWith("LOCAL_") },
+            StoreLink(AccountService.YOUTUBE_MUSIC, "https://music.youtube.com/watch?v=${com.mochyy.mochymusic.importer.ImportedSongs.publicId(song.id) ?: song.id}").takeIf { !song.id.startsWith("LOCAL_") },
             StoreLink(
                 AccountService.APPLE_MUSIC,
                 appleMusicId?.let { "https://music.apple.com/song/$it" } ?: "https://music.apple.com/search?term=$query",

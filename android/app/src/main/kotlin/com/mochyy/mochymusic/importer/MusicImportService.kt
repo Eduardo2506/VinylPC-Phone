@@ -64,6 +64,7 @@ class MusicImportService @Inject constructor(
                 _progress.update { it.copy(isRunning = false, isDone = true, currentLabel = "") }
                 val done = _progress.value
                 ImportNotices.importFinished(context, done.matchedTracks, done.totalTracks)
+                ImportedSongs.start(context)
             } catch (e: CancellationException) {
                 _progress.update { it.copy(isRunning = false, isDone = true, cancelled = true, currentLabel = "") }
                 throw e
@@ -104,6 +105,7 @@ class MusicImportService @Inject constructor(
                 }
                 _progress.update { it.copy(isRunning = false, isDone = true, currentLabel = "") }
                 ImportNotices.resyncFinished(context, _progress.value)
+                ImportedSongs.start(context)
             } catch (e: CancellationException) {
                 synchronized(resyncQueue) {
                     resyncQueue.clear()

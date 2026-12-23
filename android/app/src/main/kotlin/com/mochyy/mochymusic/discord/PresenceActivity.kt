@@ -112,8 +112,8 @@ fun PresenceButtonTarget.linkFor(track: NowPlaying): String {
     val query = Uri.encode("${track.title} ${track.artist}".trim())
     return when (this) {
         PresenceButtonTarget.YOUTUBE_MUSIC ->
-            if (track.isYouTube) "https://music.youtube.com/watch?v=${track.mediaId}"
-            else "https://music.youtube.com/search?q=$query"
+            com.mochyy.mochymusic.importer.ImportedSongs.publicId(track.mediaId)?.takeIf { track.isYouTube }?.let { "https://music.youtube.com/watch?v=$it" }
+                ?: "https://music.youtube.com/search?q=$query"
         PresenceButtonTarget.SPOTIFY -> "https://open.spotify.com/search/$query"
         PresenceButtonTarget.APPLE_MUSIC -> "https://music.apple.com/search?term=$query"
         PresenceButtonTarget.TIDAL -> "https://listen.tidal.com/search?q=$query"

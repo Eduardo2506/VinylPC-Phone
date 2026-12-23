@@ -104,7 +104,7 @@
     <string name="import_progress_status_no_import">No import running</string>
     <string name="import_progress_starting">Starting…</string>
     <string name="import_progress_background_hint">You can leave this page; the import keeps going and sends a notification when it\'s done.</string>
-    <string name="import_progress_found_ytm">Found on YouTube Music</string>
+    <string name="import_progress_found_ytm">Songs added</string>
     <string name="import_progress_fraction">%1$d of %2$d</string>
     <string name="import_progress_added_to">Added to \"%1$s\"</string>
     <string name="import_progress_new_playlists">New playlists</string>

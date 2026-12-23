@@ -16,6 +16,7 @@ import com.mochyy.mochymusic.models.toMediaMetadata
 import com.mochyy.mochymusic.utils.dataStore
 import com.mochyy.mochymusic.utils.get
 import com.mochyy.mochymusic.backend.CatalogBackend
+import com.mochyy.mochymusic.module.catalog.CatalogArtistRef
 import com.mochyy.mochymusic.module.catalog.SongItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -68,7 +69,7 @@ internal class ImportSteps(
     }
 
     private suspend fun importLiked(matcher: TrackMatcher, tracks: List<ImportedTrack>, mirror: Boolean) {
-        val matched = matchAll(matcher, tracks, playlistName = null, label = context.getString(R.string.import_progress_liked_songs_fallback))
+        val matched = matchAll(matcher, tracks, playlistName = null, label = context.getString(R.string.import_progress_liked_songs_fallback), searchNow = mirror)
             .distinctBy { it.item.id }
         if (matched.isEmpty()) return
 
@@ -91,7 +92,7 @@ internal class ImportSteps(
         progress.update { it.copy(likedAdded = it.likedAdded + newlyLiked.size) }
 
         // remembered either way: a like that fails now (or before signing in) goes up on the next sync
-        PendingYouTubeLikes.add(context, newlyLiked)
+        PendingYouTubeLikes.add(context, newlyLiked.filterNot(ImportedSongs::isPlaceholder))
         if (mirror && newlyLiked.isNotEmpty()) {
             progress.update { it.copy(currentLabel = context.getString(R.string.msg_liking_songs_on_youtube)) }
             val pushed = mutableListOf<String>()
@@ -116,7 +117,7 @@ internal class ImportSteps(
 
     /** an account's whole song library: into the library's songs, and nowhere else */
     private suspend fun importLibrarySongs(matcher: TrackMatcher, tracks: List<ImportedTrack>) {
-        val matched = matchAll(matcher, tracks, playlistName = null, label = context.getString(R.string.msg_library_songs))
+        val matched = matchAll(matcher, tracks, playlistName = null, label = context.getString(R.string.msg_library_songs), searchNow = false)
             .distinctBy { it.item.id }
         if (matched.isEmpty()) return
         database.withTransaction {
@@ -162,7 +163,7 @@ internal class ImportSteps(
             return
         }
 
-        val matched = matchAll(matcher, tracks, playlistName = name, label = name).map { it.item }
+        val matched = matchAll(matcher, tracks, playlistName = name, label = name, searchNow = mirror).map { it.item }
         val songIds = matched.map { it.id }.distinct()
         // nothing found: don't leave an empty playlist behind (an intentionally empty one has no tracks at all)
         if (songIds.isEmpty() && tracks.isNotEmpty()) return
@@ -214,7 +215,7 @@ internal class ImportSteps(
         intoLibrary: Boolean,
     ): List<String> {
         if (tracks.isEmpty()) return emptyList()
-        val matched = matchAll(matcher, tracks, playlistName = playlist.name, label = playlist.name).map { it.item }
+        val matched = matchAll(matcher, tracks, playlistName = playlist.name, label = playlist.name, searchNow = playlist.browseId != null && signedIn).map { it.item }
         val songIds = matched.map { it.id }.distinct()
         if (songIds.isEmpty()) return emptyList()
 
@@ -291,7 +292,8 @@ internal class ImportSteps(
         tracks: List<ImportedTrack>,
         playlistName: String?,
         label: String,
-    ): List<Matched> = coroutineScope {
+        searchNow: Boolean,
+    ): List<Matched> = if (!searchNow) addNow(matcher, tracks) else coroutineScope {
         val semaphore = Semaphore(MATCH_PARALLELISM)
         tracks.map { track ->
             async {
@@ -316,6 +318,33 @@ internal class ImportSteps(
                 }
             }
         }.awaitAll().filterNotNull().also { matcher.flush() }
+    }
+
+    private suspend fun addNow(matcher: TrackMatcher, tracks: List<ImportedTrack>): List<Matched> {
+        val matches = ImportMatches.get(context)
+        val added = tracks.map { track ->
+            coroutineContext.ensureActive()
+            val exact = track.ytItem != null || track.videoId != null || matches.pinned(track) != null
+            val item = (if (exact) matcher.match(track) else savedSong(matches.songIdFor(track)))
+                ?: ImportedSongs.placeholder(track).also { matches.remember(track, source, it) }
+            Matched(track, item)
+        }
+        matches.flush()
+        progress.update {
+            it.copy(processedTracks = it.processedTracks + added.size, matchedTracks = it.matchedTracks + added.size)
+        }
+        return added
+    }
+
+    private suspend fun savedSong(id: String?): SongItem? {
+        val saved = id?.let { database.getSongById(it) } ?: return null
+        return SongItem(
+            id = saved.song.id,
+            title = saved.song.title,
+            artists = saved.artists.map { CatalogArtistRef(name = it.name, id = it.id) },
+            duration = saved.song.duration.takeIf { it > 0 },
+            thumbnail = saved.song.thumbnailUrl.orEmpty(),
+        )
     }
 
     private companion object {
