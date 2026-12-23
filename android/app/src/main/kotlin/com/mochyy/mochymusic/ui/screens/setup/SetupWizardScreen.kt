@@ -66,7 +66,6 @@ import com.mochyy.mochymusic.ui.screens.setup.onboarding.DoneStep
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.EssentialsPage
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.HelloCardStep
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.ImportAskPage
-import com.mochyy.mochymusic.ui.screens.setup.onboarding.ModulePackPage
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.Onb
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.OnboardingBrowserSheet
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.ProfilePage
