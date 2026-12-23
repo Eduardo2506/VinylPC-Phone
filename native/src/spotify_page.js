@@ -3,6 +3,8 @@
   window.__vinyl = true;
   var wanted = ['authorization', 'client-token', 'app-platform', 'spotify-app-version'];
   var names = 'libraryV\\d+|fetchLibraryTracks|fetchPlaylistContents|fetchPlaylistWithGatedEntityRelations|fetchPlaylist';
+  var likedNames = ['fetchLibraryTracks'];
+  var playlistNames = ['fetchPlaylistContents', 'fetchPlaylist', 'fetchPlaylistWithGatedEntityRelations'];
   var session = {};
   var queries = {};
   var scanned = {};
@@ -85,10 +87,14 @@
     return { offset: 0, limit: 50 };
   }
 
-  function choose(shape, order) {
-    return Object.keys(queries).filter(function (n) { return shape.test(n); }).sort(function (a, b) {
-      return order ? order.indexOf(a) - order.indexOf(b) : parseInt(b.slice(8), 10) - parseInt(a.slice(8), 10);
-    }).map(function (n) { return queries[n]; });
+  function known(order) {
+    return order.filter(function (name) { return queries[name]; }).map(function (name) { return queries[name]; });
+  }
+
+  function newestLibrary() {
+    var found = Object.keys(queries).filter(function (name) { return /^libraryV\d+$/.test(name); });
+    found.sort(function (a, b) { return parseInt(b.slice(8), 10) - parseInt(a.slice(8), 10); });
+    return queries[found[0]];
   }
 
   function ask(query, change) {
@@ -183,8 +189,8 @@
         var job = jobs[i];
         tell({ kind: 'progress', done: i, total: jobs.length, name: job.name });
         var read = job.liked
-          ? readTracks(choose(/^fetchLibraryTracks$/), {}, [['data', 'me', 'library', 'tracks'], ['data', 'me', 'libraryV3', 'tracks'], ['data', 'me', 'tracks']], 50)
-          : readTracks(choose(/^fetchPlaylist/, ['fetchPlaylistContents', 'fetchPlaylist', 'fetchPlaylistWithGatedEntityRelations']), { uri: 'spotify:playlist:' + job.id }, [['data', 'playlistV2', 'content'], ['data', 'playlist', 'content']], 100);
+          ? readTracks(known(likedNames), {}, [['data', 'me', 'library', 'tracks'], ['data', 'me', 'libraryV3', 'tracks'], ['data', 'me', 'tracks']], 50)
+          : readTracks(known(playlistNames), { uri: 'spotify:playlist:' + job.id }, [['data', 'playlistV2', 'content'], ['data', 'playlist', 'content']], 100);
         return read.then(function (items) {
           tell({ kind: 'list', name: job.name, liked: !!job.liked, items: items });
         }).catch(function (e) {
@@ -199,8 +205,8 @@
   function tick() {
     if (reading) return;
     findQueries().then(function () {
-      var library = choose(/^libraryV\d+$/)[0];
-      var ready = library && choose(/^fetchLibraryTracks$/)[0] && choose(/^fetchPlaylist/, ['fetchPlaylistContents'])[0];
+      var library = newestLibrary();
+      var ready = library && known(likedNames)[0] && known(playlistNames)[0];
       if (reading || !ready || !session.authorization || !session['client-token'] || Date.now() < askAfter) return;
       askAfter = Date.now() + 5000;
       return ask(library, { offset: 0, limit: 50 }).then(function (page) {

@@ -22,8 +22,12 @@ pub fn step(line: &str) -> Option<Step> {
         "signed-in" => Some(Step::SignedIn),
         "progress" => Some(Step::Progress { done: count("done"), total: count("total") }),
         "list" => {
+            let items = said.get("items")?;
             let mut tracks = Vec::new();
-            gather(said.get("items")?, None, &mut tracks);
+            gather(items, None, &mut tracks);
+            if tracks.is_empty() && items.as_array().is_some_and(|all| !all.is_empty()) {
+                return Some(Step::Lost(name));
+            }
             Some(Step::List(ImportList { name, tracks, liked, ..ImportList::default() }))
         }
         "lost" => Some(Step::Lost(name)),
@@ -60,6 +64,7 @@ fn cover(track: &Value) -> Option<String> {
 fn gather(value: &Value, around: Option<&str>, out: &mut Vec<ImportTrack>) {
     match value {
         Value::Array(all) => all.iter().for_each(|v| gather(v, None, out)),
+        Value::Object(fields) if fields.contains_key("itemV2") => gather(&fields["itemV2"], None, out),
         Value::Object(fields) => {
             let uri = fields.get("uri").and_then(Value::as_str).or(around).unwrap_or_default();
             let kind = fields.get("__typename").and_then(Value::as_str).unwrap_or_default();
@@ -121,6 +126,25 @@ mod tests {
         let Some(Step::List(list)) = step(&line.to_string()) else { panic!("a list") };
         assert_eq!(list.name, "Viaje");
         assert_eq!(list.tracks.iter().map(|t| t.label()).collect::<Vec<_>>(), ["Uno · A", "Maqueta · Yo"]);
+    }
+
+    #[test]
+    fn songs_without_names_are_not_an_empty_playlist() {
+        let bare = json!({ "kind": "list", "name": "Viaje", "liked": false, "items": [
+            { "itemV2": { "data": { "__typename": "Track", "uri": "spotify:track:1", "trackDuration": { "totalMilliseconds": 1000 } } } }
+        ] });
+        assert_eq!(step(&bare.to_string()), Some(Step::Lost("Viaje".into())));
+        let empty = json!({ "kind": "list", "name": "Viaje", "liked": false, "items": [] });
+        assert!(matches!(step(&empty.to_string()), Some(Step::List(list)) if list.tracks.is_empty()));
+    }
+
+    #[test]
+    fn both_shapes_of_a_song_count_once() {
+        let line = json!({ "kind": "list", "name": "Viaje", "liked": false, "items": [ {
+            "itemV2": { "data": { "__typename": "Track", "uri": "spotify:track:1", "name": "Uno", "artists": { "items": [{ "profile": { "name": "A" } }] } } },
+            "itemV3": { "data": { "__typename": "Track", "uri": "spotify:track:1", "name": "Uno" } }
+        } ] });
+        assert!(matches!(step(&line.to_string()), Some(Step::List(list)) if list.tracks.len() == 1));
     }
 
     #[test]
