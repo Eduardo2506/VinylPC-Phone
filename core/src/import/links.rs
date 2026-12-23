@@ -231,6 +231,7 @@ async fn deezer(http: &reqwest::Client, kind: &str, id: &str) -> Result<ImportLi
                 duration_ms: number(t, "duration").map(|s| s * 1000),
                 isrc: string(t, "isrc"),
                 song: None,
+                cover: t.get("album").and_then(|a| string(a, "cover_big")),
             })
         }));
         next = string(&page, "next").filter(|n| n.starts_with("https://api.deezer.com/"));
@@ -251,6 +252,7 @@ fn known(name: String, songs: Vec<SongItem>, partial: bool) -> ImportList {
             duration_ms: song.duration.map(|d| d * 1000),
             isrc: None,
             song: Some(song),
+            cover: None,
         })
         .collect();
     ImportList { name, tracks, partial, saved_as: None, liked: false }

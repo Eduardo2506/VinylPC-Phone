@@ -7,7 +7,7 @@ use std::process::Command;
 use std::time::Duration;
 use tokio::io::AsyncWriteExt;
 
-pub const REPO: &str = "ryukeicii/Vinyl-Desktop";
+pub const REPO: &str = "Eduardo2506/VinylPC-Phone";
 
 #[derive(Clone, Debug)]
 pub struct Release {

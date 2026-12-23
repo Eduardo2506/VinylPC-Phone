@@ -84,7 +84,6 @@ fn hub<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'a> {
     let (discord_line, discord_live) = match (discord_on, shell.backend.discord_status()) {
         (false, _) => ("Off".to_string(), false),
         (true, DiscordStatus::Connected) => ("Showing on your profile".to_string(), true),
-        (true, _) if discord_client_missing(shell) => ("Needs an application ID".to_string(), false),
         (true, _) => ("Waiting for the Discord app".to_string(), false),
     };
     let lfm_user = pref_str(s, &["integrations", "lastfm", "user"], "").to_string();
@@ -155,10 +154,6 @@ fn hub_card<'a>(ui: &mut Ui, me: &'static str, glyph: &'static str, title: &'sta
         .child(icon("chevron", 15.0, TEXT_SECONDARY))
 }
 
-fn discord_client_missing(shell: &Shell) -> bool {
-    option_env!("DISCORD_CLIENT_ID").is_none() && pref_str(&shell.settings, &["integrations", "discord", "clientId"], "").trim().is_empty()
-}
-
 fn discord_page<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'a> {
     let s = &shell.settings;
     let on = pref_bool(s, &["integrations", "discord", "enabled"], true);
@@ -211,7 +206,7 @@ fn discord_page<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'a> 
         ui,
         id("dc-client"),
         &mut shell.settings_ui.integrations.client_id,
-        TextFieldOpts { placeholder: if option_env!("DISCORD_CLIENT_ID").is_some() { "Built in" } else { "Application ID" }, max_len: 24, digits_only: true, ..TextFieldOpts::default() },
+        TextFieldOpts { placeholder: "Built in", max_len: 24, digits_only: true, ..TextFieldOpts::default() },
     );
     if id_changed {
         let v = shell.settings_ui.integrations.client_id.clone();

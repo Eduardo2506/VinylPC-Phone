@@ -181,7 +181,7 @@ fn library_block<'a>(shell: &mut Shell, ui: &mut Ui, block: &Value, key: Id, kin
             "albums" => {
                 let mut seen = std::collections::HashSet::new();
                 entries.extend(snap.liked_songs.iter().chain(&snap.recent_songs).filter_map(|song| {
-                    let album = song.album.as_ref()?;
+                    let album = song.album_page()?;
                     let id = album.id.clone();
                     seen.insert(id.clone()).then(|| (album.name.clone(), Link::Collection(CollectionId::Album(id))))
                 }).take(limit));

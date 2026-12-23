@@ -152,7 +152,7 @@ pub(crate) fn activity(settings: &AppSettings, song: &SongItem, position: f64, d
     };
     let mut buttons = Vec::new();
     if pref_bool(settings, &["integrations", "discord", "buttons"], true) {
-        buttons.push(("Listen on YouTube Music".to_string(), format!("https://music.youtube.com/watch?v={}", song.id)));
+        buttons.push(("Listen on YouTube Music".to_string(), song.web_link()));
     }
     let cover = song.thumbnail.trim();
     Activity {
@@ -161,13 +161,16 @@ pub(crate) fn activity(settings: &AppSettings, song: &SongItem, position: f64, d
         state: text("state", "{artist}", 128),
         large_image: (cover.starts_with("https://")).then(|| cover.to_string()),
         large_text: text("largeText", "{album}", 128),
-        small_image: None,
-        small_text: None,
+        small_image: Some(DISCORD_BADGE.to_string()),
+        small_text: Some("Vinyl".to_string()),
         start_ms,
         end_ms,
         buttons,
     }
 }
+
+pub(crate) const DISCORD_APP: &str = "1585187223601414189";
+const DISCORD_BADGE: &str = "https://raw.githubusercontent.com/Eduardo2506/VinylPC-Phone/main/android/assets/discord/v1/vinyl_disc.png";
 
 pub(crate) fn scrobbling_on(settings: &AppSettings) -> bool {
     pref_bool(settings, &["integrations", "scrobble"], true)

@@ -1,7 +1,9 @@
 pub mod csv;
 pub mod links;
 pub mod files;
+pub mod later;
 pub mod matcher;
+pub mod spotify;
 pub mod watch;
 
 use crate::youtube::models::SongItem;
@@ -14,6 +16,7 @@ pub struct ImportTrack {
     pub duration_ms: Option<i64>,
     pub isrc: Option<String>,
     pub song: Option<SongItem>,
+    pub cover: Option<String>,
 }
 
 impl ImportTrack {

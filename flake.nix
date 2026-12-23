@@ -127,7 +127,7 @@
 
           meta = {
             description = "Vinyl for your computer, drawn natively on the GPU";
-            homepage = "https://github.com/ryukeicii/Vinyl-Desktop";
+            homepage = "https://github.com/Eduardo2506/VinylPC-Phone";
             license = lib.licenses.gpl3Only;
             mainProgram = "vinyl";
             platforms = systems;

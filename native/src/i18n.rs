@@ -270,6 +270,9 @@ fn fill(lang: Language, en: &str, loc_pat: &str, s: &str) -> Option<String> {
 // ==================== PATTERNS ====================
 
 const KO_PATTERNS: &[(&str, &str)] = &[
+    ("{n} songs are now in your library.", "이제 보관함에 {}곡이 있어요."),
+    ("{n} of {n} lists", "{1}개 중 {0}개"),
+    ("{n} lists couldn't be read.", "플레이리스트 {}개를 읽지 못했어요."),
     ("Couldn't open the browser. Go to {} and choose the file here.", "브라우저를 열 수 없어요. {}에서 받은 파일을 여기서 선택하세요."),
     ("{n} songs still to check", "{}곡이 남았어요"),
     ("Imported {n} songs, {n} not found.", "{0}곡을 가져왔고 {1}곡은 찾지 못했어요."),
@@ -354,6 +357,9 @@ const KO_PATTERNS: &[(&str, &str)] = &[
 ];
 
 const ES_PATTERNS: &[(&str, &str)] = &[
+    ("{n} songs are now in your library.", "{} canciones ya están en tu biblioteca."),
+    ("{n} of {n} lists", "{0} de {1} listas"),
+    ("{n} lists couldn't be read.", "No se pudieron leer {} listas."),
     ("Couldn't open the browser. Go to {} and choose the file here.", "No se pudo abrir el navegador. Entra en {} y elige aquí el archivo."),
     ("{n} songs still to check", "Faltan {} canciones por revisar"),
     ("Imported {n} songs, {n} not found.", "Se importaron {0} canciones, {1} sin encontrar."),
@@ -473,6 +479,9 @@ const ES_PATTERNS: &[(&str, &str)] = &[
 ];
 
 const FR_PATTERNS: &[(&str, &str)] = &[
+    ("{n} songs are now in your library.", "{} titres sont dans votre bibliothèque."),
+    ("{n} of {n} lists", "{0} listes sur {1}"),
+    ("{n} lists couldn't be read.", "{} listes n'ont pas pu être lues."),
     ("Couldn't open the browser. Go to {} and choose the file here.", "Impossible d'ouvrir le navigateur. Allez sur {} et choisissez le fichier ici."),
     ("{n} songs still to check", "{} titres restent à vérifier"),
     ("Imported {n} songs, {n} not found.", "{0} titres importés, {1} introuvables."),
@@ -557,6 +566,9 @@ const FR_PATTERNS: &[(&str, &str)] = &[
 ];
 
 const PT_BR_PATTERNS: &[(&str, &str)] = &[
+    ("{n} songs are now in your library.", "{} músicas já estão na sua biblioteca."),
+    ("{n} of {n} lists", "{0} de {1} playlists"),
+    ("{n} lists couldn't be read.", "Não foi possível ler {} playlists."),
     ("Couldn't open the browser. Go to {} and choose the file here.", "Não foi possível abrir o navegador. Acesse {} e escolha o arquivo aqui."),
     ("{n} songs still to check", "Faltam {} músicas para verificar"),
     ("Imported {n} songs, {n} not found.", "{0} músicas importadas, {1} não encontradas."),
@@ -643,8 +655,16 @@ const PT_BR_PATTERNS: &[(&str, &str)] = &[
 // ==================== TRANSLATION TABLES ====================
 
 const KO: &[(&str, &str)] = &[
+    ("Saving your songs", "곡을 저장하는 중"),
+    ("Sign in to Spotify", "Spotify에 로그인하세요"),
+    ("Use the window that just opened. It closes by itself and your playlists show up here.", "방금 열린 창에서 로그인하세요. 창은 자동으로 닫히고 플레이리스트가 여기에 나타나요."),
+    ("Your password goes straight to Spotify. Vinyl never sees it or keeps the session.", "비밀번호는 Spotify로 바로 전달돼요. Vinyl은 비밀번호를 보거나 세션을 저장하지 않아요."),
+    ("Reading your playlists", "플레이리스트를 읽는 중"),
+    ("Couldn't read your Spotify library. Try again in a few minutes.", "Spotify 보관함을 읽지 못했어요. 몇 분 뒤 다시 시도하세요."),
+    ("This song isn't on YouTube Music.", "이 곡은 YouTube Music에 없어요."),
+    ("Couldn't load this song. Press play to try again.", "곡을 불러오지 못했어요. 재생을 눌러 다시 시도하세요."),
     ("Version", "버전"),
-    ("Links work for public playlists on Spotify, Apple Music, Deezer and YouTube Music. To bring all your Spotify playlists and liked songs, use the button below.", "링크는 Spotify, Apple Music, Deezer, YouTube Music의 공개 플레이리스트에 사용할 수 있어요. Spotify의 모든 플레이리스트와 좋아요 곡은 아래 버튼을 사용하세요."),
+    ("Links work for public playlists on Spotify, Apple Music, Deezer and YouTube Music. To bring all your Spotify playlists and liked songs, sign in with the button below.", "링크는 Spotify, Apple Music, Deezer, YouTube Music의 공개 플레이리스트에 사용할 수 있어요. Spotify의 모든 플레이리스트와 좋아요 곡은 아래 버튼을 사용하세요."),
     ("Bring everything from Spotify", "Spotify에서 모두 가져오기"),
     ("Sign in with Spotify on the page that opened in your browser.", "브라우저에 열린 페이지에서 Spotify로 로그인하세요."),
     ("Press Export All, at the top right of the table.", "표 오른쪽 위의 Export All을 누르세요."),
@@ -667,7 +687,6 @@ const KO: &[(&str, &str)] = &[
     ("Reading the playlist…", "플레이리스트를 읽는 중…"),
     ("This playlist may be incomplete. Export it as CSV to get every song.", "일부 곡이 빠졌을 수 있어요. 모든 곡을 가져오려면 CSV로 내보내세요."),
     ("Import", "가져오기"),
-    ("Finding each song", "곡을 찾는 중"),
     ("Stop import", "가져오기 중지"),
     ("Import finished", "가져오기 완료"),
     ("Nothing was imported", "가져온 항목이 없어요"),
@@ -1335,8 +1354,16 @@ const KO: &[(&str, &str)] = &[
 ];
 
 const ES: &[(&str, &str)] = &[
+    ("Saving your songs", "Guardando tus canciones"),
+    ("Sign in to Spotify", "Inicia sesión en Spotify"),
+    ("Use the window that just opened. It closes by itself and your playlists show up here.", "Hazlo en la ventana que se acaba de abrir. Se cierra sola y tus listas aparecen aquí."),
+    ("Your password goes straight to Spotify. Vinyl never sees it or keeps the session.", "Tu contraseña va directo a Spotify. Vinyl no la ve ni guarda la sesión."),
+    ("Reading your playlists", "Leyendo tus listas"),
+    ("Couldn't read your Spotify library. Try again in a few minutes.", "No se pudo leer tu biblioteca de Spotify. Inténtalo de nuevo en unos minutos."),
+    ("This song isn't on YouTube Music.", "Esta canción no está en YouTube Music."),
+    ("Couldn't load this song. Press play to try again.", "No se pudo cargar esta canción. Pulsa reproducir para reintentar."),
     ("Version", "Versión"),
-    ("Links work for public playlists on Spotify, Apple Music, Deezer and YouTube Music. To bring all your Spotify playlists and liked songs, use the button below.", "Los enlaces sirven para listas públicas de Spotify, Apple Music, Deezer y YouTube Music. Para traer todas tus listas y Me gusta de Spotify, usa el botón de abajo."),
+    ("Links work for public playlists on Spotify, Apple Music, Deezer and YouTube Music. To bring all your Spotify playlists and liked songs, sign in with the button below.", "Los enlaces sirven para listas públicas de Spotify, Apple Music, Deezer y YouTube Music. Para traer todas tus listas y Me gusta de Spotify, usa el botón de abajo."),
     ("Bring everything from Spotify", "Traer todo de Spotify"),
     ("Sign in with Spotify on the page that opened in your browser.", "Entra con Spotify en la página que se abrió en tu navegador."),
     ("Press Export All, at the top right of the table.", "Pulsa Exportar todo (o Export All), arriba a la derecha de la tabla."),
@@ -1359,7 +1386,6 @@ const ES: &[(&str, &str)] = &[
     ("Reading the playlist…", "Leyendo la lista…"),
     ("This playlist may be incomplete. Export it as CSV to get every song.", "Puede que esta lista esté incompleta. Expórtala como CSV para traer todas las canciones."),
     ("Import", "Importar"),
-    ("Finding each song", "Buscando cada canción"),
     ("Stop import", "Detener importación"),
     ("Import finished", "Importación terminada"),
     ("Nothing was imported", "No se importó nada"),
@@ -2338,8 +2364,16 @@ const ES: &[(&str, &str)] = &[
 ];
 
 const FR: &[(&str, &str)] = &[
+    ("Saving your songs", "Enregistrement de vos titres"),
+    ("Sign in to Spotify", "Connectez-vous à Spotify"),
+    ("Use the window that just opened. It closes by itself and your playlists show up here.", "Utilisez la fenêtre qui vient de s'ouvrir. Elle se ferme toute seule et vos listes s'affichent ici."),
+    ("Your password goes straight to Spotify. Vinyl never sees it or keeps the session.", "Votre mot de passe va directement à Spotify. Vinyl ne le voit pas et ne garde pas la session."),
+    ("Reading your playlists", "Lecture de vos listes"),
+    ("Couldn't read your Spotify library. Try again in a few minutes.", "Impossible de lire votre bibliothèque Spotify. Réessayez dans quelques minutes."),
+    ("This song isn't on YouTube Music.", "Ce titre n'est pas sur YouTube Music."),
+    ("Couldn't load this song. Press play to try again.", "Impossible de charger ce titre. Appuyez sur lecture pour réessayer."),
     ("Version", "Version"),
-    ("Links work for public playlists on Spotify, Apple Music, Deezer and YouTube Music. To bring all your Spotify playlists and liked songs, use the button below.", "Les liens servent aux listes publiques de Spotify, Apple Music, Deezer et YouTube Music. Pour importer toutes vos listes et titres likés Spotify, utilisez le bouton ci-dessous."),
+    ("Links work for public playlists on Spotify, Apple Music, Deezer and YouTube Music. To bring all your Spotify playlists and liked songs, sign in with the button below.", "Les liens servent aux listes publiques de Spotify, Apple Music, Deezer et YouTube Music. Pour importer toutes vos listes et titres likés Spotify, utilisez le bouton ci-dessous."),
     ("Bring everything from Spotify", "Tout importer de Spotify"),
     ("Sign in with Spotify on the page that opened in your browser.", "Connectez-vous avec Spotify sur la page ouverte dans votre navigateur."),
     ("Press Export All, at the top right of the table.", "Appuyez sur Export All, en haut à droite du tableau."),
@@ -2362,7 +2396,6 @@ const FR: &[(&str, &str)] = &[
     ("Reading the playlist…", "Lecture de la liste…"),
     ("This playlist may be incomplete. Export it as CSV to get every song.", "Cette liste est peut-être incomplète. Exportez-la en CSV pour avoir tous les titres."),
     ("Import", "Importer"),
-    ("Finding each song", "Recherche de chaque titre"),
     ("Stop import", "Arrêter l'importation"),
     ("Import finished", "Importation terminée"),
     ("Nothing was imported", "Rien n'a été importé"),
@@ -3030,8 +3063,16 @@ const FR: &[(&str, &str)] = &[
 ];
 
 const PT_BR: &[(&str, &str)] = &[
+    ("Saving your songs", "Salvando suas músicas"),
+    ("Sign in to Spotify", "Entre no Spotify"),
+    ("Use the window that just opened. It closes by itself and your playlists show up here.", "Use a janela que acabou de abrir. Ela fecha sozinha e suas playlists aparecem aqui."),
+    ("Your password goes straight to Spotify. Vinyl never sees it or keeps the session.", "Sua senha vai direto para o Spotify. O Vinyl não a vê nem guarda a sessão."),
+    ("Reading your playlists", "Lendo suas playlists"),
+    ("Couldn't read your Spotify library. Try again in a few minutes.", "Não foi possível ler sua biblioteca do Spotify. Tente de novo em alguns minutos."),
+    ("This song isn't on YouTube Music.", "Esta música não está no YouTube Music."),
+    ("Couldn't load this song. Press play to try again.", "Não foi possível carregar esta música. Aperte play para tentar de novo."),
     ("Version", "Versão"),
-    ("Links work for public playlists on Spotify, Apple Music, Deezer and YouTube Music. To bring all your Spotify playlists and liked songs, use the button below.", "Links funcionam para playlists públicas do Spotify, Apple Music, Deezer e YouTube Music. Para trazer todas as suas playlists e curtidas do Spotify, use o botão abaixo."),
+    ("Links work for public playlists on Spotify, Apple Music, Deezer and YouTube Music. To bring all your Spotify playlists and liked songs, sign in with the button below.", "Links funcionam para playlists públicas do Spotify, Apple Music, Deezer e YouTube Music. Para trazer todas as suas playlists e curtidas do Spotify, use o botão abaixo."),
     ("Bring everything from Spotify", "Trazer tudo do Spotify"),
     ("Sign in with Spotify on the page that opened in your browser.", "Entre com o Spotify na página que abriu no navegador."),
     ("Press Export All, at the top right of the table.", "Clique em Export All, no canto superior direito da tabela."),
@@ -3054,7 +3095,6 @@ const PT_BR: &[(&str, &str)] = &[
     ("Reading the playlist…", "Lendo a playlist…"),
     ("This playlist may be incomplete. Export it as CSV to get every song.", "Esta playlist pode estar incompleta. Exporte em CSV para trazer todas as músicas."),
     ("Import", "Importar"),
-    ("Finding each song", "Procurando cada música"),
     ("Stop import", "Parar importação"),
     ("Import finished", "Importação concluída"),
     ("Nothing was imported", "Nada foi importado"),

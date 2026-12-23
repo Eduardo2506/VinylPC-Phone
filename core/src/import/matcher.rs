@@ -16,7 +16,7 @@ const CLOSE_SECONDS: f64 = 3.0;
 const VERSION_PENALTY: f64 = 0.3;
 const MIN_ARTIST: f64 = 0.6;
 const SAME_SECONDS: f64 = 1.5;
-const PACE: Duration = Duration::from_millis(900);
+pub(super) const PACE: Duration = Duration::from_millis(900);
 const STOPPED: &str = "Couldn't reach YouTube Music, so the import was paused. Check your connection and continue.";
 const LIMITED: &str = "YouTube Music asked for a break, so the import was paused. Wait at least 30 minutes before continuing.";
 
@@ -67,7 +67,7 @@ fn clean_title(title: &str) -> String {
     }
 }
 
-fn normalize(text: &str) -> String {
+pub(super) fn normalize(text: &str) -> String {
     let folded: String = text.to_lowercase().nfkd().filter(|c| !is_combining_mark(*c)).map(|c| if c.is_alphanumeric() { c } else { ' ' }).collect();
     folded.split_whitespace().collect::<Vec<_>>().join(" ")
 }
@@ -197,10 +197,10 @@ fn is_limit(trouble: &str) -> bool {
     ["403", "429"].iter().any(|code| trouble.contains(&format!("({code})")))
 }
 
-async fn search(innertube: &InnerTube, query: &str, filter: &str) -> Result<Vec<SongItem>, String> {
+async fn search(innertube: &InnerTube, query: &str, filter: &str, pace: Duration) -> Result<Vec<SongItem>, String> {
     let mut trouble = String::new();
     for attempt in 0..3u64 {
-        tokio::time::sleep(PACE).await;
+        tokio::time::sleep(pace).await;
         match innertube.search(query, filter).await {
             Ok(result) => {
                 let songs = result.items.into_iter().filter_map(|item| match item {
@@ -226,24 +226,24 @@ fn artist_in_title(track: &ImportTrack) -> Option<ImportTrack> {
     Some(ImportTrack { title: title.to_string(), artist: artist.to_string(), album: None, ..track.clone() })
 }
 
-async fn find(innertube: &InnerTube, track: &ImportTrack) -> Result<Option<SongItem>, String> {
-    if let Some(song) = find_as_written(innertube, track).await? {
+pub(super) async fn find(innertube: &InnerTube, track: &ImportTrack, pace: Duration) -> Result<Option<SongItem>, String> {
+    if let Some(song) = find_as_written(innertube, track, pace).await? {
         return Ok(Some(song));
     }
     let Some(other) = artist_in_title(track) else { return Ok(None) };
-    let found = find_as_written(innertube, &other).await?;
+    let found = find_as_written(innertube, &other, pace).await?;
     Ok(found.filter(|song| gap(track, song).is_some_and(|g| g <= CLOSE_SECONDS)))
 }
 
-async fn find_as_written(innertube: &InnerTube, track: &ImportTrack) -> Result<Option<SongItem>, String> {
+async fn find_as_written(innertube: &InnerTube, track: &ImportTrack, pace: Duration) -> Result<Option<SongItem>, String> {
     let first_artist = main_artist(&track.artist);
     let query = format!("{} {first_artist}", clean_title(&track.title)).trim().to_string();
-    let mut songs = search(innertube, &query, "songs").await?;
+    let mut songs = search(innertube, &query, "songs", pace).await?;
     if let Some(song) = pick(track, &songs, SONG_ACCEPT) {
         return Ok(Some(song));
     }
     if let Some(isrc) = track.isrc.as_deref().filter(|i| i.len() >= 10) {
-        let by_code = search(innertube, isrc, "songs").await?;
+        let by_code = search(innertube, isrc, "songs", pace).await?;
         if let Some(song) = pick(track, &by_code, FALLBACK_ACCEPT) {
             return Ok(Some(song));
         }
@@ -255,13 +255,13 @@ async fn find_as_written(innertube: &InnerTube, track: &ImportTrack) -> Result<O
         track.album.as_deref().filter(|a| !a.eq_ignore_ascii_case(&track.title)).map(|album| format!("{} {album}", clean_title(&track.title)))
     };
     if let Some(other) = other {
-        let more = search(innertube, &other, "songs").await?;
+        let more = search(innertube, &other, "songs", pace).await?;
         if let Some(song) = pick(track, &more, SONG_ACCEPT) {
             return Ok(Some(song));
         }
         songs.extend(more);
     }
-    let videos = search(innertube, &query, "videos").await?;
+    let videos = search(innertube, &query, "videos", pace).await?;
     Ok(pick(track, &videos, VIDEO_ACCEPT).or_else(|| pick(track, &songs, FALLBACK_ACCEPT)))
 }
 
@@ -282,7 +282,7 @@ pub async fn match_all(innertube: &InnerTube, tracks: &[ImportTrack], progress: 
         let song = match (&track.song, known.get(&key)) {
             (Some(song), _) => Some(song.clone()),
             (None, Some(answer)) => answer.clone(),
-            (None, None) => match find(innertube, track).await {
+            (None, None) => match find(innertube, track, PACE).await {
                 Ok(answer) => {
                     known.insert(key, answer.clone());
                     answer

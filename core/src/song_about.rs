@@ -437,7 +437,7 @@ fn build_links(song: &SongItem, spotify_id: Option<&str>, apple_music_id: Option
     if song.source.as_deref() != Some("local") && !song.id.starts_with("LOCAL_") {
         out.push(StoreLink {
             kind: StoreKind::YouTubeMusic,
-            url: format!("https://music.youtube.com/watch?v={}", song.id),
+            url: song.web_link(),
         });
     }
     out.push(StoreLink {
