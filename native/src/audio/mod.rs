@@ -1,5 +1,6 @@
 // playback, the song downloads into memory, a decoder thread turns it into samples and the speaker plays them from a ring
 
+pub mod crossmix;
 mod decode;
 pub mod eq;
 pub mod fx;
@@ -96,6 +97,9 @@ pub(crate) struct Shared {
     // the output frame where the next song begins (none is the u64 max) and the speaker's word that it got there
     pub switch_at: AtomicU64,
     pub switched: AtomicBool,
+    pub switch_base: AtomicU64,
+    pub switch_song: AtomicBool,
+    pub crossmix: Mutex<Option<crossmix::Taste>>,
     pub crossfade_ms: AtomicU32,
     // the sound output went away (unplugged, switched off), so the player opens it again
     pub lost: AtomicBool,
@@ -126,6 +130,9 @@ impl Default for Shared {
             ended: AtomicBool::new(false),
             switch_at: AtomicU64::new(u64::MAX),
             switched: AtomicBool::new(false),
+            switch_base: AtomicU64::new(0),
+            switch_song: AtomicBool::new(true),
+            crossmix: Mutex::new(None),
             crossfade_ms: AtomicU32::new(0),
             lost: AtomicBool::new(false),
             beats: AtomicU64::new(0),
@@ -429,6 +436,12 @@ impl Player {
 
     pub fn set_crossfade(&self, seconds: f32) {
         self.shared.crossfade_ms.store((seconds.clamp(0.0, 20.0) * 1000.0) as u32, Ordering::Release);
+    }
+
+    pub fn set_crossmix(&self, taste: Option<crossmix::Taste>) {
+        if let Ok(mut slot) = self.shared.crossmix.lock() {
+            *slot = taste;
+        }
     }
 
     pub fn crossfade(&self) -> f32 {

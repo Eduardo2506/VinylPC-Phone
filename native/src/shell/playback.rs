@@ -1,7 +1,7 @@
 // what's playing and what's next, picking a song, youtube's radio behind it, endless autoplay, the next song fetched early for gapless and crossfade, and what to do when a song won't play
 
 use super::alert::{Alert, AlertAction};
-use super::transition::crossfade_secs;
+use super::transition::{crossfade_secs, crossmix_taste};
 use super::settings_prefs::{animated_covers_enabled, autoplay_enabled, canvas_high_quality, high_quality_stream, pref_bool, pref_f32, yt_video_enabled};
 use super::{LyricsState, Shell};
 use crate::backend::Playable;
@@ -58,6 +58,8 @@ mod repeat_tests {
 
 // the next song's stream is asked for this long before the current one ends (plus the crossfade)
 const PREFETCH_LEAD: f64 = 30.0;
+
+const MIX_LEAD: f64 = 90.0;
 
 // autoplay keeps at least this many songs waiting after the one playing
 const AUTOPLAY_AHEAD: usize = 3;
@@ -782,7 +784,9 @@ impl Shell {
         if self.steer.is_some() {
             return;
         }
-        self.player.set_crossfade(if self.repeat != REPEAT_OFF || self.sleep_timer.is_end_of_song() { 0.0 } else { crossfade_secs(&self.settings) });
+        let joins = self.repeat == REPEAT_OFF && !self.sleep_timer.is_end_of_song();
+        self.player.set_crossfade(if joins { crossfade_secs(&self.settings) } else { 0.0 });
+        self.player.set_crossmix(crossmix_taste(&self.settings).filter(|_| joins));
         if let Some(message) = self.player.error() {
             if self.reported.as_deref() != Some(message.as_str()) {
                 self.reported = Some(message.clone());
@@ -855,7 +859,8 @@ impl Shell {
             return;
         }
         let (position, duration) = (self.player.position(), self.player.duration());
-        if duration <= 0.0 || duration - position > PREFETCH_LEAD + self.player.crossfade() as f64 {
+        let lead = if crossmix_taste(&self.settings).is_some() { MIX_LEAD } else { PREFETCH_LEAD };
+        if duration <= 0.0 || duration - position > lead + self.player.crossfade() as f64 {
             return;
         }
         self.play.want_next = Some(next.clone());

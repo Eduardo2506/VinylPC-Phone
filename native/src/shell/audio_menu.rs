@@ -180,6 +180,7 @@ pub(super) fn render_menu<'a>(shell: &mut Shell, ui: &mut Ui) -> El<'a> {
     let mix = id("alab-open-transition");
     let mode = pref_str(settings, &["playback", "transition"], "gapless");
     let mix_line = tr_str(match mode {
+        "crossmix" => "CrossMix",
         "auto" => "Automatic",
         "crossfade" => "Manual",
         _ => "Off",

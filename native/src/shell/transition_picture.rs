@@ -1,7 +1,7 @@
 // the phone's TransitionPicture, two songs as rounded bars in a bow tie with the old one narrowing into the crossing while the next opens out of it
 
 use crate::gfx::{Color, Rect};
-use crate::ui::{paint, sub, Curve, El, Id, Painter, Ui};
+use crate::ui::{div, paint, sub, Curve, El, Id, Painter, Ui};
 
 // overlap is how much of the width the blend takes (0 for gapless), and active lets a soft light drift along the songs
 pub(super) fn picture<'a>(ui: &mut Ui, me: Id, overlap: f32, active: bool) -> El<'a> {
@@ -13,6 +13,39 @@ pub(super) fn picture<'a>(ui: &mut Ui, me: Id, overlap: f32, active: bool) -> El
         ui.keep_moving();
     }
     paint(move |p: &mut Painter<'_>, r: Rect| draw(p, r, span, on, time))
+}
+
+pub(super) fn knot<'a>(ui: &mut Ui, me: Id, overlap: f32, active: bool) -> El<'a> {
+    let on = ui.anim(sub(me, 3), if active { 1.0 } else { 0.0 }, 0.5, Curve::Ease);
+    let time = ui.time();
+    let songs = picture(ui, me, overlap, active);
+    let weave = paint(move |p: &mut Painter<'_>, r: Rect| draw_knot(p, r, overlap, on, time));
+    div().w_full().h_full().child(songs.w_full().h_full()).child(weave.absolute(Some(0.0), Some(0.0), Some(0.0), Some(0.0)))
+}
+
+fn draw_knot(p: &mut Painter<'_>, r: Rect, overlap: f32, on: f32, time: f32) {
+    let left = (r.w * 0.06).clamp(10.0, 22.0);
+    let (mid, cy) = (r.x + r.w * 0.5, r.y + r.h * 0.5);
+    let fade = (r.w - left * 2.0) * overlap;
+    let beat = (-((time * 2.0).fract()) * 5.0).exp();
+    let glow = r.h * 0.45;
+    for k in 1..=10 {
+        let size = glow * k as f32 / 10.0;
+        p.scene.fill(Rect::new(mid - size, cy - size, size * 2.0, size * 2.0), size, Color::WHITE.with_alpha(0.004 + (0.006 + 0.012 * beat) * on));
+    }
+    let reach = fade * 0.55 + 8.0;
+    let steps = (reach * 2.0 / 2.0) as usize;
+    for k in 0..3 {
+        let phase = k as f32 * 2.0944 + time * 1.4;
+        let at = |i: usize| {
+            let d = i as f32 / steps as f32 * 2.0 - 1.0;
+            let bell = (1.0 - d * d).powi(2);
+            (mid + reach * d, cy + r.h * 0.15 * bell * (d * 7.5 + phase).sin())
+        };
+        for i in 0..steps {
+            p.scene.line(at(i), at(i + 1), 1.4, Color::hex(0x0e0e10).lerp(Color::WHITE, 0.22 + 0.3 * on));
+        }
+    }
 }
 
 fn draw(p: &mut Painter<'_>, r: Rect, span: f32, on: f32, time: f32) {
