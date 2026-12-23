@@ -1528,7 +1528,7 @@ fn window_attributes() -> WindowAttributes {
     #[cfg(target_os = "windows")]
     let attrs = {
         use winit::platform::windows::WindowAttributesExtWindows;
-        attrs.with_undecorated_shadow(true)
+        attrs.with_undecorated_shadow(true).with_taskbar_icon(window_icon())
     };
     attrs
 }
