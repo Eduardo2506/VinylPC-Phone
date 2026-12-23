@@ -64,7 +64,7 @@ object ServiceLinkResolver {
 
     fun youtubeFallback(song: MediaMetadata): String? =
         if (song.localUri != null || song.id.startsWith("LOCAL_")) null
-        else "https://music.youtube.com/watch?v=${song.id}"
+        else com.mochyy.mochymusic.importer.ImportedSongs.publicId(song.id)?.let { "https://music.youtube.com/watch?v=$it" }
 
     fun providerDisplayName(url: String?): String? = when {
         url == null -> null

@@ -59,7 +59,7 @@ object ImportedVersions {
         return found
     }
 
-    private suspend fun replace(context: Context, database: MusicDatabase, oldId: String, song: SongItem) {
+    internal suspend fun replace(context: Context, database: MusicDatabase, oldId: String, song: SongItem) {
         if (oldId == song.id) return
         // read before the transaction: a room flow waited on inside one never answers
         val playlistMaps = database.playlistIdsContainingSongs(listOf(oldId))

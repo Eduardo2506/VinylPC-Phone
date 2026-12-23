@@ -16,6 +16,7 @@ import kotlin.math.min
 class TrackMatcher(
     private val matches: ImportMatches? = null,
     private val source: ImportSource = ImportSource.OTHER,
+    private val failWhenOffline: Boolean = false,
 ) {
     private val cache = HashMap<String, SongItem?>()
 
@@ -122,8 +123,8 @@ class TrackMatcher(
                 return result.items.filterIsInstance<SongItem>().take(10)
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
-                if (attempt < 2) kotlinx.coroutines.delay(600L * (attempt + 1))
+            } catch (e: Exception) {
+                if (attempt < 2) kotlinx.coroutines.delay(600L * (attempt + 1)) else if (failWhenOffline) throw e
             }
         }
         return emptyList()

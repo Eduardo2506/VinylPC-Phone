@@ -160,6 +160,7 @@ private class SpotifyLibrary(
                     durationMs = track.long("duration_ms"),
                     addedAtMs = dateMs(entry.string("added_at")),
                     sourceId = track.string("id")?.let { "spotify:track:$it" },
+                    thumbnailUrl = largestImage(track["album"].obj()?.get("images").array()),
                     isrc = track["external_ids"].obj()?.string("isrc"),
                 )
             }
@@ -499,6 +500,9 @@ internal object SpotifyWebPlayer {
                         album = album,
                         durationMs = durationMs,
                         sourceId = uri?.takeIf { it.startsWith("spotify:track:") },
+                        thumbnailUrl = largestImage(
+                            (element.path("albumOfTrack", "coverArt", "sources") ?: element.path("album", "coverArt", "sources")).array(),
+                        ),
                     )
                     return
                 }

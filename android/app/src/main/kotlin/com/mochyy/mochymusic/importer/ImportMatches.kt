@@ -31,9 +31,10 @@ data class TrackMatch(
     val songArtists: List<String> = emptyList(),
     val songDuration: Int? = null,
     val songThumbnail: String? = null,
+    val isrc: String? = null,
 ) {
     val track: ImportedTrack
-        get() = ImportedTrack(title = title, artist = artist, album = album, durationMs = durationMs)
+        get() = ImportedTrack(title = title, artist = artist, album = album, durationMs = durationMs, isrc = isrc)
 
     fun pinnedSong(): SongItem = SongItem(
         id = songId,
@@ -73,8 +74,17 @@ class ImportMatches private constructor(private val file: File) {
             durationMs = track.durationMs,
             source = source.key,
             songId = song.id,
+            isrc = track.isrc,
         )
         dirty = true
+    }
+
+    fun songIdFor(track: ImportedTrack): String? = synchronized(lock) {
+        (all()[track.matchKey()] ?: all()[track.trackKey()])?.songId
+    }
+
+    fun withPrefix(prefix: String): List<TrackMatch> = synchronized(lock) {
+        all().values.filter { it.songId.startsWith(prefix) }
     }
 
     /** the track songId was imported as, a hand-picked one first */

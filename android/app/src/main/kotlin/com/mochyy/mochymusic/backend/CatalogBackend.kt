@@ -250,6 +250,12 @@ object CatalogBackend {
         return CharArray(16) { alphabet[Random.nextInt(alphabet.length)] }.concatToString()
     }
 
+    @Volatile
+    var importedSongId: (suspend (String) -> String)? = null
+
+    private suspend fun onlineId(id: String): String =
+        if (com.mochyy.mochymusic.importer.ImportedSongs.isPlaceholder(id)) importedSongId?.invoke(id) ?: id else id
+
     // ---- search and suggestions ----
 
     suspend fun searchSuggestions(query: String): Result<SearchSuggestions> =
@@ -308,7 +314,7 @@ object CatalogBackend {
         withBackendNonNull { it.playlistContinuation(continuation) }
 
     suspend fun getMediaInfo(videoId: String): Result<MediaInfo> =
-        withBackendNonNull { it.mediaInfo(videoId) }
+        withBackendNonNull { it.mediaInfo(onlineId(videoId)) }
 
     suspend fun getChannelId(browseId: String): String =
         withBackend { it.channelId(browseId).orEmpty() }.getOrDefault("")
@@ -316,7 +322,16 @@ object CatalogBackend {
     // ---- queues and radio ----
 
     suspend fun next(endpoint: WatchEndpoint, continuation: String? = null): Result<NextResult> =
-        withBackendNonNull { it.next(endpoint, continuation) }
+        withBackendNonNull { module ->
+            val asked = endpoint.videoId
+            val online = asked?.let { onlineId(it) }
+            if (asked == online) {
+                module.next(endpoint, continuation)
+            } else {
+                module.next(endpoint.copy(videoId = online, playlistId = endpoint.playlistId?.replace(asked.orEmpty(), online.orEmpty())), continuation)
+                    ?.let { found -> found.copy(items = found.items.map { if (it.id == online) it.copy(id = asked.orEmpty()) else it }) }
+            }
+        }
 
     suspend fun related(endpoint: BrowseEndpoint): Result<RelatedPage> =
         withBackendNonNull { it.related(endpoint) }
@@ -335,7 +350,7 @@ object CatalogBackend {
         preferStudio: Boolean = false,
         preferMp4: Boolean = false,
     ): Result<BackendAudioStream> = withBackendNonNull {
-        it.resolveAudioStream(videoId, playlistId, quality, networkMetered, preferVideo, preferStudio, preferMp4)
+        it.resolveAudioStream(onlineId(videoId), playlistId, quality, networkMetered, preferVideo, preferStudio, preferMp4)
     }.onSuccess { stream ->
         if (stream.isPremium && accountIsPremium != true) {
             accountIsPremium = true
@@ -344,24 +359,24 @@ object CatalogBackend {
     }
 
     suspend fun resolveVideoStreams(videoId: String): Result<BackendVideoStreams> =
-        withBackendNonNull { it.resolveVideoStreams(videoId) }
+        withBackendNonNull { it.resolveVideoStreams(onlineId(videoId)) }
 
     // ---- captions and transcripts ----
 
     suspend fun captions(videoId: String): Result<String> =
-        withBackendNonNull { it.captions(videoId) }
+        withBackendNonNull { it.captions(onlineId(videoId)) }
 
     suspend fun videoCaptions(videoId: String): Result<VideoCaptionsInfo> =
-        withBackendNonNull { it.videoCaptions(videoId) }
+        withBackendNonNull { it.videoCaptions(onlineId(videoId)) }
 
     suspend fun captionCues(captions: VideoCaptionsInfo, track: CaptionTrackInfo): Result<List<CaptionCue>> =
         withBackend { it.captionCues(captions, track) }
 
     suspend fun transcript(videoId: String): Result<String> =
-        withBackendNonNull { it.transcript(videoId) }
+        withBackendNonNull { it.transcript(onlineId(videoId)) }
 
     suspend fun mostReplayed(videoId: String): Result<List<ReplayMarker>> =
-        withBackendNonNull { it.mostReplayed(videoId) }
+        withBackendNonNull { it.mostReplayed(onlineId(videoId)) }
 
     // ---- account and playlist sync ----
 
@@ -382,7 +397,7 @@ object CatalogBackend {
         withBackendNonNull { it.libraryContinuation(continuation) }
 
     suspend fun likeVideo(videoId: String, like: Boolean): Result<Unit> =
-        withBackend { if (!it.likeVideo(videoId, like)) throw IOException("Like failed") }
+        withBackend { if (!it.likeVideo(onlineId(videoId), like)) throw IOException("Like failed") }
 
     suspend fun likePlaylist(playlistId: String, like: Boolean): Result<Unit> =
         withBackend { if (!it.likePlaylist(playlistId, like)) throw IOException("Like playlist failed") }
@@ -424,7 +439,7 @@ object CatalogBackend {
         withBackend { if (!it.moveSongPlaylist(playlistId, setVideoId, successorSetVideoId)) throw IOException("Move song failed") }
 
     suspend fun playbackTracking(videoId: String, playlistId: String? = null): Result<StreamTrackingInfo> =
-        withBackendNonNull { it.playbackTracking(videoId, playlistId) }
+        withBackendNonNull { it.playbackTracking(onlineId(videoId), playlistId) }
 
     suspend fun registerPlayback(tracking: StreamTrackingInfo, cpn: String): Result<Unit> =
         withBackend { if (!it.registerPlayback(tracking, cpn)) throw IOException("Playback registration failed") }

@@ -98,7 +98,7 @@
     <string name="import_progress_status_no_import">Sin importación en curso</string>
     <string name="import_progress_starting">Iniciando…</string>
     <string name="import_progress_background_hint">Puedes salir de esta página; la importación continuará y te avisará al finalizar.</string>
-    <string name="import_progress_found_ytm">Encontrado en YouTube Music</string>
+    <string name="import_progress_found_ytm">Canciones añadidas</string>
     <string name="import_progress_fraction">%1$d de %2$d</string>
     <string name="import_progress_added_to">Añadido a \"%1$s\"</string>
     <string name="import_progress_new_playlists">Nuevas listas</string>

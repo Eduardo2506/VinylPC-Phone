@@ -7,4 +7,5 @@
     <string name="vinyl_module_info">Créditos, géneros e historias de Genius y Wikipedia, y notas de álbumes de Apple Music.</string>
     <string name="essentials_vinyl_note">YouTube Music, 9 fuentes de letras, portadas, portadas animadas e información de canciones.</string>
     <string name="essentials_vinyl_off">Sin este paquete, Vinyl solo reproduce la música guardada en tu celular.</string>
+    <string name="import_song_not_found">Esta canción no está en YouTube Music</string>
 </resources>

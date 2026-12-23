@@ -5634,7 +5634,7 @@ class MusicService :
             val resolved = com.mochyy.mochymusic.backend.ServiceLinkResolver.resolvePreferredSongLink(
                 this@MusicService,
                 songData.toMediaMetadata(),
-            ) ?: "https://music.youtube.com/watch?v=$songId"
+            ) ?: "https://music.youtube.com/watch?v=${com.mochyy.mochymusic.importer.ImportedSongs.publicId(songId) ?: return@launch}"
             withContext(Dispatchers.Main) {
                 val shareIntent = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
