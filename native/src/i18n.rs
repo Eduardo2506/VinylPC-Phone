@@ -1803,7 +1803,7 @@ const ES: &[(&str, &str)] = &[
     ("Clip", "Recorte"),
     ("Tone", "Tono"),
     ("Echoes that darken as they repeat, with ping-pong and ducking", "Ecos que se oscurecen al repetirse, con ping-pong y ducking"),
-    ("Feedback", "Retroalimentación"),
+    ("Feedback", "Repeticiones"),
     ("Chorus, flanger or vibrato from one moving delay per side", "Chorus, flanger o vibrato a partir de un retardo móvil por lado"),
     ("Mode", "Modo"),
     ("Depth", "Profundidad"),
