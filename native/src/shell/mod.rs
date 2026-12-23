@@ -612,7 +612,7 @@ impl Shell {
         #[cfg(target_os = "windows")]
         self.poll_smtc();
         // compile the full player's warp and lyrics bloom shaders only once they're actually needed
-        if self.warp.is_none() && (self.full_open || self.full_progress.is_some()) {
+        if self.warp.is_none() && (self.full_open || self.full_progress.is_some() || self.floating_on()) {
             if let Ok(shader) = renderer.shader(gpu, include_str!("../shaders/warp.agsl")) {
                 self.warp = Some(shader);
             }
@@ -622,7 +622,7 @@ impl Shell {
                 self.vinyl = Some(shader);
             }
         }
-        if self.lyrics_bloom.is_none() && (self.full_open || self.full_progress.is_some() || self.pane == Some(PaneTab::Lyrics)) {
+        if self.lyrics_bloom.is_none() && (self.full_open || self.full_progress.is_some() || self.pane == Some(PaneTab::Lyrics) || (self.floating_on() && self.floating_tall())) {
             if let Ok(shader) = renderer.shader(gpu, include_str!("../shaders/lyrics_bloom.agsl")) {
                 self.lyrics_bloom = Some(shader);
             }
