@@ -585,6 +585,17 @@ impl Library {
         self.commit(&mut current, store)
     }
 
+    pub async fn waiting_ids(&self) -> HashSet<String> {
+        self.data.read().await.songs.keys().filter(|id| crate::import::later::is_waiting(id)).cloned().collect()
+    }
+
+    pub async fn same_playlist(&self, name: &str, songs: &[SongItem]) -> Option<String> {
+        let store = self.data.read().await;
+        let wanted: HashSet<&str> = songs.iter().map(|s| s.id.as_str()).collect();
+        let shares = |p: &&LocalPlaylist| p.song_ids.iter().any(|id| wanted.contains(id.as_str()));
+        store.playlists.iter().filter(|p| p.name == name).find(shares).map(|p| p.id.clone())
+    }
+
     pub async fn waiting_songs(&self, at_once: usize) -> Vec<SongItem> {
         let store = self.data.read().await;
         let mut liked: Vec<&LibrarySong> = store.songs.values().filter(|s| s.liked_at.is_some()).collect();
@@ -1700,6 +1711,10 @@ mod tests {
         library.record_play(song("import:a"), 5).await.unwrap();
         library.save_session(PlayerSession { queue: vec![song("import:a"), song("import:b")], index: 0, position: 1.0, title: None }).await.unwrap();
         assert_eq!(library.all_liked().await.len(), 1);
+        assert_eq!(library.same_playlist("Viaje", &[song("otra"), song("import:x")]).await.as_deref(), Some(list.as_str()));
+        assert_eq!(library.same_playlist("Viaje", &[song("otra")]).await, None);
+        assert_eq!(library.same_playlist("Otra", &[song("import:x")]).await, None);
+        assert_eq!(library.waiting_ids().await.len(), 3);
         let ids = |songs: Vec<SongItem>| songs.into_iter().map(|s| s.id).collect::<Vec<_>>();
         assert_eq!(ids(library.waiting_songs(1).await), ["import:a", "import:x", "import:b"]);
 

@@ -238,6 +238,20 @@ impl OnboardingUi {
         }
     }
 
+    pub(crate) fn use_account(&mut self, name: String, photo: Option<String>, settings: &vinyl_core::library::AppSettings) {
+        if !self.open {
+            return;
+        }
+        if !name.is_empty() && (self.username.trim().is_empty() || self.username == profile_name(settings)) {
+            self.username = name.chars().take(32).collect();
+            self.username_seeded = true;
+        }
+        if photo.is_some() && self.avatar_path == profile_avatar_path(settings) {
+            self.avatar_path = photo;
+            self.stale_avatar_tex = self.avatar_tex.take().or(self.stale_avatar_tex.take());
+        }
+    }
+
     // the link runs the first sync itself once a phone pairs, and onboarding waits for that one
     pub(crate) fn on_paired(&mut self, dev_id: String, backend: &crate::backend::Backend) {
         if self.open && self.phone_modal == PhoneModal::Connect {

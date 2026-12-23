@@ -2,7 +2,7 @@ use super::{matcher, ImportTrack};
 use crate::youtube::innertube::InnerTube;
 use crate::youtube::models::{AlbumRef, ArtistRef, SongItem};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
@@ -77,14 +77,15 @@ impl Links {
         self.known().links.clone()
     }
 
-    pub fn songs_for(&self, tracks: &[ImportTrack]) -> Vec<SongItem> {
+    pub fn songs_for(&self, tracks: &[ImportTrack], held: &HashSet<String>) -> Vec<SongItem> {
         let mut known = self.known();
         let songs = tracks.iter().map(|track| {
             if let Some(song) = &track.song {
                 return song.clone();
             }
             let id = waiting_id(track);
-            if let Some(song) = known.links.get(&id) {
+            let found = known.links.get(&id).filter(|_| !held.contains(&id));
+            if let Some(song) = found {
                 return song.clone();
             }
             known.missing.remove(&id);
@@ -222,7 +223,7 @@ mod tests {
     async fn songs_are_ready_before_they_are_found() {
         let folder = folder();
         let links = Links::open(&folder);
-        let songs = links.songs_for(&[track("Lagrimita"), track("LAGRIMITA"), track("Otra")]);
+        let songs = links.songs_for(&[track("Lagrimita"), track("LAGRIMITA"), track("Otra")], &HashSet::new());
         assert_eq!(songs[0].id, songs[1].id);
         assert_ne!(songs[0].id, songs[2].id);
         assert!(is_waiting(&songs[0].id) && songs[0].id.len() == PREFIX.len() + 24);
@@ -235,7 +236,9 @@ mod tests {
         links.save();
         let again = Links::open(&folder);
         assert_eq!(again.known_id(&songs[0].id).as_deref(), Some("abcdefghijk"));
-        assert_eq!(again.songs_for(&[track("Lagrimita")])[0].id, "abcdefghijk");
+        assert_eq!(again.songs_for(&[track("Lagrimita")], &HashSet::new())[0].id, "abcdefghijk");
+        let held = HashSet::from([songs[0].id.clone()]);
+        assert_eq!(again.songs_for(&[track("Lagrimita")], &held)[0].id, songs[0].id);
         let _ = std::fs::remove_dir_all(folder);
     }
 
@@ -245,13 +248,13 @@ mod tests {
         let folder = folder();
         let links = Links::open(&folder);
         let innertube = InnerTube::new();
-        let mut song = links.songs_for(&[track("Lagrimita")]).remove(0);
+        let mut song = links.songs_for(&[track("Lagrimita")], &HashSet::new()).remove(0);
         for _ in 0..2 {
             let start = std::time::Instant::now();
             println!("{:?} in {:?}", links.real_id(&innertube, &song).await, start.elapsed());
         }
         assert!(links.known_id(&song.id).is_some());
-        song = links.songs_for(&[ImportTrack { title: "zxqv qqwx 9981 nada".into(), artist: "nadie zzxq".into(), ..ImportTrack::default() }]).remove(0);
+        song = links.songs_for(&[ImportTrack { title: "zxqv qqwx 9981 nada".into(), artist: "nadie zzxq".into(), ..ImportTrack::default() }], &HashSet::new()).remove(0);
         assert_eq!(links.real_id(&innertube, &song).await, Err(NOT_FOUND.to_string()));
         let _ = std::fs::remove_dir_all(folder);
     }
@@ -261,7 +264,7 @@ mod tests {
         let folder = folder();
         let tracks: Vec<_> = (0..5000).map(|i| track(&format!("Canción {i}"))).collect();
         let start = std::time::Instant::now();
-        assert_eq!(Links::open(&folder).songs_for(&tracks).len(), 5000);
+        assert_eq!(Links::open(&folder).songs_for(&tracks, &HashSet::new()).len(), 5000);
         assert!(start.elapsed() < Duration::from_secs(5));
         let _ = std::fs::remove_dir_all(folder);
     }
