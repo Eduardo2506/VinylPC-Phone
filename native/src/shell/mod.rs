@@ -38,6 +38,9 @@ mod settings_prefs;
 mod settings_sound;
 mod effect_pictures;
 mod effects;
+mod equalizer;
+mod audio_menu;
+mod transition;
 mod stage;
 mod stage_view;
 mod playlist_form;
@@ -441,6 +444,7 @@ impl Shell {
         if let Some(s) = sub {
             match (target, s) {
                 (settings_prefs::Category::AudioLab, "eq") => self.settings_ui.audio_lab_sub = Some("eq"),
+                (settings_prefs::Category::AudioLab, "bands") => (self.settings_ui.audio_lab_sub, self.settings_ui.eq.tab) = (Some("eq"), 1),
                 (settings_prefs::Category::AudioLab, "quality") => self.settings_ui.audio_lab_sub = Some("quality"),
                 (settings_prefs::Category::AudioLab, "effects") => self.settings_ui.audio_lab_sub = Some("effects"),
                 (settings_prefs::Category::AudioLab, "stage") => self.settings_ui.audio_lab_sub = Some("stage"),
@@ -508,7 +512,8 @@ impl Shell {
         self.player.set_fx(effects::build_fx(&self.settings));
         self.apply_stage();
         self.player.set_volume_curve(effects::build_curve(&self.settings));
-        self.player.set_crossfade(settings_prefs::crossfade_secs(&self.settings));
+        self.player.set_crossfade(transition::crossfade_secs(&self.settings));
+        self.player.set_pause_fade(transition::pause_fade_secs(&self.settings));
         self.player.set_playback_rate(settings_prefs::pref_f32(&self.settings, &["playback", "speed"], 1.0));
         self.player.set_output(play_on::picked_output(self));
         self.restore_volume();

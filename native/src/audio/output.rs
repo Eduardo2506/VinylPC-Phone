@@ -99,6 +99,7 @@ fn open_on(device: &cpal::Device, shared: Arc<Shared>, make_ring: &mut impl FnMu
     let low_step = smoothing(180.0);
     let mid_step = smoothing(2500.0);
     let mut meters = [0.0_f32; 4];
+    let device_rate = rate as f32;
 
     let callback_shared = shared.clone();
     let callback = move |out: &mut [f32], _: &cpal::OutputCallbackInfo| {
@@ -130,7 +131,8 @@ fn open_on(device: &cpal::Device, shared: Arc<Shared>, make_ring: &mut impl FnMu
         let rate = f64::from(f32::from_bits(shared.playback_rate.load(Ordering::Relaxed)));
         let needed = ((source_phase + frames as f64 * rate).ceil() as usize + 1).saturating_mul(ch);
         let read = available.min(needed);
-        let step_level = if paused { -1.0 / FADE_FRAMES } else { 1.0 / FADE_FRAMES };
+        let fade = (shared.pause_fade_ms.load(Ordering::Relaxed) as f32 / 1000.0 * device_rate).max(FADE_FRAMES);
+        let step_level = if paused { -1.0 / fade } else { 1.0 / fade };
         let step_gain = (target_gain - gain) / frames.max(1) as f32;
         let (level_before, gain_before) = (level, gain);
         let mut n = 0;
@@ -182,10 +184,15 @@ fn open_on(device: &cpal::Device, shared: Arc<Shared>, make_ring: &mut impl FnMu
         equalizer.process(&shared.eq, &mut out[..n]);
         effects.process(&shared.fx, &mut out[..n], rate as f32);
         (level, gain) = (level_before, gain_before);
+        let listened = shared.measure_theme_audio.load(Ordering::Relaxed);
         for frame in out[..n].chunks_exact_mut(ch) {
+            if listened {
+                shared.tap.push((frame[0] + frame[ch - 1]) * 0.5);
+            }
             level = (level + step_level).clamp(0.0, 1.0);
             gain += step_gain;
-            frame.iter_mut().for_each(|x| *x = (*x * level * gain).clamp(-1.0, 1.0));
+            let curved = level * level * (3.0 - 2.0 * level);
+            frame.iter_mut().for_each(|x| *x = (*x * curved * gain).clamp(-1.0, 1.0));
         }
         out[n..].fill(0.0);
         gain = target_gain;

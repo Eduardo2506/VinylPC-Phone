@@ -25,6 +25,8 @@ static INTER_SEMIBOLD: &[u8] = include_bytes!("../../assets/fonts/inter_semibold
 pub(crate) static INTER_BOLD: &[u8] = include_bytes!("../../assets/fonts/inter_bold.ttf");
 const INTER_FAMILY: &str = "Inter 24pt";
 
+const MONO_FAMILY: Family<'static> = if cfg!(windows) { Family::Name("Consolas") } else { Family::Monospace };
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Weight {
     SemiBold,
@@ -50,11 +52,12 @@ pub struct TextStyle {
     pub tracking: f32,
     // past this many lines the text ends in an ellipsis, and one line never wraps, like css text-overflow
     pub max_lines: Option<usize>,
+    pub mono: bool,
 }
 
 impl TextStyle {
     pub fn new(size: f32, weight: Weight, color: Color) -> Self {
-        Self { size, weight, color, line_height: 1.25, max_width: None, align: Align::Left, tracking: TRACKING, max_lines: None }
+        Self { size, weight, color, line_height: 1.25, max_width: None, align: Align::Left, tracking: TRACKING, max_lines: None, mono: false }
     }
 
     pub fn wrap(mut self, width: f32) -> Self {
@@ -79,6 +82,11 @@ impl TextStyle {
 
     pub fn tracking(mut self, em: f32) -> Self {
         self.tracking = em;
+        self
+    }
+
+    pub fn mono(mut self) -> Self {
+        self.mono = true;
         self
     }
 
@@ -499,11 +507,11 @@ impl TextSystem {
         }
         let family = self.module_font_family.as_deref().filter(|_| self.use_module_font);
         let weight = match style.weight {
-            Weight::SemiBold if family.is_some() => cosmic_text::Weight::NORMAL,
+            Weight::SemiBold if family.is_some() || style.mono => cosmic_text::Weight::NORMAL,
             Weight::SemiBold => cosmic_text::Weight::SEMIBOLD,
             Weight::Bold => cosmic_text::Weight::BOLD,
         };
-        let attrs = Attrs::new().family(Family::Name(family.unwrap_or(INTER_FAMILY))).weight(weight).letter_spacing(style.tracking);
+        let attrs = Attrs::new().family(if style.mono { MONO_FAMILY } else { Family::Name(family.unwrap_or(INTER_FAMILY)) }).weight(weight).letter_spacing(style.tracking);
         let align = match style.align {
             Align::Left => None,
             Align::Center => Some(cosmic_text::Align::Center),
@@ -530,11 +538,11 @@ impl TextSystem {
         }
         let family = self.module_font_family.as_deref().filter(|_| self.use_module_font);
         let weight = match style.weight {
-            Weight::SemiBold if family.is_some() => cosmic_text::Weight::NORMAL,
+            Weight::SemiBold if family.is_some() || style.mono => cosmic_text::Weight::NORMAL,
             Weight::SemiBold => cosmic_text::Weight::SEMIBOLD,
             Weight::Bold => cosmic_text::Weight::BOLD,
         };
-        let attrs = Attrs::new().family(Family::Name(family.unwrap_or(INTER_FAMILY))).weight(weight).letter_spacing(style.tracking);
+        let attrs = Attrs::new().family(if style.mono { MONO_FAMILY } else { Family::Name(family.unwrap_or(INTER_FAMILY)) }).weight(weight).letter_spacing(style.tracking);
         let align = match style.align {
             Align::Left => None,
             Align::Center => Some(cosmic_text::Align::Center),
@@ -666,7 +674,7 @@ fn layout_key(text: &str, style: &TextStyle, scale: f32) -> u64 {
     mix(&mut h, style.size.to_bits() as u64 | ((style.line_height.to_bits() as u64) << 32));
     mix(&mut h, style.tracking.to_bits() as u64 | ((scale.to_bits() as u64) << 32));
     mix(&mut h, style.max_width.map_or(u64::MAX, |w| w.to_bits() as u64));
-    let flags = (style.weight as u64) | ((style.align as u64) << 2) | (style.max_lines.map_or(0, |n| n as u64 + 1) << 8);
+    let flags = (style.weight as u64) | ((style.align as u64) << 2) | (style.max_lines.map_or(0, |n| n as u64 + 1) << 8) | (u64::from(style.mono) << 7);
     mix(&mut h, flags);
     h ^ (h >> 32)
 }

@@ -49,16 +49,13 @@ fn draw(p: &mut Painter<'_>, r: Rect, span: f32, on: f32, time: f32) {
         p.scene.fill(Rect::new(x - bar_w * 0.5, cy - reach, bar_w, reach * 2.0), bar_w * 0.5, Color::WHITE.with_alpha(alpha));
     }
 
-    // the volume as two smooth lines crossing in the middle, drawn as a run of small dots
     let alpha = 0.5 + 0.3 * on;
-    let mut x = left;
-    while x <= right {
-        let o = opening(x);
-        for sign in [1.0f32, -1.0] {
-            let y = cy - sign * half * o;
-            p.scene.fill(Rect::new(x - 0.9, y - 0.9, 1.8, 1.8), 0.9, Color::WHITE.with_alpha(alpha));
+    for sign in [1.0f32, -1.0] {
+        let steps = (wide / 2.0) as usize;
+        let at = |i: usize| (left + wide * i as f32 / steps as f32, cy - sign * half * opening(left + wide * i as f32 / steps as f32));
+        for i in 0..steps {
+            p.scene.line(at(i), at(i + 1), 1.8, Color::hex(0x0e0e10).lerp(Color::WHITE, alpha));
         }
-        x += 1.2;
     }
 }
 

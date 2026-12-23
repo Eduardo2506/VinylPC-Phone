@@ -1,4 +1,4 @@
-mod dsp;
+pub(crate) mod dsp;
 mod hearing;
 mod splitter;
 mod tail;

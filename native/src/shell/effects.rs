@@ -15,8 +15,8 @@ use serde_json::{json, Value};
 use vinyl_core::library::AppSettings;
 
 const CARD: Color = Color::hex(0x1c1c1e);
-const ROW: Color = Color::hex(0x26262a);
-const CHIP: Color = Color::hex(0x29292e);
+pub(super) const ROW: Color = Color::hex(0x26262a);
+pub(super) const CHIP: Color = Color::hex(0x29292e);
 pub(super) const SOFT: Color = Color::hex(0x9a9aa0);
 pub(super) const FAINT: Color = Color::hex(0x5c5c63);
 const STAGE_H: f32 = 150.0;
@@ -136,7 +136,7 @@ fn speed_of(settings: &AppSettings) -> f32 {
     pref_f32(settings, &["playback", "speed"], 1.0).clamp(0.5, 2.0)
 }
 
-fn active(settings: &AppSettings) -> Vec<(&'static str, &'static str)> {
+pub(super) fn active(settings: &AppSettings) -> Vec<(&'static str, &'static str)> {
     let fx = build_fx(settings);
     let moved = !same(speed_of(settings), 1.0) || (fx.keep_pitch && fx.semitones != 0.0);
     let all = [
@@ -151,11 +151,6 @@ fn active(settings: &AppSettings) -> Vec<(&'static str, &'static str)> {
         (build_curve(settings).on, "face-volume", "Volume"),
     ];
     all.into_iter().filter(|(on, ..)| *on).map(|(_, key, name)| (key, name)).collect()
-}
-
-pub(crate) fn effects_line(settings: &AppSettings) -> Option<String> {
-    let on: Vec<&str> = active(settings).into_iter().filter(|(key, _)| *key != "face-norm").map(|(_, name)| tr_str(name)).collect();
-    (!on.is_empty()).then(|| on.join(" · "))
 }
 
 pub(super) fn percent(value: f32) -> String {
@@ -288,6 +283,25 @@ pub(super) fn chips<'a>(ui: &mut Ui, name: &str, labels: &[&'static str], picked
         line = line.child(chip(ui, me, text(*label, font(14.0, if on { Color::BLACK } else { Color::WHITE })), on));
     }
     (line, chosen)
+}
+
+pub(super) fn segments<'a>(ui: &mut Ui, name: &str, labels: &[&'static str], picked: usize) -> (El<'a>, Option<usize>) {
+    let count = labels.len() as f32;
+    let at = ui.anim(id(name), picked as f32, 0.32, crate::ui::Curve::Ios);
+    let mut chosen = None;
+    let mut line = row().w_full().h_full();
+    for (i, label) in labels.iter().enumerate() {
+        let me = id_at(name, i);
+        if ui.clicked(me) {
+            chosen = Some(i);
+        }
+        let near = (1.0 - (at - i as f32).abs()).clamp(0.0, 1.0);
+        let ink = Color::WHITE.lerp(Color::BLACK, near);
+        line = line.child(row().id(me).grow(1.0).w(0.0).min_w(0.0).h_full().center().child(text(*label, font(14.0, ink).lines(1))));
+    }
+    let pill = row().absolute(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).child(div().w_pct(at / count).h_full().no_shrink()).child(div().w_pct(1.0 / count).h_full().no_shrink().radius(19.0).bg(Color::WHITE));
+    let track = div().w_full().h_full().child(pill).child(line);
+    (div().w_full().h(46.0).no_shrink().radius(23.0).bg(CARD).stroke(1.0, STAGE_LINE).p(4.0).child(track), chosen)
 }
 
 pub(super) fn link<'a>(ui: &mut Ui, me: Id, glyph: &'static str, words: &'static str, on: bool) -> (El<'a>, bool) {
@@ -437,7 +451,7 @@ fn loudness_card<'a>(page: &mut Page<'_>, ui: &mut Ui, pressed_db: f32) -> El<'a
 fn spatial_card<'a>(page: &mut Page<'_>, ui: &mut Ui) -> El<'a> {
     let now = build_fx(page.settings).spatial;
     let (head, flip) = switch_row(ui, id("fx-spatial"), "Spatial audio", now.on, false);
-    let (modes, mode) = chips(ui, "fx-spatial-mode", &["Crossfeed", "Virtual speakers"], Some(usize::from(now.speakers)));
+    let (modes, mode) = segments(ui, "fx-spatial-mode", &["Crossfeed", "Virtual speakers"], usize::from(now.speakers));
     let mut changes: Vec<(&str, Value)> = Vec::new();
     if flip {
         changes.push(("on", json!(!now.on)));
@@ -708,7 +722,7 @@ fn header<'a>(ui: &mut Ui, settings: &AppSettings, beat: Beat) -> El<'a> {
 }
 
 pub(super) fn listening(shell: &Shell) -> bool {
-    shell.settings_ui.open && shell.settings_ui.category == super::settings_prefs::Category::AudioLab && matches!(shell.settings_ui.audio_lab_sub, Some("effects" | "stage"))
+    shell.settings_ui.open && shell.settings_ui.category == super::settings_prefs::Category::AudioLab && matches!(shell.settings_ui.audio_lab_sub, None | Some("effects" | "stage" | "eq"))
 }
 
 pub(super) fn render_effects<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'a> {
@@ -745,7 +759,7 @@ mod tests {
     fn effects_start_off_and_follow_the_chosen_space() {
         let mut s = AppSettings::default();
         let fx = build_fx(&s);
-        assert!(fx == FxSettings::default() && build_curve(&s) == VolumeCurve::default() && effects_line(&s).is_none());
+        assert!(fx == FxSettings::default() && build_curve(&s) == VolumeCurve::default() && active(&s).iter().all(|(key, _)| *key == "face-norm"));
         set_pref(&mut s, &["audioLab", REVERB], json!({ "on": true, "space": "stadium" }));
         set_pref(&mut s, &["audioLab", PITCH], json!(40));
         let fx = build_fx(&s);

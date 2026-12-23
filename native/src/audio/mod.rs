@@ -8,6 +8,7 @@ mod output;
 pub mod spatial;
 pub mod stage;
 pub mod stream;
+pub mod tap;
 
 pub use output::{devices as output_devices, OutputChoice};
 
@@ -80,6 +81,8 @@ pub(crate) struct Shared {
     pub playback_rate: AtomicU32,
     pub measure_theme_audio: AtomicBool,
     pub theme_audio: AtomicU32,
+    pub tap: tap::Tap,
+    pub pause_fade_ms: AtomicU32,
     // frames the speaker has played since the position was last set
     pub played: AtomicU64,
     pub load_generation: AtomicU64,
@@ -112,6 +115,8 @@ impl Default for Shared {
             playback_rate: AtomicU32::new(1.0f32.to_bits()),
             measure_theme_audio: AtomicBool::new(false),
             theme_audio: AtomicU32::new(0),
+            tap: tap::Tap::default(),
+            pause_fade_ms: AtomicU32::new(0),
             played: AtomicU64::new(0),
             load_generation: AtomicU64::new(0),
             loaded_generation: AtomicU64::new(0),
@@ -207,6 +212,14 @@ impl Player {
     pub fn set_fx(&mut self, settings: fx::FxSettings) {
         self.fx = settings;
         self.shared.fx.set(settings);
+    }
+
+    pub fn set_pause_fade(&self, seconds: f32) {
+        self.shared.pause_fade_ms.store((seconds.clamp(0.0, 10.0) * 1000.0) as u32, Ordering::Relaxed);
+    }
+
+    pub(crate) fn tap(&self) -> Option<(&tap::Tap, u32)> {
+        self.output.as_ref().map(|o| (&self.shared.tap, o.rate))
     }
 
     pub fn set_stage(&mut self, sound: stage::StageSound) {
@@ -415,7 +428,7 @@ impl Player {
     }
 
     pub fn set_crossfade(&self, seconds: f32) {
-        self.shared.crossfade_ms.store((seconds.clamp(0.0, 12.0) * 1000.0) as u32, Ordering::Release);
+        self.shared.crossfade_ms.store((seconds.clamp(0.0, 20.0) * 1000.0) as u32, Ordering::Release);
     }
 
     pub fn crossfade(&self) -> f32 {
@@ -597,6 +610,7 @@ impl Player {
         let fresh = Arc::new(Shared::default());
         fresh.paused.store(self.paused(), Ordering::Release);
         fresh.gain.store(self.effective_volume().to_bits(), Ordering::Release);
+        fresh.pause_fade_ms.store(self.shared.pause_fade_ms.load(Ordering::Relaxed), Ordering::Relaxed);
         fresh.crossfade_ms.store(self.shared.crossfade_ms.load(Ordering::Acquire), Ordering::Release);
         fresh.eq.set(self.eq.clone());
         fresh.fx.set(self.fx);
