@@ -6,6 +6,7 @@ fn main() {
     {
         let mut res = winresource::WindowsResource::new();
         res.set_icon("assets/app-icons/icon.ico");
+        res.set_icon_with_id("assets/app-icons/icon.ico", "21");
         res.set("ProductName", "Vinyl");
         res.set("FileDescription", "Vinyl");
         let _ = res.compile();
