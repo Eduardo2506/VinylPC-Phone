@@ -21,6 +21,7 @@ mod playback;
 mod profiles;
 mod player;
 mod player_square;
+mod player_turntable;
 mod queue;
 mod remote;
 pub(crate) mod hangul;
@@ -205,6 +206,7 @@ pub struct Shell {
     pub route_progress: Option<f32>,
     // compiled lazily when the full player or lyrics first open so startup doesn't pay for them
     warp: Option<Rc<RuntimeShader>>,
+    vinyl: Option<Rc<RuntimeShader>>,
     pub(crate) lyrics_bloom: Option<Rc<RuntimeShader>>,
     // live animated cover streams (full player + open album/playlist page)
     canvas: Option<crate::canvas::CanvasPlayer>,
@@ -392,6 +394,7 @@ impl Shell {
             route_from: None,
             route_progress: None,
             warp: None,
+            vinyl: None,
             lyrics_bloom: None,
             canvas: None,
             canvas_image: None,
@@ -612,6 +615,11 @@ impl Shell {
         if self.warp.is_none() && (self.full_open || self.full_progress.is_some()) {
             if let Ok(shader) = renderer.shader(gpu, include_str!("../shaders/warp.agsl")) {
                 self.warp = Some(shader);
+            }
+        }
+        if self.vinyl.is_none() && (self.full_open || self.full_progress.is_some()) {
+            if let Ok(shader) = renderer.shader(gpu, include_str!("../shaders/vinyl.agsl")) {
+                self.vinyl = Some(shader);
             }
         }
         if self.lyrics_bloom.is_none() && (self.full_open || self.full_progress.is_some() || self.pane == Some(PaneTab::Lyrics)) {

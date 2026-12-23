@@ -505,6 +505,10 @@ impl Scene {
         self.picture(image, rect, [0.0, 0.0, 1.0, 1.0], 0.0, opacity, rotation);
     }
 
+    pub fn image_spun(&mut self, image: ImageId, rect: Rect, radius: f32, rotation: f32, opacity: f32) {
+        self.picture(image, rect, [0.0, 0.0, 1.0, 1.0], radius, opacity, rotation);
+    }
+
     fn picture(&mut self, image: ImageId, rect: Rect, uv: [f32; 4], radius: f32, opacity: f32, rotation: f32) {
         let s = self.scale;
         let (clip, clip_radius) = self.clip();
@@ -786,6 +790,13 @@ impl Scene {
             let (sin, cos) = angle.sin_cos();
             quad.rect[0] = pivot.0 + dx * cos - dy * sin - w * 0.5;
             quad.rect[1] = pivot.1 + dx * sin + dy * cos - h * 0.5;
+            if quad.params[0] == KIND_LINEAR {
+                for i in [0, 2] {
+                    let (gx, gy) = (quad.grad[i] - pivot.0, quad.grad[i + 1] - pivot.1);
+                    quad.grad[i] = pivot.0 + gx * cos - gy * sin;
+                    quad.grad[i + 1] = pivot.1 + gx * sin + gy * cos;
+                }
+            }
             if quad.params[0] < KIND_IMAGE {
                 quad.uv[0] += angle;
             } else if quad.params[0] == KIND_IMAGE || quad.params[0] == KIND_GLYPH {

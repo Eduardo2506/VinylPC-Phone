@@ -5,7 +5,7 @@ use super::settings_integrations::{self, IntegrationsUi};
 use super::settings_prefs::{
     animated_covers_enabled, animations_enabled, autoplay_enabled, background_restriction_enabled, blur_enabled, blur_quality,
     canvas_background_enabled, canvas_high_quality, element_blur_enabled, high_bloom_enabled, pref_bool, pref_f32,
-    romanize_enabled, search_matches, set_pref, square_player, yt_video_enabled, Category,
+    romanize_enabled, search_matches, set_player_style, set_pref, player_style, yt_video_enabled, Category, PlayerStyle,
 };
 use super::Shell;
 use crate::backend::format_bytes;
@@ -1013,45 +1013,47 @@ fn render_now_playing<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> E
         )
 }
 
-// square card or edge to edge, each card a tiny full player drawn with the playing song's cover
 fn player_style_section<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'a> {
-    let square = square_player(&shell.settings);
+    let now = player_style(&shell.settings);
     let url = shell.current.as_ref().map(|s| s.thumbnail.clone()).unwrap_or_default();
     let cover = shell.images.get(&shell.backend, &url, 96.0, 96.0, 2.0);
     let styles = [
-        ("square", "Square", true, BentoMotif::Blocks, MOTIF_SLATE),
-        ("edge", "Edge to edge", false, BentoMotif::Arcs, MOTIF_PLUM),
+        ("Square", PlayerStyle::Square, BentoMotif::Blocks, MOTIF_SLATE),
+        ("Edge to edge", PlayerStyle::Edge, BentoMotif::Arcs, MOTIF_PLUM),
+        ("Turntable", PlayerStyle::Turntable, BentoMotif::Grid, MOTIF_ROSE),
     ];
-    let mut cards: Vec<El<'a>> = Vec::with_capacity(2);
-    for (i, (key, label, is_square, motif, tint)) in styles.into_iter().enumerate() {
+    let mut cards = if shell.phone { col().w_full().gap(10.0) } else { row().w_full().gap(12.0) };
+    for (i, (label, style, motif, tint)) in styles.into_iter().enumerate() {
         let me = id_at("np-style", i);
-        if ui.clicked(me) && square != is_square {
-            set_pref(&mut shell.settings, &["nowPlaying", "squarePlayer"], json!(is_square));
-            set_pref(&mut shell.settings, &["nowPlaying", "playerStyle"], json!(key));
+        if ui.clicked(me) && now != style {
+            set_player_style(&mut shell.settings, style);
             *dirty = true;
         }
-        let picked = square == is_square;
+        let picked = now == style;
         let h = hover(ui, me);
-        let picture = paint(move |p: &mut Painter<'_>, r: Rect| style_picture(p, r, is_square, cover)).w_full().h(84.0);
+        let picture = paint(move |p: &mut Painter<'_>, r: Rect| style_picture(p, r, style, cover)).w_full().h(84.0);
         let body = col()
             .w_full()
             .p(14.0)
             .gap(10.0)
             .child(picture)
-            .child(row().justify_between().align_center().child(text(label, bold(14.0, TEXT))).child_if(picked, || icon("check", 15.0, TEXT)));
-        cards.push(bento_card_frame(me, h, picked, motif, tint, body));
+            .child(row().justify_between().align_center().child(text(label, bold(14.0, TEXT)).min_w(0.0)).child_if(picked, || icon("check", 15.0, TEXT)));
+        let card = bento_card_frame(me, h, picked, motif, tint, body);
+        cards = cards.child(if shell.phone { card.w_full() } else { card.grow(1.0).w(0.0).min_w(0.0) });
     }
-    let mut it = cards.into_iter();
-    bento_row(shell.phone, it.next().unwrap(), it.next().unwrap())
+    cards
 }
 
 // the cover on the left either filling its half and fading into the wash or as a small rounded square, and lyric lines on the right
-fn style_picture(p: &mut Painter<'_>, r: Rect, square: bool, cover: Option<ImageId>) {
+fn style_picture(p: &mut Painter<'_>, r: Rect, style: PlayerStyle, cover: Option<ImageId>) {
+    let square = style != PlayerStyle::Edge;
     let wash = Color::hex(0x161616);
     let empty = Color::hex(0x3a3a3a);
     p.scene.fill(r, 12.0, wash);
     let half = r.w * 0.5;
-    if square {
+    if style == PlayerStyle::Turntable {
+        super::player_turntable::small_picture(p.scene, Rect::new(r.x, r.y, half + 6.0, r.h), cover);
+    } else if square {
         let side = (half * 0.6).min(r.h * 0.6);
         let card = Rect::new(r.x + (half - side) * 0.5, r.y + (r.h - side) * 0.5 - 6.0, side, side);
         match cover {
@@ -1170,7 +1172,7 @@ fn render_appearance<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El
     let blur = blur_enabled(&shell.settings);
     let el_blur = element_blur_enabled(&shell.settings);
     let anim = animations_enabled(&shell.settings);
-    let sq = square_player(&shell.settings);
+    let sq = player_style(&shell.settings) == PlayerStyle::Square;
     let amb = shell.settings.animated_backgrounds;
 
     let (c_sq, f_sq) = bento_toggle_card(
@@ -1221,8 +1223,7 @@ fn render_appearance<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El
 
     if f_sq {
         let next = !sq;
-        set_pref(&mut shell.settings, &["nowPlaying", "squarePlayer"], json!(next));
-        set_pref(&mut shell.settings, &["nowPlaying", "playerStyle"], json!(if next { "square" } else { "edge" }));
+        set_player_style(&mut shell.settings, if next { PlayerStyle::Square } else { PlayerStyle::Edge });
         *dirty = true;
     }
     if let Some(v) = rad_changed {

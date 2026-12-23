@@ -331,6 +331,7 @@ mod tests {
             ("lyrics_bloom", include_str!("../shaders/lyrics_bloom.agsl")),
             ("ripple", include_str!("../shaders/ripple.agsl")),
             ("warp", include_str!("../shaders/warp.agsl")),
+            ("vinyl", include_str!("../shaders/vinyl.agsl")),
         ];
         for (name, src) in agsl_sources {
             let t = agsl::transpile(src).unwrap_or_else(|e| panic!("{name} transpile: {e}"));
