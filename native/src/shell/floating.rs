@@ -6,8 +6,8 @@ use super::LyricsState;
 use super::{lyrics, Shell, WindowRequest};
 use crate::gfx::{Color, Fill, GlyphLook, Rect, Scene, TextSystem};
 use crate::theme::{bold, font};
-use crate::transport::{play_glyph, skip_glyph};
-use crate::ui::{col, div, icon, id, row, sub, text_paint, text_raw, Curve, El, Id, Ui};
+use crate::transport::{play_glyph, scrubbed, skip_glyph};
+use crate::ui::{col, div, icon, id, row, text_paint, text_raw, Curve, El, Id, Ui};
 use crate::widgets::{bounce, hover};
 use serde_json::json;
 use vinyl_core::lyrics::models::LyricLine;
@@ -305,6 +305,7 @@ impl Shell {
         let time = ui.time();
         let position = steady(ui, self.position(), self.playing());
         let now = self.on_lyrics(position);
+        let position = scrubbed(ui, id("float-seek"), position, self.duration());
         let full = Rect::new(0.0, 0.0, w, h);
 
         wash(self, ui, scene, w, h, time, &url, anim);
@@ -356,7 +357,7 @@ impl Shell {
 
         let seek = id("float-seek");
         let share = if self.duration() > 0.0 { (position / self.duration()) as f32 } else { 0.0 };
-        let share = ui.scrub_fraction(seek).unwrap_or(share).clamp(0.0, 1.0);
+        let share = share.clamp(0.0, 1.0);
         let grab = hover(ui, seek).max(if ui.dragging(seek) { 1.0 } else { 0.0 });
         ui.render(scene, text_system, div().id(seek).w_full().h_full(), Rect::new(TEXT_AT, 126.0, wide, 14.0));
         let thick = 3.0 + 2.0 * grab;

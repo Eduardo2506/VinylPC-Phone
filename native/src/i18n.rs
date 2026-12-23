@@ -655,6 +655,8 @@ const PT_BR_PATTERNS: &[(&str, &str)] = &[
 // ==================== TRANSLATION TABLES ====================
 
 const KO: &[(&str, &str)] = &[
+    ("Like this song", "좋아요"),
+    ("Remove like", "좋아요 취소"),
     ("CrossMix", "CrossMix"),
     ("Always mix", "항상 믹스"),
     ("Stunts", "스턴트"),
@@ -1576,6 +1578,8 @@ const KO: &[(&str, &str)] = &[
 ];
 
 const ES: &[(&str, &str)] = &[
+    ("Like this song", "Me gusta"),
+    ("Remove like", "Quitar Me gusta"),
     ("CrossMix", "CrossMix"),
     ("Always mix", "Mezclar siempre"),
     ("Stunts", "Acrobacias"),
@@ -2837,6 +2841,8 @@ const ES: &[(&str, &str)] = &[
 ];
 
 const FR: &[(&str, &str)] = &[
+    ("Like this song", "J'aime"),
+    ("Remove like", "Retirer le J'aime"),
     ("CrossMix", "CrossMix"),
     ("Always mix", "Toujours mixer"),
     ("Stunts", "Acrobaties"),
@@ -3758,6 +3764,8 @@ const FR: &[(&str, &str)] = &[
 ];
 
 const PT_BR: &[(&str, &str)] = &[
+    ("Like this song", "Curtir"),
+    ("Remove like", "Remover curtida"),
     ("CrossMix", "CrossMix"),
     ("Always mix", "Sempre mixar"),
     ("Stunts", "Acrobacias"),

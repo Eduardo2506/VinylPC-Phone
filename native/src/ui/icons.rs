@@ -79,6 +79,12 @@ fn icon_key(name: &str, w: u32, h: u32) -> u64 {
 }
 
 // the icon's coverage, centred in a w by h box, as one byte a pixel
+#[cfg(windows)]
+pub fn icon_mask(name: &str, w: u32, h: u32) -> Vec<u8> {
+    let tree = SOURCES.iter().find(|(n, _)| *n == name).and_then(|(_, svg)| usvg::Tree::from_str(svg, &usvg::Options::default()).ok());
+    tree.map_or_else(|| vec![0; (w * h) as usize], |tree| rasterize(&tree, w, h))
+}
+
 fn rasterize(tree: &usvg::Tree, w: u32, h: u32) -> Vec<u8> {
     let Some(mut pixmap) = tiny_skia::Pixmap::new(w, h) else { return vec![0; (w * h) as usize] };
     let size = tree.size();
