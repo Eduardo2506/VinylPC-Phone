@@ -54,7 +54,6 @@ import com.mochyy.mochymusic.ui.screens.settings.importsync.CaptureWebContent
 import com.mochyy.mochymusic.ui.screens.settings.importsync.YouTubeLoginWebContent
 import com.mochyy.mochymusic.ui.screens.settings.importsync.clearWebSession
 import com.mochyy.mochymusic.ui.screens.settings.importsync.onSignInTick
-import com.mochyy.mochymusic.ui.screens.setup.onboarding.AppTermsVersion
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.BeforeThatPage
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.BehindScale
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.BlurCapability
@@ -75,7 +74,6 @@ import com.mochyy.mochymusic.ui.screens.setup.onboarding.ProviderListPage
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.ProviderSetupPage
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.RestoringPage
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.SyncOptionsPage
-import com.mochyy.mochymusic.ui.screens.setup.onboarding.TermsPage
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.TutorialPage
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.WelcomeBackPage
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.WhatToSyncPage
@@ -97,7 +95,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private enum class Step {
-    Welcome, Terms, BeforeThat,
+    Welcome, BeforeThat,
     ImportAsk, Providers, ProviderSetup, WhatToSync, SyncOptions,
     WelcomeBack, Restoring,
     Profile, Hello, BlurWarning,
@@ -116,7 +114,7 @@ private val CurtainEasing = CubicBezierEasing(0.37f, 0f, 0.63f, 1f)
 private val ZipTypes = arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")
 private val CsvTypes = arrayOf("text/*", "application/csv", "application/vnd.ms-excel", "application/octet-stream")
 
-/** the onboarding flow: welcome, terms, new or returning, import or restore, profile card, hello, warnings, an essential pack, the tutorial, done */
+/** the onboarding flow: welcome, new or returning, import or restore, profile card, hello, warnings, an essential pack, the tutorial, done */
 @Composable
 fun SetupWizardScreen(
     onComplete: (String, Uri?) -> Unit,
@@ -294,7 +292,7 @@ fun SetupWizardScreen(
         }
     }
 
-    // ---- the wipe from the welcome to the terms ----
+    // ---- the wipe from the welcome to the next page ----
     val wipe = remember { Animatable(0f) }
     var wiping by remember { mutableStateOf(false) }
     // the curtain only draws, and android 15+ drops a draw-only sweep to 60hz unless something asks
@@ -305,20 +303,20 @@ fun SetupWizardScreen(
         if (isLeavingWelcome) return
         isLeavingWelcome = true
         if (!AppMotion.enabled) {
-            go(Step.Terms)
+            go(Step.BeforeThat)
             isLeavingWelcome = false
             return
         }
         scope.launch {
             wiping = true
             wipe.snapTo(0f)
-            // one unbroken sweep; the curtain is wider than the page, so the terms swap in while it covers everything and it never has to stop
+            // one unbroken sweep; the curtain is wider than the page, so the next page swaps in while it covers everything and it never has to stop
             val sweep = launch { wipe.animateTo(CurtainTravel, tween(780, easing = CurtainEasing)) }
             snapshotFlow { wipe.value >= 1f }.first { it }
             cutUnderWipe = true
-            go(Step.Terms)
+            go(Step.BeforeThat)
             isLeavingWelcome = false
-            // two frames for the terms to come up under the curtain before its left edge gets there
+            // two frames for the next page to come up under the curtain before its left edge gets there
             withFrameNanos { }
             withFrameNanos { }
             cutUnderWipe = false
@@ -438,14 +436,6 @@ fun SetupWizardScreen(
                         when (current) {
                             // the welcome page runs to the top of the sheet under the handle, a tap anywhere on it moves on
                             Step.Welcome -> WelcomeStep(isHiding = isLeavingWelcome, onNext = ::leaveWelcome)
-
-                            Step.Terms -> TermsPage(
-                                entrance = { if (wiping) (wipe.value - CurtainSpan).coerceIn(0f, 1f) else 1f },
-                                onAgree = {
-                                    vm.acceptTerms(AppTermsVersion)
-                                    go(Step.BeforeThat)
-                                },
-                            )
 
                             Step.BeforeThat -> BeforeThatPage(
                                 onNew = { go(Step.ImportAsk) },
@@ -601,7 +591,6 @@ fun SetupWizardScreen(
                                 onFinished = {
                                     if (resumed) {
                                         // the card, the name and the photo came back with the backup and stay as they were
-                                        vm.acceptTerms(AppTermsVersion)
                                         vm.finishResume()
                                         onComplete(username.trim(), null)
                                     } else {

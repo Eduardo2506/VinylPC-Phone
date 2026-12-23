@@ -25,6 +25,8 @@ pub struct InnerTube {
     proxy_port: RwLock<u16>,
 }
 
+const SESSION_ATTEMPTS: usize = 3;
+
 impl InnerTube {
     pub fn new() -> Arc<Self> {
         let http = Client::builder()
@@ -1189,11 +1191,20 @@ impl InnerTube {
         let clients = [YouTubeClient::VISION_OS, YouTubeClient::IPAD_OS];
         let port = self.get_proxy_port().await;
 
-        for client in &clients {
+        let tries = clients.iter().flat_map(|client| {
+            let attempts = if client.own_visitor_id { SESSION_ATTEMPTS } else { 1 };
+            (1..=attempts).map(move |attempt| (client, attempt == attempts))
+        });
+        let mut given_up = None;
+        for (client, last_attempt) in tries {
+            if given_up == Some(client.name) {
+                continue;
+            }
             let response = match self.player_with_retry(client, video_id).await {
                 Ok(r) => r,
                 Err(reason) => {
                     reasons.push(format!("{}: {}", client.name, reason));
+                    given_up = Some(client.name);
                     continue;
                 }
             };
@@ -1202,6 +1213,7 @@ impl InnerTube {
                 self.pick_stream(&response, client, prefer_high_quality, quality, video_id, port)
             else {
                 reasons.push(format!("{}: no playable stream found", client.name));
+                given_up = Some(client.name);
                 continue;
             };
             let (whole, patched_init) = tokio::join!(
@@ -1209,6 +1221,10 @@ impl InnerTube {
                 self.fetch_patched_init(&info, init_end)
             );
             if !whole {
+                if !last_attempt {
+                    self.reset_visitor_for(client).await;
+                    continue;
+                }
                 reasons.push(format!("{}: only serves the start of the song", client.name));
                 continue;
             }
@@ -2056,5 +2072,15 @@ mod tests {
         }
         let answer = first_bytes.send().await.expect("the song's first bytes");
         assert_eq!(answer.status().as_u16(), 206);
+    }
+
+    #[tokio::test]
+    #[ignore]
+    async fn live_whole_song_on_every_new_session() {
+        let checks = (0..8).map(|_| async {
+            InnerTube::new().stream("rF0DW--8F8s", true).await.map(|_| ())
+        });
+        let answers = futures_util::future::join_all(checks).await;
+        assert!(answers.iter().all(Result::is_ok), "{answers:?}");
     }
 }
