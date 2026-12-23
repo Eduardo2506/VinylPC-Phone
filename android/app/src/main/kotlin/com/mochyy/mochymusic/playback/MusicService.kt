@@ -4110,6 +4110,14 @@ class MusicService :
             return
         }
 
+        val importedSong = generateSequence<Throwable>(error) { it.cause }
+            .filterIsInstance<com.mochyy.mochymusic.importer.ImportedSongException>().firstOrNull()
+        if (importedSong != null) {
+            player.pause()
+            showBanner(importedSong.message.orEmpty())
+            return
+        }
+
         lastPlaybackError = error
         val mediaId = player.currentMediaItem?.mediaId
         com.mochyy.mochymusic.utils.PlaybackLogManager.log(
@@ -4749,6 +4757,12 @@ class MusicService :
             }.getOrElse { throwable ->
                 when (throwable) {
                     is PlaybackException -> throw throwable
+
+                    is com.mochyy.mochymusic.importer.ImportedSongException -> throw PlaybackException(
+                        throwable.message,
+                        throwable,
+                        PlaybackException.ERROR_CODE_REMOTE_ERROR,
+                    )
 
                     is java.net.ConnectException, is java.net.UnknownHostException -> {
                         throw PlaybackException(

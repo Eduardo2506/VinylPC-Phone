@@ -330,6 +330,7 @@ internal class ImportSteps(
             Matched(track, item)
         }
         matches.flush()
+        ImportedSongs.lineUp(added.map { it.item.id })
         progress.update {
             it.copy(processedTracks = it.processedTracks + added.size, matchedTracks = it.matchedTracks + added.size)
         }
