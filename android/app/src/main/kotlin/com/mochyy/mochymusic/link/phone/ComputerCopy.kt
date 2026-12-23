@@ -28,7 +28,7 @@ object ComputerCopy {
     // a few megabytes at a time, so a long flac carries on from the same byte when the wi-fi blinks instead of starting over
     private const val PieceBytes = 8L * 1024 * 1024
     private const val Tries = 6
-    private const val Folder = "Mochy"
+    private const val Folder = "Vinyl"
 
     // copies outlive the sheet that started them, a long flac takes a while
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

@@ -436,7 +436,7 @@
     <string name="wrapped_ready_title">您的年度总结已准备好！</string>
     <string name="wrapped_ready_subtitle">是时候看看您今年最喜欢什么了.</string>
     <string name="wrapped_thank_you">谢谢您的聆听</string>
-    <string name="wrapped_special_thanks">特别感谢 MO Agamy 创建了 vinyl</string>
+    <string name="wrapped_special_thanks">特别感谢 MO Agamy 创建了 mochy</string>
     <string name="wrapped_close">关闭年度总结</string>
     <string name="wrapped_playlist_title">您的 %s 年度总结</string>
     <string name="wrapped_create_playlist">创建播放列表</string>
@@ -461,7 +461,7 @@
     <string name="import_error_title">导入错误</string>
     <string name="error_title">错误</string>
     <string name="error_eq_apply_failed">无法应用均衡器配置：%1$s</string>
-    <string name="mochy_equalizer">mochyEqualizer</string>
+    <string name="mochy_equalizer">Vinyl Equalizer</string>
     <string name="mochy_equalizer_desc">专业级音质调校与音效</string>
     <string name="eq_simple">简单</string>
     <string name="eq_advanced">高级</string>
@@ -486,7 +486,7 @@
     <string name="eq_preset_dirac_music">Dirac 音乐</string>
     <string name="eq_preset_dirac_movie">Dirac 电影</string>
     <string name="eq_preset_dirac_game">Dirac 游戏</string>
-    <string name="eq_enable_title">mochyEqualizer</string>
+    <string name="eq_enable_title">Vinyl Equalizer</string>
     <string name="eq_enable_summary">开关专业音频处理</string>
     <string name="eq_label_mochy">vinyl 标志</string>
     <string name="eq_label_dolby">Dolby Atmos</string>

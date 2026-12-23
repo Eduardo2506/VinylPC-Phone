@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="about_app">Uygulama hakkında</string>
-    <string name="about_mochy_music_version">Mochy Music | %1$s</string>
+    <string name="about_mochy_music_version">Vinyl | %1$s</string>
     <string name="about_app_description">Vinyl bir müzik uygulaması ama\nbiraz da havalı.</string>
     <string name="about_actions">Eylemler</string>
     <string name="about_support_me">Lütfen beni destekle :3 →</string>

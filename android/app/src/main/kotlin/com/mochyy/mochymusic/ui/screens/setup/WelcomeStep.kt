@@ -1,4 +1,4 @@
-// the first onboarding page: the mochy girl showing off her phone over drifting welcomes, a tap anywhere moves on
+// the first onboarding page: a record spinning over drifting welcomes, a tap anywhere moves on
 
 package com.mochyy.mochymusic.ui.screens.setup
 
@@ -46,11 +46,9 @@ import com.mochyy.mochymusic.LocalAppContentObscured
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.ui.component.damageBoundary
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.OnbTitleTracking
-import com.mochyy.mochymusic.ui.screens.setup.welcome.GirlArt
-import com.mochyy.mochymusic.ui.screens.setup.welcome.GirlMotion
 import com.mochyy.mochymusic.ui.screens.setup.welcome.WelcomeColors
 import com.mochyy.mochymusic.ui.screens.setup.welcome.WelcomeDots
-import com.mochyy.mochymusic.ui.screens.setup.welcome.WelcomeGirl
+import com.mochyy.mochymusic.ui.screens.setup.welcome.WelcomeRecord
 import com.mochyy.mochymusic.ui.screens.setup.welcome.WelcomeWords
 import com.mochyy.mochymusic.ui.utils.AppMotion
 import com.mochyy.mochymusic.ui.utils.HighRefreshWhile
@@ -91,14 +89,15 @@ fun WelcomeStep(isHiding: Boolean, onNext: () -> Unit) {
         WelcomeDots(layout.dots)
         WelcomeWords(clock.seconds, layout.wordsSize, layout.wordsTop)
 
-        WelcomeGirl(
-            motion = clock.girl,
+        WelcomeRecord(
             seconds = clock.seconds,
             modifier = Modifier
-                .offset(x = layout.girlLeft, y = layout.girlTop)
-                .size(layout.girlWidth, layout.girlHeight)
-                // she stays put while the curtain sweeps over her
-                .graphicsLayer { alpha = 1f - leave },
+                .offset(x = layout.recordLeft, y = layout.recordTop)
+                .size(layout.recordSize)
+                .graphicsLayer {
+                    alpha = enter.value * (1f - leave)
+                    translationY = (1f - enter.value) * 40.dp.toPx()
+                },
         )
 
         // the bottom of the art melts into the page under the closing line
@@ -168,10 +167,9 @@ fun WelcomeStep(isHiding: Boolean, onNext: () -> Unit) {
     }
 }
 
-// the page's one clock: each frame it moves the girl, then the rings and words read the same time
+// the page's one clock: each frame the record, the rings and words read the same time
 private class WelcomeClock {
     val seconds = mutableFloatStateOf(0f)
-    val girl = GirlMotion()
     var running by mutableStateOf(false)
         private set
 
@@ -185,7 +183,6 @@ private class WelcomeClock {
                     // a stall only counts as a short step, so nothing leaps forward after a hitch
                     if (last >= 0L) t += ((now - last) / 1_000_000_000f).coerceAtMost(0.05f)
                     last = now
-                    girl.update(t)
                     seconds.floatValue = t
                 }
             }
@@ -218,36 +215,31 @@ private class WelcomeLayout(
     val unit: Float,
     val titleStart: Dp,
     val titleTop: Dp,
-    val girlLeft: Dp,
-    val girlTop: Dp,
-    val girlWidth: Dp,
-    val girlHeight: Dp,
+    val recordLeft: Dp,
+    val recordTop: Dp,
+    val recordSize: Dp,
     val wordsSize: Dp,
     val wordsTop: Dp,
     val dots: Dp,
     val fadeHeight: Dp,
 )
 
-// tall windows get the phone design; wide ones (tablets, foldables, landscape) put the girl on the right
+// tall windows get the phone design; wide ones (tablets, foldables, landscape) put the record on the right
 private fun welcomeLayout(width: Dp, height: Dp): WelcomeLayout {
     val w = width.value
     val h = height.value
-    val shape = GirlArt.FrameWidth / GirlArt.FrameHeight
     if (w / h < 0.9f) {
         val u = min(w / 393f, h / 820f).coerceIn(0.8f, 1.9f)
         val titleTop = max(64f, 76f * u)
-        // big like a wallpaper: she spans the width and is cropped at the hips, under the title
-        val girlTop = max(titleTop + 98f * u, h * 0.25f)
-        val girlHeight = min(w * 1.08f / shape, (h - girlTop) * 1.12f)
-        val girlWidth = girlHeight * shape
+        val recordTop = titleTop + 126f * u
+        val recordSize = min(w * 0.86f, (h - recordTop) * 0.66f)
         return WelcomeLayout(
             unit = u,
             titleStart = max(24f, 36f * u).dp,
             titleTop = titleTop.dp,
-            girlLeft = (w * 0.985f - girlWidth * GirlArt.FingertipsAcross).dp,
-            girlTop = girlTop.dp,
-            girlWidth = girlWidth.dp,
-            girlHeight = girlHeight.dp,
+            recordLeft = ((w - recordSize) / 2f).dp,
+            recordTop = recordTop.dp,
+            recordSize = recordSize.dp,
             wordsSize = (128f * u).dp,
             wordsTop = (h * 0.235f).dp,
             dots = (17.5f * u).dp,
@@ -255,15 +247,14 @@ private fun welcomeLayout(width: Dp, height: Dp): WelcomeLayout {
         )
     }
     val u = min(w / 900f, h / 520f).coerceIn(0.7f, 1.8f)
-    val girlWidth = min(h * 1.16f * shape, w * 0.62f)
+    val recordSize = min(h * 0.78f, w * 0.44f)
     return WelcomeLayout(
         unit = u,
         titleStart = (48f * u).dp,
         titleTop = max(56f, h * 0.16f).dp,
-        girlLeft = (w * 0.975f - girlWidth * GirlArt.FingertipsAcross).coerceAtLeast(w * 0.4f).dp,
-        girlTop = max(8f, h * 0.02f).dp,
-        girlWidth = girlWidth.dp,
-        girlHeight = (girlWidth / shape).dp,
+        recordLeft = (w * 0.95f - recordSize).dp,
+        recordTop = ((h - recordSize) / 2f).dp,
+        recordSize = recordSize.dp,
         wordsSize = (128f * u).dp,
         wordsTop = (h * 0.06f).dp,
         dots = (17.5f * u).dp,

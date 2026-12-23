@@ -96,7 +96,7 @@ class LoadedPackProvider(
 
 internal object MochyPackManager {
 
-    private const val Tag = "MochyPackManager"
+    private const val Tag = "VinylPackManager"
     private const val PacksKey = "installed_mochy_packs"
     private const val PackFileName = "pack.mochypck"
     private const val MaxPackBytes = MochyPackConstants.MAX_PAYLOAD_BYTES + MochyPackConstants.MAX_INDEX_BYTES

@@ -104,7 +104,7 @@ class PackSandboxService : Service() {
         } catch (e: IOException) {
             throw e
         } catch (e: Exception) {
-            throw IOException(e.message ?: "Mochy didn't answer")
+            throw IOException(e.message ?: "Vinyl didn't answer")
         }
     }
 

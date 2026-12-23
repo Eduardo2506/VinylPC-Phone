@@ -219,7 +219,7 @@ fun PlayerHandle(
 
 // shared background handler thread for pixelcopy callbacks so luminance probes stay off the main looper
 private object HandleCopyThread {
-    private val thread = HandlerThread("MochyHandleProbe").apply {
+    private val thread = HandlerThread("VinylHandleProbe").apply {
         isDaemon = true
         start()
     }

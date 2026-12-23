@@ -128,7 +128,7 @@ da capa</string>
     <string name="customise_icons_caption">A tela inicial pode levar alguns segundos para exibir o novo ícone. Abrir o Vinyl por ele também fará com que o aplicativo inicie com esse ícone.</string>
     <string name="app_icon_family_mark">Vinyl</string>
     <string name="app_icon_family_outline">Vinyl contornado</string>
-    <string name="app_icon_family_anime">Vinyl anime</string>
+    <string name="app_icon_family_anime">Record</string>
     <string name="app_icon_default">Padrão</string>
     <string name="app_icon_white">Branco</string>
     <string name="app_icon_black">Preto</string>

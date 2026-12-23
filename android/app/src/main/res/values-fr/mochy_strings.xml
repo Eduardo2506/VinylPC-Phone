@@ -436,7 +436,7 @@
     <string name="wrapped_ready_title">VOTRE RÉSUMÉ EST PRÊT !</string>
     <string name="wrapped_ready_subtitle">C\'est le moment de découvrir ce que vous avez aimé cette année.</string>
     <string name="wrapped_thank_you">Merci de votre écoute</string>
-    <string name="wrapped_special_thanks">Un grand merci à MO Agamy pour avoir créé vinyl Music.</string>
+    <string name="wrapped_special_thanks">Un grand merci à MO Agamy pour avoir créé mochy Music.</string>
     <string name="wrapped_close">Fermer le résumé</string>
     <string name="wrapped_playlist_title">Votre %s en résumé</string>
     <string name="wrapped_create_playlist">Créer une playlist</string>
@@ -463,7 +463,7 @@ est irréversible.
     <string name="import_error_title">Erreur d\'importation</string>
     <string name="error_title">Erreur</string>
     <string name="error_eq_apply_failed">Échec de l\'application du profil d\'égalisation : %1$s</string>
-    <string name="mochy_equalizer">mochyEqualizer</string>
+    <string name="mochy_equalizer">Vinyl Equalizer</string>
     <string name="mochy_equalizer_desc">Réglages acoustiques et effets de niveau pro</string>
     <string name="eq_simple">Simple</string>
     <string name="eq_advanced">Avancé</string>
@@ -488,7 +488,7 @@ est irréversible.
     <string name="eq_preset_dirac_music">Dirac Musique</string>
     <string name="eq_preset_dirac_movie">Dirac Film</string>
     <string name="eq_preset_dirac_game">Dirac Jeu</string>
-    <string name="eq_enable_title">mochyEqualizer</string>
+    <string name="eq_enable_title">Vinyl Equalizer</string>
     <string name="eq_enable_summary">Activer le traitement audio professionnel</string>
     <string name="eq_label_mochy">Signature vinyl</string>
     <string name="eq_label_dolby">Dolby Atmos</string>

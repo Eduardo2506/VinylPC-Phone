@@ -123,7 +123,7 @@
     <string name="customise_icons_caption">主屏幕可能需要几秒钟才会显示新图标，从新图标打开 Vinyl 也会以此图标启动。</string>
     <string name="app_icon_family_mark">Vinyl</string>
     <string name="app_icon_family_outline">Vinyl 描边</string>
-    <string name="app_icon_family_anime">动漫 Vinyl</string>
+    <string name="app_icon_family_anime">Record</string>
     <string name="app_icon_default">默认</string>
     <string name="app_icon_white">白色</string>
     <string name="app_icon_black">黑色</string>

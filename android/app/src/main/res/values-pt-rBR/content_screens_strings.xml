@@ -2,7 +2,7 @@
 <resources>
     <!-- About Sheet -->
     <string name="about_app">Sobre o app</string>
-    <string name="about_mochy_music_version">Mochy Music | %1$s</string>
+    <string name="about_mochy_music_version">Vinyl | %1$s</string>
     <string name="about_app_description">O Vinyl é um app de música, mas\ncom um toque especial.</string>
     <string name="about_actions">Ações</string>
     <string name="about_support_me">Apoie o desenvolvedor :3 →</string>

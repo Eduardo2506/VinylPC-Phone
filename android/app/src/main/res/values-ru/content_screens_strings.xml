@@ -2,7 +2,7 @@
 <resources>
     <!-- About Sheet -->
     <string name="about_app">О приложении</string>
-    <string name="about_mochy_music_version">Mochy Music | %1$s</string>
+    <string name="about_mochy_music_version">Vinyl | %1$s</string>
     <string name="about_app_description">Vinyl - музыкальное приложение,\nи довольно классное.</string>
     <string name="about_actions">Действия</string>
     <string name="about_support_me">Поддержите меня, пожалуйста :3 \u2192</string>

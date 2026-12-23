@@ -444,7 +444,7 @@
     <string name="wrapped_ready_title">ВАШ WRAPPED ГОТОВ!</string>
     <string name="wrapped_ready_subtitle">Время узнать, что вам понравилось в этом году.</string>
     <string name="wrapped_thank_you">Спасибо за прослушивание</string>
-    <string name="wrapped_special_thanks">Особая благодарность MO Agamy за создание vinyl</string>
+    <string name="wrapped_special_thanks">Особая благодарность MO Agamy за создание mochy</string>
     <string name="wrapped_close">Закрыть Wrapped</string>
     <string name="wrapped_playlist_title">Ваш Wrapped %s</string>
     <string name="wrapped_create_playlist">Создать плейлист</string>
@@ -473,7 +473,7 @@
     <string name="import_error_title">Ошибка импорта</string>
     <string name="error_title">Ошибка</string>
     <string name="error_eq_apply_failed">Не удалось применить профиль эквалайзера: %1$s</string>
-    <string name="mochy_equalizer">mochyEqualizer</string>
+    <string name="mochy_equalizer">Vinyl Equalizer</string>
     <string name="mochy_equalizer_desc">Профессиональная акустическая настройка и эффекты</string>
     <string name="eq_simple">Простой</string>
     <string name="eq_advanced">Расширенный</string>
@@ -498,7 +498,7 @@
     <string name="eq_preset_dirac_music">Dirac Music</string>
     <string name="eq_preset_dirac_movie">Dirac Movie</string>
     <string name="eq_preset_dirac_game">Dirac Game</string>
-    <string name="eq_enable_title">mochyEqualizer</string>
+    <string name="eq_enable_title">Vinyl Equalizer</string>
     <string name="eq_enable_summary">Включить или отключить профессиональную обработку звука</string>
     <string name="eq_label_mochy">vinyl Signature</string>
     <string name="eq_label_dolby">Dolby Atmos</string>

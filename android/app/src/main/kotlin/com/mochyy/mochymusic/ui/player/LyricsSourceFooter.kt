@@ -131,10 +131,10 @@ private fun ReadingCredit(lines: List<com.mochyy.mochymusic.lyrics.LyricsEntry>)
     val library = when (switch) {
         com.mochyy.mochymusic.constants.LyricsRomanizeJapaneseKey -> "Kuromoji"
         com.mochyy.mochymusic.constants.LyricsRomanizeChineseKey -> "TinyPinyin"
-        else -> "Mochy"
+        else -> "Vinyl"
     }
     // only japanese and chinese turn into hangul, the rest stay in latin letters
-    val inHangul = script == "hangul" && library != "Mochy"
+    val inHangul = script == "hangul" && library != "Vinyl"
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         LabeledText(
             label = stringResource(R.string.pc_lyrics_reading_source),
