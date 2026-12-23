@@ -49,7 +49,7 @@ impl Discord {
         let (tx, rx) = mpsc::channel();
         let status = Arc::new(AtomicU8::new(0));
         let shared = status.clone();
-        let _ = std::thread::Builder::new().name("mochy-discord".into()).spawn(move || run(rx, client_id, shared));
+        let _ = std::thread::Builder::new().name("vinyl-discord".into()).spawn(move || run(rx, client_id, shared));
         Self { tx, status }
     }
 

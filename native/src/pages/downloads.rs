@@ -4,7 +4,7 @@ use crate::i18n::tr_str;
 use crate::theme::{bold, font, ACCENT, SURFACE, TEXT, TEXT_SECONDARY};
 use crate::ui::{col, div, icon, id, image, row, text, El, Id, Ui};
 use crate::widgets::hover;
-use mochy_core::youtube::models::SongItem;
+use vinyl_core::youtube::models::SongItem;
 use std::collections::HashMap;
 
 pub(crate) enum Action {

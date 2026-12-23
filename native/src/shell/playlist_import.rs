@@ -7,7 +7,7 @@ use crate::i18n::tr;
 use crate::theme::{bold, font, ACCENT, ACCENT_INK, TEXT, TEXT_SECONDARY, TEXT_TERTIARY};
 use crate::ui::{col, div, icon, id, id_at, row, text, El, Id, Ui};
 use crate::widgets::{bounce, hover, text_field, TextFieldOpts};
-use mochy_core::import::ImportList;
+use vinyl_core::import::ImportList;
 use std::collections::HashSet;
 
 const WIDTH: f32 = 440.0;
@@ -112,7 +112,7 @@ pub(super) fn snapshot(shell: &mut Shell, link: &str, run: bool) {
             shell.playlist_import.stage = Stage::Waiting(shell.backend.import_watch(file));
         } else if file.is_file() {
             shell.playlist_import.stage = Stage::Reading;
-            accept(shell, ImportNews::Read(mochy_core::import::files::read(&[file])));
+            accept(shell, ImportNews::Read(vinyl_core::import::files::read(&[file])));
         } else if !link.is_empty() {
             read_link(shell);
         }
@@ -134,10 +134,10 @@ fn read_link(shell: &mut Shell) {
 }
 
 fn connect_spotify(shell: &mut Shell) {
-    let folder = mochy_core::import::watch::downloads_folder();
+    let folder = vinyl_core::import::watch::downloads_folder();
     shell.playlist_import.problem = None;
     match folder {
-        Some(folder) if mochy_core::integrations::open_in_browser(EXPORTER) => {
+        Some(folder) if vinyl_core::integrations::open_in_browser(EXPORTER) => {
             shell.playlist_import.stage = Stage::Waiting(shell.backend.import_watch(folder));
         }
         _ => shell.playlist_import.problem = Some(format!("Couldn't open the browser. Go to {EXPORTER} and choose the file here.")),
@@ -256,7 +256,7 @@ pub(super) fn draw(shell: &mut Shell, ui: &mut Ui, scene: &mut Scene, text_syste
         connect_spotify(shell);
     }
     if ui.clicked(id("pi-page")) {
-        let _ = mochy_core::integrations::open_in_browser(EXPORTER);
+        let _ = vinyl_core::integrations::open_in_browser(EXPORTER);
     }
     if ui.clicked(id("pi-back")) {
         shell.backend.import_cancel();

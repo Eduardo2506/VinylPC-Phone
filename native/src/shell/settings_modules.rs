@@ -6,7 +6,7 @@ use crate::gfx::Color;
 use crate::theme::{bold, font, TEXT, TEXT_SECONDARY, TEXT_TERTIARY};
 use crate::ui::{col, div, icon, id, id_at, id_pair, row, text, text_raw, El, Ui};
 use crate::widgets::{hover, text_field, toggle_switch, TextFieldOpts};
-use mochy_core::modules::{CatalogEntry, Module};
+use vinyl_core::modules::{CatalogEntry, Module};
 
 #[derive(Default)]
 pub(crate) struct ModulesUi {
@@ -220,7 +220,7 @@ fn module_row<'a>(shell: &mut Shell, ui: &mut Ui, m: &Module, i: usize) -> El<'a
 }
 
 // one of a module's options, a row of choices, a switch or a line to type in
-pub(super) fn setting_row<'a>(shell: &mut Shell, ui: &mut Ui, m: &Module, s: &mochy_core::modules::Setting, i: usize, k: usize) -> El<'a> {
+pub(super) fn setting_row<'a>(shell: &mut Shell, ui: &mut Ui, m: &Module, s: &vinyl_core::modules::Setting, i: usize, k: usize) -> El<'a> {
     let value = m.values.get(&s.key).cloned().unwrap_or_else(|| s.default.clone());
     let save = |shell: &mut Shell, v: String| {
         let mut next = m.clone();

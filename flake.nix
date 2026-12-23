@@ -1,5 +1,5 @@
 {
-  description = "Mochy Desktop - native GPU-drawn music player";
+  description = "Vinyl - native GPU-drawn music player";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -15,7 +15,7 @@
       ];
       forAllSystems = nixpkgs.lib.genAttrs systems;
 
-      mkMochy =
+      mkVinyl =
         pkgs:
         let
           inherit (pkgs) lib stdenv;
@@ -40,10 +40,10 @@
           ];
 
           desktopItem = pkgs.makeDesktopItem {
-            name = "mochy";
-            exec = "mochy";
-            icon = "mochy";
-            desktopName = "Mochy";
+            name = "vinyl";
+            exec = "vinyl";
+            icon = "vinyl";
+            desktopName = "Vinyl";
             comment = "Native desktop music player";
             terminal = false;
             categories = [
@@ -52,11 +52,11 @@
               "Music"
               "Player"
             ];
-            startupWMClass = "mochy";
+            startupWMClass = "vinyl";
           };
         in
         pkgs.rustPlatform.buildRustPackage {
-          pname = "mochy";
+          pname = "vinyl";
           version = cargoToml.package.version;
 
           src = lib.fileset.toSource {
@@ -100,37 +100,36 @@
           '';
 
           postInstall = ''
-            mv "$out/bin/vinyl" "$out/bin/mochy"
           ''
           + lib.optionalString stdenv.hostPlatform.isLinux ''
             install -Dm644 native/assets/app-icons/32x32.png \
-              "$out/share/icons/hicolor/32x32/apps/mochy.png"
+              "$out/share/icons/hicolor/32x32/apps/vinyl.png"
             install -Dm644 native/assets/app-icons/128x128.png \
-              "$out/share/icons/hicolor/128x128/apps/mochy.png"
+              "$out/share/icons/hicolor/128x128/apps/vinyl.png"
             install -Dm644 native/assets/app-icons/128x128@2x.png \
-              "$out/share/icons/hicolor/256x256/apps/mochy.png"
+              "$out/share/icons/hicolor/256x256/apps/vinyl.png"
             install -Dm644 native/assets/app-icons/icon.png \
-              "$out/share/pixmaps/mochy.png"
+              "$out/share/pixmaps/vinyl.png"
             install -Dm644 LICENSE \
-              "$out/share/licenses/mochy/LICENSE"
+              "$out/share/licenses/vinyl/LICENSE"
           '';
 
           postFixup =
             lib.optionalString stdenv.hostPlatform.isLinux ''
-              patchelf --add-rpath "${lib.makeLibraryPath linuxRuntimeLibs}" "$out/bin/mochy"
+              patchelf --add-rpath "${lib.makeLibraryPath linuxRuntimeLibs}" "$out/bin/vinyl"
             ''
             + ''
-              wrapProgram "$out/bin/mochy" \
+              wrapProgram "$out/bin/vinyl" \
                 --suffix PATH : "${
                   lib.makeBinPath ([ pkgs.ffmpeg ] ++ lib.optionals stdenv.hostPlatform.isLinux [ pkgs.xdg-utils ])
                 }"
             '';
 
           meta = {
-            description = "Mochy Music for your computer, drawn natively on the GPU";
-            homepage = "https://github.com/ryukeicii/Mochy-Desktop";
+            description = "Vinyl for your computer, drawn natively on the GPU";
+            homepage = "https://github.com/ryukeicii/Vinyl-Desktop";
             license = lib.licenses.gpl3Only;
-            mainProgram = "mochy";
+            mainProgram = "vinyl";
             platforms = systems;
           };
         };
@@ -140,11 +139,11 @@
         system:
         let
           pkgs = nixpkgs.legacyPackages.${system};
-          mochy = mkMochy pkgs;
+          vinyl = mkVinyl pkgs;
         in
         {
-          default = mochy;
-          inherit mochy;
+          default = vinyl;
+          inherit vinyl;
         }
       );
 
@@ -154,11 +153,11 @@
           program = nixpkgs.lib.getExe self.packages.${system}.default;
           meta = self.packages.${system}.default.meta;
         };
-        mochy = self.apps.${system}.default;
+        vinyl = self.apps.${system}.default;
       });
 
       overlays.default = final: _prev: {
-        mochy = mkMochy final;
+        vinyl = mkVinyl final;
       };
 
       devShells = forAllSystems (

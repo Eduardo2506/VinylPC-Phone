@@ -1,4 +1,4 @@
-// everything mochy knows that isn't drawing
+// everything vinyl knows that isn't drawing
 
 pub mod import;
 pub mod integrations;

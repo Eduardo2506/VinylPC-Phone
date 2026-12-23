@@ -164,7 +164,7 @@ fn is_http(s: &str) -> bool {
     s.starts_with("https://") || s.starts_with("http://")
 }
 
-// the song mochy wants, as a module is asked about it
+// the song vinyl wants, as a module is asked about it
 #[derive(Clone, Debug)]
 pub struct Track {
     pub title: String,
@@ -268,7 +268,7 @@ pub async fn fetch(http: &reqwest::Client, data_dir: &Path, link: &str) -> Resul
     parse_manifest(&m, &base, None, None)
 }
 
-// installs a module from a local .zip/.mochy archive or standalone manifest.json
+// installs a module from a local .zip/.vinyl archive or standalone manifest.json
 pub fn install_file(data_dir: &Path, path: &Path) -> Result<Module, String> {
     let bytes = std::fs::read(path).map_err(|_| "Couldn't read that file.".to_string())?;
     let label = path.file_name().and_then(|n| n.to_str());
@@ -449,7 +449,7 @@ fn parse_manifest(m: &Value, base: &str, extracted_dir: Option<&Path>, source_la
     // a website's own install manifest has a name too, but nothing a music app can use
     let pwa = ["start_url", "display", "short_name", "icons"].iter().any(|k| m.get(*k).is_some());
     if pwa && resources.is_empty() && !has_look {
-        return Err("That's a website, not a Mochy module.".into());
+        return Err("That's a website, not a Vinyl module.".into());
     }
     if resources.is_empty() && has_look && extracted_dir.is_none() {
         return Err("Import appearance modules as a .zip with their assets.".into());
@@ -693,7 +693,7 @@ mod tests {
 
     #[test]
     fn installs_zip_module_with_nested_root_and_cleans_up() {
-        let dir = std::env::temp_dir().join(format!("mochy-mod-zip-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("vinyl-mod-zip-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let manifest = serde_json::json!({
             "id": "demo-zip",
@@ -721,7 +721,7 @@ mod tests {
 
     #[test]
     fn replacing_a_module_keeps_the_old_files_until_the_registry_is_saved() {
-        let root = std::env::temp_dir().join(format!("mochy-replace-{}", uuid::Uuid::new_v4()));
+        let root = std::env::temp_dir().join(format!("vinyl-replace-{}", uuid::Uuid::new_v4()));
         let manifest = br#"{"id":"example","baseUrl":"https://example.com"}"#;
         let valid = make_stored_zip(&[("manifest.json", manifest)]);
         let invalid = make_stored_zip(&[("manifest.json", br#"{"id":"example"}"#)]);

@@ -2533,75 +2533,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "mochy-core"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "chrono",
- "dirs 5.0.1",
- "flate2",
- "futures-util",
- "if-addrs",
- "image",
- "lofty",
- "mdns-sd",
- "regex",
- "reqwest",
- "ring",
- "roxmltree 0.20.0",
- "rusqlite",
- "serde",
- "serde_json",
- "tokio",
- "unicode-normalization",
- "url",
- "uuid",
- "whoami",
-]
-
-[[package]]
-name = "mochy-native"
-version = "1.0.8"
-dependencies = [
- "arboard",
- "block2 0.6.2",
- "bytemuck",
- "cosmic-text",
- "cpal",
- "etagere",
- "image",
- "ksni",
- "lindera",
- "mochy-core",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-avf-audio",
- "objc2-foundation 0.3.2",
- "pinyin",
- "pollster",
- "reqwest",
- "resvg",
- "rfd",
- "rtrb",
- "rubato",
- "rust_h264",
- "serde_json",
- "souvlaki",
- "symphonia",
- "symphonia-opus",
- "sys-locale",
- "taffy",
- "tokio",
- "tray-icon",
- "unicode-normalization",
- "wgpu",
- "whoami",
- "winit",
- "winresource",
- "zbus",
-]
-
-[[package]]
 name = "moxcms"
 version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5430,6 +5361,75 @@ name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
+
+[[package]]
+name = "vinyl-core"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "chrono",
+ "dirs 5.0.1",
+ "flate2",
+ "futures-util",
+ "if-addrs",
+ "image",
+ "lofty",
+ "mdns-sd",
+ "regex",
+ "reqwest",
+ "ring",
+ "roxmltree 0.20.0",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tokio",
+ "unicode-normalization",
+ "url",
+ "uuid",
+ "whoami",
+]
+
+[[package]]
+name = "vinyl-native"
+version = "1.0.8"
+dependencies = [
+ "arboard",
+ "block2 0.6.2",
+ "bytemuck",
+ "cosmic-text",
+ "cpal",
+ "etagere",
+ "image",
+ "ksni",
+ "lindera",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-avf-audio",
+ "objc2-foundation 0.3.2",
+ "pinyin",
+ "pollster",
+ "reqwest",
+ "resvg",
+ "rfd",
+ "rtrb",
+ "rubato",
+ "rust_h264",
+ "serde_json",
+ "souvlaki",
+ "symphonia",
+ "symphonia-opus",
+ "sys-locale",
+ "taffy",
+ "tokio",
+ "tray-icon",
+ "unicode-normalization",
+ "vinyl-core",
+ "wgpu",
+ "whoami",
+ "winit",
+ "winresource",
+ "zbus",
+]
 
 [[package]]
 name = "visibility"

@@ -2,8 +2,8 @@
 
 use super::{LyricsState, Shell};
 use crate::backend::LyricsPick;
-use mochy_core::link::RemoteView;
-use mochy_core::youtube::models::SongItem;
+use vinyl_core::link::RemoteView;
+use vinyl_core::youtube::models::SongItem;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 // this computer's own queue, set aside while the player shows the phone's

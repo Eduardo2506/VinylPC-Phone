@@ -8,7 +8,7 @@ use crate::gfx::{Color, Scene, TextSystem};
 use crate::theme::{bold, font, TEXT, TEXT_SECONDARY, TEXT_TERTIARY};
 use crate::ui::{col, div, icon, id, id_at, row, text, El, Id, Ui};
 use crate::widgets::{bounce, hover};
-use mochy_core::lyrics::models::LyricsProvider;
+use vinyl_core::lyrics::models::LyricsProvider;
 
 const WIDTH: f32 = 308.0;
 const ROW_H: f32 = 42.0;

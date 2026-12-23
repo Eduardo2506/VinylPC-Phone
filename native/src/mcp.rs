@@ -1,13 +1,13 @@
 //! Native backend MCP dispatcher, rate limiters, search cache, and track resolution.
 
 use crate::backend::{Reply, Wake};
-use mochy_core::library::{AppSettings, Library};
-use mochy_core::mcp::tools::{
+use vinyl_core::library::{AppSettings, Library};
+use vinyl_core::mcp::tools::{
     decode_args, is_valid_collection_id, is_valid_video_id, McpItems, McpTrack,
 };
-use mochy_core::mcp::{Limiter, McpHandler, McpServer, McpStatus};
-use mochy_core::youtube::innertube::InnerTube;
-use mochy_core::youtube::models::{SongItem, WatchEndpoint, YTItem};
+use vinyl_core::mcp::{Limiter, McpHandler, McpServer, McpStatus};
+use vinyl_core::youtube::innertube::InnerTube;
+use vinyl_core::youtube::models::{SongItem, WatchEndpoint, YTItem};
 use serde_json::Value;
 use std::collections::{HashMap, VecDeque};
 use std::sync::{mpsc, Arc};
@@ -635,7 +635,7 @@ async fn handle_mcp_call(
         "queue_clear" => {
             let confirm = opt_bool(&obj, "confirm")?.unwrap_or(false);
             if !confirm {
-                return Err(mochy_core::mcp::CONFIRM_CLEAR.into());
+                return Err(vinyl_core::mcp::CONFIRM_CLEAR.into());
             }
             check_limit(limiters, "local", 1).await?;
             send_ui(cmd_tx, wake, |reply| McpCommand::QueueClear { reply }).await
@@ -717,5 +717,5 @@ async fn handle_mcp_call(
 }
 
 pub fn run_cli_bridge() -> Result<(), String> {
-    mochy_core::mcp::serve_stdio_sync(env!("CARGO_PKG_VERSION"), None)
+    vinyl_core::mcp::serve_stdio_sync(env!("CARGO_PKG_VERSION"), None)
 }

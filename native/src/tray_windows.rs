@@ -1,4 +1,4 @@
-// the windows tray icon and its menu, so mochy can keep playing with the window closed
+// the windows tray icon and its menu, so vinyl can keep playing with the window closed
 // the icon lives on the main thread, where winit's win32 message loop delivers its clicks
 
 use std::sync::mpsc::{self, Receiver};
@@ -9,11 +9,11 @@ use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, 
 
 pub use crate::tray_types::{TrayCommand, TraySnapshot};
 
-const ID_TOGGLE: &str = "mochy-toggle";
-const ID_PLAY: &str = "mochy-play";
-const ID_NEXT: &str = "mochy-next";
-const ID_PREV: &str = "mochy-prev";
-const ID_QUIT: &str = "mochy-quit";
+const ID_TOGGLE: &str = "vinyl-toggle";
+const ID_PLAY: &str = "vinyl-play";
+const ID_NEXT: &str = "vinyl-next";
+const ID_PREV: &str = "vinyl-prev";
+const ID_QUIT: &str = "vinyl-quit";
 
 pub struct TrayService {
     // none when the icon couldn't be made, which keeps is_online false so closing still quits

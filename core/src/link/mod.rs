@@ -1,4 +1,4 @@
-// mochy link speaks the android app's wi-fi protocol, so a phone and this computer can pair, steer each other, sync libraries and stream each other's song files
+// vinyl link speaks the android app's wi-fi protocol, so a phone and this computer can pair, steer each other, sync libraries and stream each other's song files
 
 pub mod auth;
 pub mod cloud;
@@ -377,7 +377,7 @@ pub struct LinkHub {
     synced_rev: RwLock<HashMap<String, i64>>,
     // the avatar stamp last downloaded per paired device
     synced_avatars: RwLock<HashMap<String, String>>,
-    // a Mochy peer found directly on the Wi-Fi/hotspot default gateway when mDNS is unavailable
+    // a Vinyl peer found directly on the Wi-Fi/hotspot default gateway when mDNS is unavailable
     gateway_peer: RwLock<Option<Peer>>,
     // single shared http client for LAN calls, cloud sync, and long song transfers (uses read_timeout + per-request timeouts)
     client: reqwest::Client,
@@ -596,7 +596,7 @@ fn computer_name() -> String {
 }
 
 fn host_label(id: &str) -> String {
-    format!("mochy-{}", id.chars().filter(|c| c.is_ascii_alphanumeric()).take(8).collect::<String>())
+    format!("vinyl-{}", id.chars().filter(|c| c.is_ascii_alphanumeric()).take(8).collect::<String>())
 }
 
 // where a device loads this computer's covers from, each link signed for it since an image loader sends no headers of ours
@@ -850,7 +850,7 @@ impl LinkHub {
             let addrs = lan_ipv4_addrs();
             self.mdns.advertise(
                 PHONE_SERVICE,
-                &format!("Mochy {}", name),
+                &format!("Vinyl {}", name),
                 &host_label(&self.me),
                 port,
                 &addrs,
@@ -1023,7 +1023,7 @@ impl LinkHub {
     async fn route(self: Arc<Self>, req: Request) -> Response {
         // a device still on the old protocol sends its key in a header, and it's told to update since unpairing made it forget this computer
         if req.header(auth::OLD_KEY_HEADER).is_some() {
-            return Response::status(426, "update mochy on that device");
+            return Response::status(426, "update vinyl on that device");
         }
         let device = match self.device_for(&req).await {
             Ok(device) => device,
@@ -1133,7 +1133,7 @@ impl LinkHub {
             return Response::status(403, "remote control is off on this computer");
         }
         if !self.window_open.load(Ordering::Relaxed) {
-            return Response::status(409, "mochy isn't open on this computer");
+            return Response::status(409, "vinyl isn't open on this computer");
         }
         self.note_controller(&device.name).await;
         let body = req.json();
@@ -1646,7 +1646,7 @@ impl LinkHub {
             let addrs = lan_ipv4_addrs();
             self.mdns.advertise(
                 PAIR_SERVICE,
-                &format!("Mochy {}", name),
+                &format!("Vinyl {}", name),
                 &format!("{}-pair", host_label(&self.me)),
                 port,
                 &addrs,
@@ -1727,7 +1727,7 @@ impl LinkHub {
         };
         // a device on the old protocol sends the key itself instead of a public half, so it has to update first
         let Some(other_public) = body.get("pub").and_then(|v| v.as_str()).filter(|s| !s.is_empty()) else {
-            return Response::status(426, "update mochy on the other device");
+            return Response::status(426, "update vinyl on the other device");
         };
         {
             let store = self.store.read().await;
@@ -1905,7 +1905,7 @@ impl LinkHub {
         match status {
             200 => {}
             403 => return Err("That code didn't match. Check the other screen and try again.".into()),
-            426 => return Err(format!("{} runs an older Mochy. Update it, then try the code again.", peer.name)),
+            426 => return Err(format!("{} runs an older Vinyl. Update it, then try the code again.", peer.name)),
             409 if text == "full" => return Err(format!("{} already has all the devices it takes", peer.name)),
             _ => return Err(format!("Couldn't pair with {}", peer.name)),
         }
@@ -1919,7 +1919,7 @@ impl LinkHub {
             .get("pub")
             .and_then(|v| v.as_str())
             .filter(|s| !s.is_empty())
-            .ok_or_else(|| format!("{} runs an older Mochy. Update it, then try the code again.", peer.name))?;
+            .ok_or_else(|| format!("{} runs an older Vinyl. Update it, then try the code again.", peer.name))?;
         let key = auth::shared_key(private, other_public, &code, &[&self.me, &id]).ok_or_else(|| format!("Couldn't pair with {}", peer.name))?;
         let device = PairedDevice {
             id: id.clone(),
@@ -1959,7 +1959,7 @@ impl LinkHub {
             .map_err(|_| format!("Nothing answered at {}", address))?
             .json()
             .await
-            .map_err(|_| "That isn't a Mochy pairing screen".to_string())?;
+            .map_err(|_| "That isn't a Vinyl pairing screen".to_string())?;
         Ok(Peer {
             id: hello.get("id").and_then(|v| v.as_str()).unwrap_or_default().to_string(),
             name: hello.get("name").and_then(|v| v.as_str()).unwrap_or("Device").to_string(),
@@ -2455,7 +2455,7 @@ impl LinkHub {
     // copies a song living on a paired phone into this computer's music folder, so it plays here with the phone away, and says what happened
     pub async fn save_file(&self, device_id: &str, song: &SongItem) -> Result<String, String> {
         let path = format!("/file/{}", song.id);
-        let mut url = self.reach_file(device_id, &path, false).await.ok_or("The phone isn't around right now. Open Mochy there and try again.")?;
+        let mut url = self.reach_file(device_id, &path, false).await.ok_or("The phone isn't around right now. Open Vinyl there and try again.")?;
         let mut copy: Option<(tokio::fs::File, PathBuf, PathBuf)> = None;
         let mut at = 0u64;
         let mut total: Option<u64> = None;
@@ -2777,7 +2777,7 @@ impl LinkHub {
             200 => Ok(serde_json::from_str(&text).unwrap_or(json!({}))),
             403 => Err(if text.is_empty() { format!("{name} doesn't let this computer steer it") } else { text }),
             409 if !text.is_empty() => Err(text),
-            409 => Err(format!("Open Mochy on {name} first")),
+            409 => Err(format!("Open Vinyl on {name} first")),
             _ => Err(format!("{name} said no ({status})")),
         }
     }
@@ -3146,7 +3146,7 @@ mod tests {
     }
 
     async fn test_phone() -> (Arc<LinkHub>, PairedDevice, http::Server, Arc<Mutex<Value>>) {
-        let dir = std::env::temp_dir().join(format!("mochy-link-transfer-{}", uuid::Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!("vinyl-link-transfer-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         let hub = LinkHub::new(Library::open(dir.join("Library.json")), LocalMusic::new(&dir));
         let state = Arc::new(Mutex::new(json!({ "song": { "id": "phone-track" }, "playing": true,

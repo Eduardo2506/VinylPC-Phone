@@ -1,7 +1,7 @@
 use super::{module_motion, settings_prefs, Shell, Tab};
 use crate::gfx::{Backdrop, Color, Fill, Gpu, Rect, Renderer, RuntimeShader, Scene, ShaderEffect};
 use crate::ui::{div, paint, El, Ui};
-use mochy_core::modules::Module;
+use vinyl_core::modules::Module;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::rc::Rc;

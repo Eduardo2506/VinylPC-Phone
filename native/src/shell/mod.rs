@@ -11,7 +11,6 @@ mod mcp;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod mpris_bridge;
 mod onboarding;
-mod onboarding_girl;
 mod pane;
 mod phone;
 mod phone_player;
@@ -56,7 +55,7 @@ use crate::audio::Player;
 use crate::backend::{Backend, CollectionId, LibraryReply, LinkReply, Pixels, PlaylistEdit, Reply, StorageStats, Wake};
 use alert::Alert;
 use integrations::Integrations;
-use mochy_core::lyrics::models::LyricsProvider;
+use vinyl_core::lyrics::models::LyricsProvider;
 use playback::PlayQueue;
 use crate::gfx::{Color, Gpu, Rect, Renderer, RuntimeShader, Scene, TextSystem};
 use crate::images::Images;
@@ -73,10 +72,10 @@ use crate::theme::{
     BG, BORDER_SUBTLE, BOTTOM_BAR_H, OUTER_GAP, PAGE_PAD_TOP, PAGE_PAD_X, PANEL, PANEL_RADIUS, RAIL_W_COMPACT, RAIL_W_EXPANDED, RIGHT_PANE_W, SURFACE,
 };
 use crate::ui::{id, id_at, sub, Curve, Id, Ui};
-use mochy_core::library::AppSettings;
-use mochy_core::link::LinkStateView;
-use mochy_core::lyrics::models::Lyrics;
-use mochy_core::youtube::models::SongItem;
+use vinyl_core::library::AppSettings;
+use vinyl_core::link::LinkStateView;
+use vinyl_core::lyrics::models::Lyrics;
+use vinyl_core::youtube::models::SongItem;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 use std::time::Duration;
@@ -144,7 +143,7 @@ pub struct Shell {
     pub(crate) profiles: profiles::ProfilesUi,
     pub(crate) modules: settings_modules::ModulesUi,
     theme: module_theme::Theme,
-    pub(crate) mcp_status: mochy_core::mcp::McpStatus,
+    pub(crate) mcp_status: vinyl_core::mcp::McpStatus,
     pub(crate) mcp_advanced: bool,
     // the lyrics source people picked for this song (none is automatic), and which sources have lyrics for it
     pub(crate) lyrics_source: Option<LyricsProvider>,
@@ -215,7 +214,7 @@ pub struct Shell {
     volume: volume::VolumeUi,
     // decoded covers waiting to upload to the gpu, dripped a few per frame so bursts never hitch
     pending_images: VecDeque<(String, Option<Pixels>)>,
-    // shared settings, storage stats and mochy link state
+    // shared settings, storage stats and vinyl link state
     pub settings: AppSettings,
     pub storage: StorageStats,
     pub link_state: Option<LinkStateView>,
@@ -345,7 +344,7 @@ impl Shell {
             update: update::UpdateState::default(),
             modules: settings_modules::ModulesUi::default(),
             theme: module_theme::Theme::default(),
-            mcp_status: mochy_core::mcp::McpStatus::default(),
+            mcp_status: vinyl_core::mcp::McpStatus::default(),
             mcp_advanced: false,
             profiles: {
                 let mut p = profiles::ProfilesUi::default();
@@ -880,7 +879,7 @@ impl Shell {
         }
     }
 
-    // the library and mochy link come on channels of their own
+    // the library and vinyl link come on channels of their own
     fn take_side_replies(&mut self) {
         let library: Vec<LibraryReply> = self.backend.library_replies().collect();
         for reply in library {
@@ -1345,7 +1344,7 @@ impl Shell {
     pub fn snapshot_play_result(&mut self) -> bool {
         let found = match &self.search.results {
             Some(Ok(r)) => r.top.iter().chain(r.sections.iter().flat_map(|s| s.items.iter())).find_map(|i| match i {
-                mochy_core::youtube::models::YTItem::Song(s) => Some(s.clone()),
+                vinyl_core::youtube::models::YTItem::Song(s) => Some(s.clone()),
                 _ => None,
             }),
             _ => None,
@@ -1357,7 +1356,7 @@ impl Shell {
     pub fn snapshot_open_artist(&mut self) -> bool {
         let found = match &self.search.results {
             Some(Ok(r)) => r.top.iter().chain(r.sections.iter().flat_map(|s| s.items.iter())).find_map(|i| match i {
-                mochy_core::youtube::models::YTItem::Artist(a) => Some((a.id.clone(), a.title.clone())),
+                vinyl_core::youtube::models::YTItem::Artist(a) => Some((a.id.clone(), a.title.clone())),
                 _ => None,
             }),
             _ => None,
@@ -1945,7 +1944,7 @@ impl Shell {
     // a search made it to a result, so the words are worth keeping in the history
     fn remember_search(&mut self) {
         let q = self.search.query.trim().to_string();
-        if q.is_empty() || mochy_core::youtube::search::parse_youtube_url(&q).is_some() {
+        if q.is_empty() || vinyl_core::youtube::search::parse_youtube_url(&q).is_some() {
             return;
         }
         self.settings.recent_searches.retain(|s| !s.eq_ignore_ascii_case(&q));

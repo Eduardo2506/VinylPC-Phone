@@ -1,42 +1,42 @@
-.mochy-panel-pill {
+.vinyl-panel-pill {
     padding: 0;
 }
 
-.mochy-panel-box {
+.vinyl-panel-box {
     spacing: 1px;
     padding: 1px 2px;
     border-radius: 999px;
 }
 
-.mochy-panel-btn {
+.vinyl-panel-btn {
     padding: 2px 4px;
     border-radius: 999px;
     background-color: transparent;
     transition-duration: 120ms;
 }
 
-.mochy-panel-btn:hover {
+.vinyl-panel-btn:hover {
     background-color: rgba(255, 255, 255, 0.14);
 }
 
-.mochy-panel-btn:active {
+.vinyl-panel-btn:active {
     background-color: rgba(255, 255, 255, 0.22);
 }
 
-.mochy-logo-btn {
+.vinyl-logo-btn {
     padding: 2px 6px 2px 5px;
 }
 
-.mochy-logo-content {
+.vinyl-logo-content {
     spacing: 5px;
 }
 
-.mochy-track-label {
+.vinyl-track-label {
     max-width: 92px;
     font-size: 0.88em;
     font-weight: 600;
 }
 
-.mochy-btn-disabled {
+.vinyl-btn-disabled {
     opacity: 0.42;
 }

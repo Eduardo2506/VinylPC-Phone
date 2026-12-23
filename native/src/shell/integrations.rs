@@ -2,10 +2,10 @@
 
 use super::settings_prefs::{pref_bool, pref_f32, pref_str};
 use crate::backend::Backend;
-use mochy_core::integrations::discord::{fill, line, Activity};
-use mochy_core::integrations::scrobble::{Accounts, Listen, LASTFM_KEY, LASTFM_SECRET};
-use mochy_core::library::AppSettings;
-use mochy_core::youtube::models::SongItem;
+use vinyl_core::integrations::discord::{fill, line, Activity};
+use vinyl_core::integrations::scrobble::{Accounts, Listen, LASTFM_KEY, LASTFM_SECRET};
+use vinyl_core::library::AppSettings;
+use vinyl_core::youtube::models::SongItem;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 // last.fm's own rule, a song must be longer than 30 seconds and counts once half of it (or four minutes) was heard

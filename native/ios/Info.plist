@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- the rust app on the iphone, upright only, dark, playing in the background, and allowed to find mochy link devices on the wi-fi -->
+<!-- the rust app on the iphone, upright only, dark, playing in the background, and allowed to find vinyl link devices on the wi-fi -->
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>Mochy</string>
+	<string>Vinyl</string>
 	<key>CFBundleName</key>
-	<string>Mochy</string>
+	<string>Vinyl</string>
 	<key>CFBundleExecutable</key>
-	<string>Mochy</string>
+	<string>Vinyl</string>
 	<key>CFBundleIdentifier</key>
 	<string>__BUNDLE_ID__</string>
 	<key>CFBundleInfoDictionaryVersion</key>
@@ -67,7 +67,7 @@
 		<string>audio</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Mochy looks for your phone and other Mochy devices on your Wi-Fi so they can pair and play together.</string>
+	<string>Vinyl looks for your phone and other Vinyl devices on your Wi-Fi so they can pair and play together.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_mochylink._tcp</string>

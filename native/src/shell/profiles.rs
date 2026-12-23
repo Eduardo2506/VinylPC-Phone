@@ -10,7 +10,7 @@ use crate::gfx::{Color, Fill, Gpu, ImageId, Rect, Renderer, Scene, TextSystem};
 use crate::theme::{bold, font, TEXT, TEXT_SECONDARY, TEXT_TERTIARY};
 use crate::ui::{col, div, icon, id, id_at, image, paint, row, sub, text, Curve, El, Id, Painter, Ui};
 use crate::widgets::{bounce, hover, text_field, TextFieldOpts};
-use mochy_core::profiles::{Check, Profile, Registry, PASSCODE_LENGTH};
+use vinyl_core::profiles::{Check, Profile, Registry, PASSCODE_LENGTH};
 use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::sync::{mpsc, Arc};
@@ -53,7 +53,7 @@ pub(crate) struct ProfilesUi {
     picked_avatar: Option<String>,
     // cached rotated vertical marquee texture for ProfileIdCard (name, silver, tile_h, image)
     marquee_tex: Option<(String, bool, f32, ImageId)>,
-    // android-matched showcase header textures (seamless dot tile & giant MOCHY column)
+    // android-matched showcase header textures (seamless dot tile & giant VINYL column)
     dots_tex: Option<ImageId>,
     giant_tex: Option<(f32, f32, ImageId)>,
     // inline edit draft opened from the card name pencil icon
@@ -63,7 +63,7 @@ pub(crate) struct ProfilesUi {
 impl ProfilesUi {
     // reads the list at start, and more than one person or a passcode on the open profile puts the gate up
     pub fn load(&mut self) {
-        self.registry = mochy_core::profiles::load();
+        self.registry = vinyl_core::profiles::load();
         let active_locked = self.active().is_some_and(Profile::locked);
         self.gate = self.registry.profiles.len() > 1 || active_locked;
     }
@@ -76,7 +76,7 @@ impl ProfilesUi {
         &mut self,
         gpu: &Gpu,
         renderer: &mut Renderer,
-        settings: &mochy_core::library::AppSettings,
+        settings: &vinyl_core::library::AppSettings,
         marquee_wanted: Option<(String, bool)>,
     ) {
         if let Some(rx) = &self.avatar_rx {
@@ -651,7 +651,7 @@ impl Shell {
 
     // the next start opens this profile, so the app closes and opens itself again into it
     fn restart_as(&mut self, id: &str) {
-        if let Err(message) = mochy_core::profiles::set_active(id) {
+        if let Err(message) = vinyl_core::profiles::set_active(id) {
             self.toast(message);
             return;
         }
@@ -906,7 +906,7 @@ pub(super) fn settings_page<'a>(shell: &mut Shell, ui: &mut Ui) -> El<'a> {
             .child(action_pill(ui, id("pf-sync-phone"), crate::i18n::tr((format!("Sync from {dev_name}")).into()).into_owned(), false, false))
     });
 
-    // Android ProfileScreen-style dotted showcase header with giant drifting MOCHY backdrop
+    // Android ProfileScreen-style dotted showcase header with giant drifting VINYL backdrop
     let header_bg = paint(move |p: &mut Painter<'_>, r: Rect| {
         let radius = 24.0;
         p.scene.fill(r, radius, Color::hex(0x1c1c1c));
@@ -1000,7 +1000,7 @@ pub(super) fn settings_page<'a>(shell: &mut Shell, ui: &mut Ui) -> El<'a> {
             .child(col().grow(1.0).min_w(0.0).gap(2.0).child(text(p.name.clone(), bold(14.5, TEXT).lines(1))).child_if(!status.is_empty(), || text(crate::i18n::tr((status).into()), font(12.5, TEXT_SECONDARY))));
         if !here {
             r = r.child(action_pill(ui, switch, "Switch", false, false));
-            if p.id != mochy_core::profiles::PRIMARY {
+            if p.id != vinyl_core::profiles::PRIMARY {
                 r = r.child(action_pill(ui, delete, if armed { "Press again to delete" } else { "Delete" }, true, false));
             }
         }

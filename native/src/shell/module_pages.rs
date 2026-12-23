@@ -6,7 +6,7 @@ use crate::gfx::{Color, Rect, Scene, TextSystem};
 use crate::pages::Opened;
 use crate::theme::{bold, font, TEXT, TEXT_SECONDARY};
 use crate::ui::{col, div, icon, id, image, row, sub, text_raw, El, Id, Ui};
-use mochy_core::modules::Module;
+use vinyl_core::modules::Module;
 use serde_json::Value;
 
 pub(super) fn settings<'a>(shell: &mut Shell, ui: &mut Ui, module: &Module, page: &Value) -> El<'a> {
@@ -218,7 +218,7 @@ fn library_block<'a>(shell: &mut Shell, ui: &mut Ui, block: &Value, key: Id, kin
 }
 
 enum Link {
-    Song(mochy_core::youtube::models::SongItem),
+    Song(vinyl_core::youtube::models::SongItem),
     Collection(CollectionId),
     Search,
 }

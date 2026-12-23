@@ -1,6 +1,5 @@
-// the first run onboarding, a splash with the onboarding girl, the phone sync modal, the importer, the profile creator and the welcome swipe
+// the first run onboarding, a splash with a record, the phone sync modal, the importer, the profile creator and the welcome swipe
 
-use super::onboarding_girl::{GirlMotion, GirlTextures};
 use super::profiles::{id_card, load_avatar_file, IdCardProps};
 use super::settings_prefs::{
     animations_enabled, ensure_profile_card_meta, profile_avatar_path, profile_card_number, profile_joined_label, profile_name, set_pref,
@@ -75,8 +74,6 @@ pub(crate) struct OnboardingUi {
     pub pinned: bool,
     step_at: Option<f32>,
     modal_at: Option<f32>,
-    girl: Option<GirlTextures>,
-    girl_motion: GirlMotion,
     // crisp vector textures for the welcome swipe panel's outlined chevrons and display type
     swipe_art: Option<(ImageId, ImageId)>,
     // profile creator state + async avatar file picker
@@ -116,8 +113,6 @@ impl Default for OnboardingUi {
             pinned: false,
             step_at: None,
             modal_at: None,
-            girl: None,
-            girl_motion: GirlMotion::default(),
             swipe_art: None,
             username: String::new(),
             username_seeded: false,
@@ -145,7 +140,7 @@ impl Default for OnboardingUi {
 }
 
 impl OnboardingUi {
-    pub(crate) fn launch(&mut self, settings: &mochy_core::library::AppSettings) {
+    pub(crate) fn launch(&mut self, settings: &vinyl_core::library::AppSettings) {
         self.open = true;
         self.step = Step::Splash;
         self.phone_modal = PhoneModal::Closed;
@@ -163,7 +158,7 @@ impl OnboardingUi {
         self.avatar_path = profile_avatar_path(settings);
     }
 
-    pub(crate) fn launch_at(&mut self, step: Step, modal: PhoneModal, settings: &mochy_core::library::AppSettings) {
+    pub(crate) fn launch_at(&mut self, step: Step, modal: PhoneModal, settings: &vinyl_core::library::AppSettings) {
         self.launch(settings);
         self.step = step;
         self.phone_modal = modal;
@@ -186,12 +181,9 @@ impl OnboardingUi {
         }
     }
 
-    // uploads the mascot, welcome art and avatar textures lazily while open, and frees them as soon as onboarding closes
+    // uploads the welcome art and avatar textures lazily while open, and frees them as soon as onboarding closes
     pub(crate) fn sync_resources(&mut self, gpu: &Gpu, renderer: &mut Renderer) {
         if !self.open {
-            if let Some(girl) = self.girl.take() {
-                girl.dispose(renderer);
-            }
             if let Some((a, b)) = self.swipe_art.take() {
                 renderer.remove_image(a);
                 renderer.remove_image(b);
@@ -206,9 +198,6 @@ impl OnboardingUi {
         }
         if let Some(stale) = self.stale_avatar_tex.take() {
             renderer.remove_image(stale);
-        }
-        if self.girl.is_none() {
-            self.girl = GirlTextures::load(gpu, renderer);
         }
         if self.swipe_art.is_none() {
             self.swipe_art = upload_welcome_art(gpu, renderer);
@@ -234,7 +223,7 @@ impl OnboardingUi {
         }
     }
 
-    pub(crate) fn sync_profile_from_settings(&mut self, settings: &mochy_core::library::AppSettings) {
+    pub(crate) fn sync_profile_from_settings(&mut self, settings: &vinyl_core::library::AppSettings) {
         let name = profile_name(settings);
         if !name.is_empty() && (self.username.trim().is_empty() || self.phone_modal == PhoneModal::Syncing || !self.username_seeded) {
             self.username = name;
@@ -435,20 +424,40 @@ fn draw_dot_grid(scene: &mut Scene, r: Rect, spacing: f32, dot_size: f32, alpha:
     }
 }
 
-// screen 0, the hello splash with the animated girl
+// screen 0, the hello splash with the record
+
+fn draw_record(scene: &mut Scene, full: Rect, rise: f32, alpha: f32, time: f32) {
+    let size = (full.h * 0.84).min(full.w * 0.46);
+    let (cx, cy) = (full.w - size * 0.5 - full.w * 0.06, full.h * 0.5 + rise);
+    let ring = |r: f32| Rect::new(cx - r, cy - r, r * 2.0, r * 2.0);
+    let edge = size * 0.5;
+    scene.fill(ring(edge), edge, Color::hex(0x0d0d0f).with_alpha(alpha));
+    scene.stroke(ring(edge), edge, 2.0, Color::WHITE.with_alpha(0.28 * alpha));
+    let grooves = 22;
+    for i in 1..grooves {
+        let r = edge * (0.97 - 0.56 * i as f32 / grooves as f32);
+        let glint = (time * 1.6 - i as f32 * 0.42).sin() * 0.5 + 0.5;
+        let strong = if i % 5 == 0 { 0.10 } else { 0.0 };
+        scene.stroke(ring(r), r, 1.0, Color::WHITE.with_alpha((0.06 + strong + 0.09 * glint) * alpha));
+    }
+    let label = edge * 0.36;
+    scene.fill(ring(label), label, Color::hex(0xff5c4d).with_alpha(alpha));
+    scene.stroke(ring(label * 0.82), label * 0.82, 1.5, Color::WHITE.with_alpha(0.35 * alpha));
+    for i in 0..3 {
+        let turn = time * 1.4 + i as f32 * std::f32::consts::TAU / 3.0;
+        let (x, y) = (cx + turn.cos() * label * 0.55, cy + turn.sin() * label * 0.55);
+        let dot = label * 0.085;
+        scene.fill(Rect::new(x - dot, y - dot, dot * 2.0, dot * 2.0), dot, Color::WHITE.with_alpha(0.9 * alpha));
+    }
+    let hole = label * 0.13;
+    scene.fill(ring(hole), hole, Color::BLACK.with_alpha(alpha));
+}
 
 fn draw_splash(shell: &mut Shell, ui: &mut Ui, scene: &mut Scene, text_system: &mut TextSystem, full: Rect, age: f32, time: f32, anim: bool) {
     draw_dot_grid(scene, full, 24.0, 2.2, 0.13, time, anim);
 
-    // animated android onboarding girl on the right half
-    let (girl_a, girl_y) = stagger(age, 0.04, 0.85, 44.0, anim);
-    if let Some(tex) = shell.onboarding.girl.as_ref() {
-        let girl_h = (full.h * 0.90).clamp(420.0, 760.0);
-        let girl_w = girl_h * (super::onboarding_girl::FRAME_WIDTH / super::onboarding_girl::FRAME_HEIGHT);
-        let girl_x = (full.w * 0.50).max(full.w - girl_w - 52.0);
-        let girl_rect = Rect::new(girl_x, full.h - girl_h + girl_y + 24.0, girl_w, girl_h);
-        shell.onboarding.girl_motion.draw(scene, tex, girl_rect, time, anim, girl_a);
-    }
+    let (record_a, record_y) = stagger(age, 0.04, 0.85, 44.0, anim);
+    draw_record(scene, full, record_y, record_a, if anim { time } else { 0.0 });
 
     let (logo_a, logo_y) = stagger(age, 0.04, 0.65, 18.0, anim);
     let (title_a, title_y) = stagger(age, 0.16, 0.65, 22.0, anim);
@@ -531,7 +540,7 @@ fn draw_first_time(shell: &mut Shell, ui: &mut Ui, scene: &mut Scene, text_syste
         .child(div().opacity(logo_a).offset(0.0, logo_y).margin(0.0, 0.0, 26.0, 0.0).child(icon("vinyl", 76.0, Color::WHITE)))
         .child(text("Looks like it's the first time you are here!", bold(38.0, TEXT).tracking(-0.03)).opacity(h1_a).offset(0.0, h1_y))
         .child(
-            text("have you ever used mochy on android phone?", font(21.0, Color::WHITE.with_alpha(0.76)))
+            text("have you ever used vinyl on android phone?", font(21.0, Color::WHITE.with_alpha(0.76)))
                 .margin(12.0, 0.0, 44.0, 0.0)
                 .opacity(h2_a)
                 .offset(0.0, h2_y),
@@ -687,8 +696,8 @@ fn build_phone_connect<'a>(shell: &mut Shell, ui: &mut Ui, time: f32, anim: bool
             shell
                 .link_state
                 .as_ref()
-                .and_then(|s| s.address.as_ref().map(|ip| format!("{}  ·  {}:{}", s.name, ip, mochy_core::link::PAIR_PORT)))
-                .or_else(|| mochy_core::link::local_address().map(|ip| format!("{}  ·  {ip}:{}", crate::i18n::tr_str("This PC"), mochy_core::link::PAIR_PORT)))
+                .and_then(|s| s.address.as_ref().map(|ip| format!("{}  ·  {}:{}", s.name, ip, vinyl_core::link::PAIR_PORT)))
+                .or_else(|| vinyl_core::link::local_address().map(|ip| format!("{}  ·  {ip}:{}", crate::i18n::tr_str("This PC"), vinyl_core::link::PAIR_PORT)))
         });
 
     if let Some(dev) = &existing_dev {
@@ -702,7 +711,7 @@ fn build_phone_connect<'a>(shell: &mut Shell, ui: &mut Ui, time: f32, anim: bool
         shell.onboarding.manual_open = !shell.onboarding.manual_open;
         if shell.onboarding.manual_open && shell.onboarding.manual_addr.trim().is_empty() {
             if let Some(gw) = state.as_ref().and_then(|s| s.gateway.as_ref()) {
-                shell.onboarding.manual_addr = format!("{gw}:{}", mochy_core::link::PAIR_PORT);
+                shell.onboarding.manual_addr = format!("{gw}:{}", vinyl_core::link::PAIR_PORT);
             }
         }
     }

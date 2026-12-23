@@ -69,7 +69,7 @@ impl CollectionPage {
         self.collection().and_then(|c| c.cover.as_deref()).or(self.opened.cover.as_deref())
     }
 
-    pub fn songs(&self) -> &[mochy_core::youtube::models::SongItem] {
+    pub fn songs(&self) -> &[vinyl_core::youtube::models::SongItem] {
         self.collection().map_or(&[], |c| c.songs.as_slice())
     }
 

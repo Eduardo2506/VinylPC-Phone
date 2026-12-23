@@ -60,19 +60,19 @@ pub enum Check {
 
 // the folder every profile lives under, and the first one's data stays right here so nothing moves for people upgrading
 pub fn base_dir() -> PathBuf {
-    let folder = if std::env::var("MOCHY_TOUR_DIR").is_ok() { "Vinyl-tour" } else { "Vinyl" };
+    let folder = if std::env::var("VINYL_TOUR_DIR").is_ok() { "Vinyl-tour" } else { "Vinyl" };
     // android has no shared data folder, so the app hands over its own private one
-    let root = std::env::var_os("MOCHY_DATA_DIR").map(PathBuf::from).or_else(dirs::data_dir);
+    let root = std::env::var_os("VINYL_DATA_DIR").map(PathBuf::from).or_else(dirs::data_dir);
     root.unwrap_or_else(|| PathBuf::from(".")).join(folder)
 }
 
-pub fn bring_mochy_data() -> Result<bool, String> {
+pub fn bring_old_data() -> Result<bool, String> {
     let here = base_dir();
     let old = here.with_file_name("Mochy");
     if here.join("Library.json").exists() || !old.join("Library.json").is_file() {
         return Ok(false);
     }
-    copy_data(&old, &here).map_err(|e| format!("Couldn't copy the Mochy library: {e}"))?;
+    copy_data(&old, &here).map_err(|e| format!("Couldn't copy the old library: {e}"))?;
     Ok(true)
 }
 

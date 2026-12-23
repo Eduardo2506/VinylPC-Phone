@@ -1,4 +1,4 @@
-// mochy drawn natively, it opens the window and feeds it input or renders frames headless with --snapshot and --bench, and main.rs on the desktop and the iphone and android_main on android all start here
+// vinyl drawn natively, it opens the window and feeds it input or renders frames headless with --snapshot and --bench, and main.rs on the desktop and the iphone and android_main on android all start here
 
 mod audio;
 mod backend;
@@ -138,7 +138,7 @@ pub fn run() {
         return;
     }
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
-    if let Err(error) = mochy_core::profiles::bring_mochy_data() {
+    if let Err(error) = vinyl_core::profiles::bring_old_data() {
         eprintln!("{error}");
     }
     let gpu_prefs = gfx::GpuPrefs::from_args(&args);
@@ -162,7 +162,7 @@ pub fn run() {
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     let instance = {
         let wait_for_release = args.iter().any(|a| a == "--wait-instance");
-        match instance::acquire(&mochy_core::profiles::base_dir(), wait_for_release) {
+        match instance::acquire(&vinyl_core::profiles::base_dir(), wait_for_release) {
             instance::Outcome::Primary(guard) => Some(guard),
             instance::Outcome::Secondary => return,
         }
@@ -1450,11 +1450,11 @@ fn window_attributes() -> WindowAttributes {
     // windows and linux draw their own window buttons, so the system's title bar goes, and the taskbar gets the app's icon
     #[cfg(not(any(target_os = "macos", target_os = "ios")))]
     let attrs = attrs.with_decorations(false).with_window_icon(window_icon());
-    // wayland's app id and x11's window class both say mochy, so the desktop matches the window to mochy.desktop
+    // wayland's app id and x11's window class both say vinyl, so the desktop matches the window to vinyl.desktop
     #[cfg(target_os = "linux")]
     let attrs = {
         use winit::platform::wayland::WindowAttributesExtWayland;
-        attrs.with_name("mochy", "mochy")
+        attrs.with_name("vinyl", "vinyl")
     };
     #[cfg(target_os = "windows")]
     let attrs = {
@@ -1586,7 +1586,7 @@ fn set_finder_toolbar(ns_window: &objc2_app_kit::NSWindow, on: bool) {
         return;
     }
     let Some(mtm) = objc2::MainThreadMarker::new() else { return };
-    let toolbar = NSToolbar::initWithIdentifier(NSToolbar::alloc(mtm), objc2_foundation::ns_string!("mochy-toolbar"));
+    let toolbar = NSToolbar::initWithIdentifier(NSToolbar::alloc(mtm), objc2_foundation::ns_string!("vinyl-toolbar"));
     ns_window.setToolbar(Some(&toolbar));
     ns_window.setToolbarStyle(NSWindowToolbarStyle::Unified);
 }
@@ -1614,7 +1614,7 @@ fn window_icon() -> Option<winit::window::Icon> {
     winit::window::Icon::from_rgba(decoded.into_raw(), w, h).ok()
 }
 
-// writes startup gpu info and panics to mochy.log and shows a dialog on windows if the window cannot open
+// writes startup gpu info and panics to vinyl.log and shows a dialog on windows if the window cannot open
 mod diag {
     use std::fs::{self, OpenOptions};
     use std::io::Write;
@@ -1625,7 +1625,7 @@ mod diag {
 
     fn path() -> &'static PathBuf {
         LOG_PATH.get_or_init(|| {
-            let dir = mochy_core::profiles::base_dir();
+            let dir = vinyl_core::profiles::base_dir();
             let _ = fs::create_dir_all(&dir);
             dir.join("vinyl.log")
         })

@@ -67,7 +67,7 @@ fn version_parts(tag: &str) -> Option<([u64; 4], Option<&str>)> {
         }
         *numbers.get_mut(i)? = part.parse().ok()?;
     }
-    // Keep Mochy's fourth numeric component while also accepting SemVer prereleases.
+    // Keep Vinyl's fourth numeric component while also accepting SemVer prereleases.
     if pre.is_some_and(|p| p.split('.').any(|s| s.is_empty() || !s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'))) {
         return None;
     }
@@ -149,7 +149,7 @@ pub async fn download(http: &reqwest::Client, release: &Release, progress: impl 
     if name.is_empty() || name.contains(['/', '\\', ':']) || matches!(name.as_str(), "." | "..") {
         return Err("The update has an invalid filename.".into());
     }
-    let dir = std::env::temp_dir().join(format!("mochy-update-{}", uuid::Uuid::new_v4()));
+    let dir = std::env::temp_dir().join(format!("vinyl-update-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&dir).map_err(|_| "Couldn't make room for the update.".to_string())?;
     let result = download_in(http, release, progress, url, &dir, &name).await;
     if result.is_err() {
@@ -216,7 +216,7 @@ fn unpack(file: &Path, into: &Path) -> Result<PathBuf, String> {
     find_app(into).ok_or_else(|| "The update didn't have the app inside it.".into())
 }
 
-// the app inside what was unpacked, a .app bundle, an .exe or the mochy program file
+// the app inside what was unpacked, a .app bundle, an .exe or the vinyl program file
 fn find_app(dir: &Path) -> Option<PathBuf> {
     let mut stack = vec![dir.to_path_buf()];
     while let Some(d) = stack.pop() {
@@ -230,10 +230,10 @@ fn find_app(dir: &Path) -> Option<PathBuf> {
                 stack.push(p);
                 continue;
             }
-            if cfg!(target_os = "windows") && name.ends_with(".exe") && name.contains("mochy") {
+            if cfg!(target_os = "windows") && name.ends_with(".exe") && name.contains("vinyl") {
                 return Some(p);
             }
-            if cfg!(all(unix, not(target_os = "macos"))) && name.starts_with("mochy") && !name.contains('.') {
+            if cfg!(all(unix, not(target_os = "macos"))) && name.starts_with("vinyl") && !name.contains('.') {
                 return Some(p);
             }
         }
@@ -246,7 +246,7 @@ pub fn install(prepared: &Prepared) -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|_| "Couldn't find where Vinyl is installed.".to_string())?;
     #[cfg(target_os = "macos")]
     {
-        // inside Mochy.app/Contents/MacOS, while a bare program run from the terminal gets the new app shown in the finder instead
+        // inside Vinyl.app/Contents/MacOS, while a bare program run from the terminal gets the new app shown in the finder instead
         let bundle = exe.ancestors().find(|p| p.extension().is_some_and(|e| e == "app")).map(Path::to_path_buf);
         let Some(bundle) = bundle else {
             let _ = Command::new("open").arg("-R").arg(&prepared.path).spawn();
@@ -263,7 +263,7 @@ pub fn install(prepared: &Prepared) -> Result<(), String> {
             fi
             mv "$4" "$2" && open "$2"
         "#;
-        Command::new("/bin/sh").args(["-c", script, "mochy-update", &std::process::id().to_string()])
+        Command::new("/bin/sh").args(["-c", script, "vinyl-update", &std::process::id().to_string()])
             .arg(&bundle).arg(&prepared.path).arg(&backup).spawn().map_err(|_| "Couldn't start the update.".to_string())?;
         Ok(())
     }
@@ -273,7 +273,7 @@ pub fn install(prepared: &Prepared) -> Result<(), String> {
     }
     #[cfg(all(unix, not(target_os = "macos")))]
     {
-        // a deb, rpm or arch package puts mochy in /usr/bin, which belongs to the package manager and isn't ours to overwrite
+        // a deb, rpm or arch package puts vinyl in /usr/bin, which belongs to the package manager and isn't ours to overwrite
         if exe.starts_with("/usr/bin") {
             return Err("Vinyl was installed as a package, so grab the new one from the releases page and install it the same way.".into());
         }
@@ -350,7 +350,7 @@ mod tests {
     async fn downloads_into_a_file_and_detects_an_interrupted_response() {
         use tokio::io::AsyncReadExt;
         let client = reqwest::Client::builder().no_proxy().timeout(Duration::from_secs(5)).build().unwrap();
-        let dir = std::env::temp_dir().join(format!("mochy-test-download-{}", uuid::Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!("vinyl-test-download-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir(&dir).unwrap();
         for (declared, expected) in [(6, true), (12, false)] {
             let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -380,9 +380,9 @@ mod tests {
     #[cfg(any(windows, all(unix, not(target_os = "macos"))))]
     #[test]
     fn restores_executable_if_the_replacement_fails_to_launch() {
-        let dir = std::env::temp_dir().join(format!("mochy-test-update-{}", uuid::Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!("vinyl-test-update-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir(&dir).unwrap();
-        let installed = dir.join("mochy.exe");
+        let installed = dir.join("vinyl.exe");
         let candidate = dir.join("candidate.exe");
         std::fs::write(&installed, b"previous executable").unwrap();
         std::fs::write(&candidate, b"new executable").unwrap();

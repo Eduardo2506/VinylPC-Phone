@@ -3,7 +3,7 @@ use super::Shell;
 use crate::gfx::{Color, Rect};
 use crate::theme::{bold, font, TEXT, TEXT_SECONDARY};
 use crate::ui::{col, div, icon, id, id_at, row, text, El, Ui};
-use mochy_core::modules::Module;
+use vinyl_core::modules::Module;
 use serde_json::Value;
 
 pub(super) const PAGE: &str = "desktop-layout-editor";

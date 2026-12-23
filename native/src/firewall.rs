@@ -56,7 +56,7 @@ fn fix_script(exe: &str) -> String {
     format!(
         "$p = {exe}; \
          Get-NetFirewallApplicationFilter -Program $p -ErrorAction SilentlyContinue | Get-NetFirewallRule -ErrorAction SilentlyContinue | Where-Object {{ \"$($_.Direction)\" -eq 'Inbound' }} | Remove-NetFirewallRule -ErrorAction SilentlyContinue; \
-         New-NetFirewallRule -DisplayName 'Mochy' -Description 'Lets your paired phones reach Mochy on this network.' -Direction Inbound -Action Allow -Program $p -Profile Any -RemoteAddress LocalSubnet | Out-Null",
+         New-NetFirewallRule -DisplayName 'Vinyl' -Description 'Lets your paired phones reach Vinyl on this network.' -Direction Inbound -Action Allow -Program $p -Profile Any -RemoteAddress LocalSubnet | Out-Null",
         exe = ps_literal(exe)
     )
 }
@@ -139,7 +139,7 @@ mod imp {
 
     // which exes the person was already asked about, so launch only ever asks once for each
     fn asked_file() -> PathBuf {
-        mochy_core::profiles::base_dir().join("firewall-asked.txt")
+        vinyl_core::profiles::base_dir().join("firewall-asked.txt")
     }
 
     fn was_asked(exe: &str) -> bool {
@@ -214,11 +214,11 @@ mod tests {
 
     #[test]
     fn exe_paths_are_quoted_for_powershell() {
-        assert_eq!(ps_literal(r"D:\Games\mochy-native.exe"), r"'D:\Games\mochy-native.exe'");
+        assert_eq!(ps_literal(r"D:\Games\vinyl-native.exe"), r"'D:\Games\vinyl-native.exe'");
         assert_eq!(ps_literal(r"C:\Users\O'Neil\Vinyl.exe"), r"'C:\Users\O''Neil\Vinyl.exe'");
         let check = check_script(r"C:\Users\O'Neil\Vinyl.exe");
         assert!(check.starts_with(r"$p = 'C:\Users\O''Neil\Vinyl.exe';"));
-        let fix = fix_script(r"D:\Games\mochy-native.exe");
+        let fix = fix_script(r"D:\Games\vinyl-native.exe");
         assert!(fix.contains("-RemoteAddress LocalSubnet") && fix.contains("-Profile Any") && fix.contains("Remove-NetFirewallRule"));
     }
 

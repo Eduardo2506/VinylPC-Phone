@@ -3,7 +3,7 @@
 use lindera::dictionary::load_dictionary;
 use lindera::mode::Mode;
 use lindera::segmenter::Segmenter;
-use mochy_core::lyrics::models::{Lyrics, Ruby};
+use vinyl_core::lyrics::models::{Lyrics, Ruby};
 use std::borrow::Cow;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -492,7 +492,7 @@ mod tests {
 
     #[test]
     fn korean_lyrics_skip_romanisation_in_a_korean_app() {
-        use mochy_core::lyrics::models::{LyricLine, LyricsProvider, LyricsSync};
+        use vinyl_core::lyrics::models::{LyricLine, LyricsProvider, LyricsSync};
         let lyrics = || {
             let lines = ["사랑해 너를", "보고 싶어 오늘도", "너만 생각해"]
                 .iter()
