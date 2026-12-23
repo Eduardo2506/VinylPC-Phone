@@ -22,6 +22,7 @@ plugins {
 // the release key's passwords sit in local.properties on this mac and in env vars on ci, without them release falls back to the debug key
 fun releaseSecret(name: String): String? = localProperties.getProperty(name) ?: System.getenv(name)
 val releaseKeystore = file("keystore/release.keystore")
+val vinylKeystore = System.getenv("VINYL_KEYSTORE")?.let { file(it) }?.takeIf { it.exists() }
 val hasReleaseSigning = releaseKeystore.exists() && listOf("STORE_PASSWORD", "KEY_ALIAS", "KEY_PASSWORD").all { releaseSecret(it) != null }
 
 extensions.configure<ApplicationExtension> {
@@ -228,6 +229,14 @@ extensions.configure<ApplicationExtension> {
                 keyPassword = releaseSecret("KEY_PASSWORD")
             }
         }
+        if (vinylKeystore != null) {
+            create("vinyl") {
+                storeFile = vinylKeystore
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = "vinyl"
+                keyPassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            }
+        }
         getByName("debug") {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
@@ -281,7 +290,7 @@ extensions.configure<ApplicationExtension> {
             isDebuggable = false
             isProfileable = true
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (vinylKeystore != null) "vinyl" else "debug")
             // the provider modules only publish debug and release variants
             matchingFallbacks += listOf("debug")
         }

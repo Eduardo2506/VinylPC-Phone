@@ -23,6 +23,26 @@ jobs:
       run:
         working-directory: android
     steps:
+      - name: Restore the signing key
+        working-directory: /
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ]; then
+            echo "::error::Faltan los secretos ANDROID_KEYSTORE_BASE64 y ANDROID_KEYSTORE_PASSWORD"
+            exit 1
+          fi
+          if ! printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -di > "$RUNNER_TEMP/vinyl.keystore"; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 no se copió completo"
+            exit 1
+          fi
+          if ! keytool -list -keystore "$RUNNER_TEMP/vinyl.keystore" -storepass:env ANDROID_KEYSTORE_PASSWORD -alias vinyl > /dev/null; then
+            echo "::error::La firma no abre con la contraseña de ANDROID_KEYSTORE_PASSWORD"
+            exit 1
+          fi
+          echo "VINYL_KEYSTORE=$RUNNER_TEMP/vinyl.keystore" >> "$GITHUB_ENV"
+
       - name: Free disk space
         working-directory: /
         run: |
@@ -58,6 +78,8 @@ jobs:
           df -h /
 
       - name: Build the APK
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           chmod +x gradlew
           set -o pipefail
@@ -72,6 +94,18 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           grep -E '^e: |error:|What went wrong|OutOfMemory' -A1 build.txt | grep -v '^--' | head -10 | sed 's/^/::error::/'
+
+      - name: Check the signature
+        env:
+          VINYL_CERT: 07b7bd48b13bb32d7eb408058677d9705dd1f207db855c947ecf0cb768392e84
+        run: |
+          signer=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          find app/build/outputs/apk -name '*.apk' -print0 | while IFS= read -r -d '' apk; do
+            if ! "$signer" verify --print-certs "$apk" | grep -q "$VINYL_CERT"; then
+              echo "::error::El APK no lleva la firma de Vinyl"
+              exit 1
+            fi
+          done
 
       - name: Show disk space
         if: always()
