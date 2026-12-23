@@ -7,6 +7,7 @@ use mochy_core::integrations::scrobble::{self, Accounts, Listen};
 use mochy_core::library::{AppSettings, Library, LibrarySnapshot, PendingListen, PlayerSession};
 use mochy_core::modules::{self, Module};
 use mochy_core::profiles::{self, Check, Registry};
+use mochy_core::import::{self, ImportList};
 use mochy_core::updater::{self, Prepared, Release};
 use mochy_core::link::{DeviceView, LinkHub, LinkStateView, PairingView, PlayerMirror};
 use mochy_core::local::LocalMusic;
@@ -106,6 +107,7 @@ pub enum Reply {
     Recommended(RowKind, Vec<FeedSection>),
     // a picture picked for the playlist sheet's cover
     PickedPicture(PathBuf),
+    Import(ImportNews),
     // live shows and music videos off the pages of the artists played most
     ArtistVideos { live: Vec<SongItem>, music: Vec<SongItem> },
     Collection { id: CollectionId, result: Result<Collection, String> },
@@ -214,6 +216,14 @@ pub enum PlaylistEdit {
     TogglePin(String),
     // a device's playlist shown among your own playlists and in the sidebar, or taken back out
     ToggleInMine(String),
+}
+
+pub enum ImportNews {
+    Read(Result<Vec<ImportList>, String>),
+    Arrived { run: u64, lists: Option<Vec<ImportList>> },
+    NothingPicked,
+    Progress { run: u64, done: usize, total: usize, found: usize },
+    Finished { run: u64, made: usize, found: usize, missing: Vec<String>, rest: Vec<ImportList>, trouble: Option<String> },
 }
 
 // a playlist cover chosen in its sheet, one of the drawn styles by its key, or a picture on disk still to be cropped
@@ -335,6 +345,10 @@ enum Request {
     Modules,
     ModuleCatalog,
     ModuleAdd(String),
+    ImportLink(String),
+    ImportFile,
+    ImportWatch { run: u64, folder: PathBuf },
+    ImportRun { run: u64, lists: Vec<ImportList> },
     ModulePickFile,
     ModuleSave(Module),
     ModuleRemove(String),
@@ -350,6 +364,7 @@ pub type Wake = Arc<dyn Fn() + Send + Sync>;
 pub struct Backend {
     pub(crate) downloads: Arc<Downloads>,
     requests: tokio::sync::mpsc::UnboundedSender<Request>,
+    import_run: Arc<std::sync::atomic::AtomicU64>,
     discord: Discord,
     replies: mpsc::Receiver<Reply>,
     library_replies: mpsc::Receiver<LibraryReply>,
@@ -373,6 +388,8 @@ impl Backend {
         let (link_outgoing, link_replies) = mpsc::channel();
         let (mcp_tx, mcp_commands) = mpsc::channel();
         let req_loop = requests.clone();
+        let import_run = Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let import_now = import_run.clone();
         let profile_dir = profiles::active_data_dir();
         // Read once before the first frame. A standalone build has no installer seed.
         let path = profile_dir.join("Library.json");
@@ -551,6 +568,7 @@ impl Backend {
                         let cover_batch = cover_batch.clone();
                         let cover_gate = cover_gate.clone();
                         let requests = req_loop.clone();
+                        let import_now = import_now.clone();
                         let mods = mods.clone();
                         let recommender = recommender.clone();
                         let image_gate = image_gate.clone();
@@ -1400,6 +1418,31 @@ impl Backend {
                                     }
                                     Err(message) => Some(Reply::Toast(message)),
                                 },
+                                Request::ImportLink(link) => Some(Reply::Import(ImportNews::Read(import::links::fetch(&innertube, &link).await.map(|list| vec![list])))),
+                                Request::ImportFile => match crate::system::pick_files("Choose a playlist file", "Playlists", &["csv", "zip", "txt"]).await {
+                                    paths if !paths.is_empty() => {
+                                        let read = tokio::task::spawn_blocking(move || import::files::read(&paths)).await;
+                                        Some(Reply::Import(ImportNews::Read(read.unwrap_or_else(|_| Err(UNREADABLE_FILE.into())))))
+                                    }
+                                    _ => Some(Reply::Import(ImportNews::NothingPicked)),
+                                },
+                                Request::ImportWatch { run, folder } => {
+                                    let stopped = || import_now.load(std::sync::atomic::Ordering::SeqCst) != run;
+                                    let lists = import::watch::wait_for_export(&folder, stopped).await;
+                                    Some(Reply::Import(ImportNews::Arrived { run, lists }))
+                                }
+                                Request::ImportRun { run, lists } => {
+                                    let news = run_import(&innertube, &library, lists, run, &import_now, |done, total, found| {
+                                        if outgoing.send(Reply::Import(ImportNews::Progress { run, done, total, found })).is_ok() {
+                                            wake();
+                                        }
+                                    })
+                                    .await;
+                                    if lib_outgoing.send(LibraryReply::Snapshot(library.snapshot().await)).is_ok() {
+                                        wake();
+                                    }
+                                    Some(Reply::Import(news))
+                                }
                                 Request::ModulePickFile => {
                                     let picked = crate::system::pick_file("Import a module", "Module archives", &["zip", "mochy", "json"]).await;
                                     if let Some(path) = picked {
@@ -1511,7 +1554,7 @@ impl Backend {
             })
             .map_err(|e| format!("Couldn't start the background worker ({e})."))?;
         let discord = Discord::start(option_env!("DISCORD_CLIENT_ID").unwrap_or_default().to_string());
-        Ok(Self { downloads, requests, discord, replies, library_replies, link_replies, mcp_commands })
+        Ok(Self { downloads, requests, import_run, discord, replies, library_replies, link_replies, mcp_commands })
     }
 
     pub fn home(&self) {
@@ -1642,6 +1685,30 @@ impl Backend {
     }
 
     // a picture for a playlist that doesn't exist yet, cropped once the playlist is made
+    pub fn import_link(&self, link: String) {
+        let _ = self.requests.send(Request::ImportLink(link));
+    }
+
+    pub fn import_file(&self) {
+        let _ = self.requests.send(Request::ImportFile);
+    }
+
+    pub fn import_watch(&self, folder: PathBuf) -> u64 {
+        let run = self.import_run.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+        let _ = self.requests.send(Request::ImportWatch { run, folder });
+        run
+    }
+
+    pub fn import_start(&self, lists: Vec<ImportList>) -> u64 {
+        let run = self.import_run.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+        let _ = self.requests.send(Request::ImportRun { run, lists });
+        run
+    }
+
+    pub fn import_cancel(&self) {
+        self.import_run.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    }
+
     pub fn pick_picture(&self) {
         let _ = self.requests.send(Request::PickPicture);
     }
@@ -2011,6 +2078,69 @@ async fn usual_lyrics(song: &SongItem, innertube: &InnerTube, lyrics: &LyricsSer
             lyrics.lyrics(query, &providers, order_first).await.best
         }.filter(|found| !found.lines.is_empty())
     }).await.ok().flatten()
+}
+
+const UNREADABLE_FILE: &str = "Couldn't read that file.";
+
+async fn run_import(
+    innertube: &InnerTube,
+    library: &Library,
+    lists: Vec<ImportList>,
+    run: u64,
+    current: &std::sync::atomic::AtomicU64,
+    progress: impl Fn(usize, usize, usize),
+) -> ImportNews {
+    let total: usize = lists.iter().map(|l| l.tracks.len()).sum();
+    let (mut made, mut done, mut found) = (0, 0, 0);
+    let mut missing = Vec::new();
+    let mut rest = Vec::new();
+    let mut trouble = None;
+    let stopped = || current.load(std::sync::atomic::Ordering::SeqCst) != run;
+    for mut list in lists {
+        if trouble.is_some() || stopped() {
+            rest.push(list);
+            continue;
+        }
+        let matched = import::matcher::match_all(innertube, &list.tracks, |here, hits| progress(done + here, total, found + hits), stopped).await;
+        trouble = matched.trouble;
+        let left = list.tracks.split_off(matched.songs.len());
+        let songs: Vec<SongItem> = matched.songs.iter().flatten().cloned().collect();
+        let hits = songs.len();
+        if !songs.is_empty() {
+            let saved = match &list.saved_as {
+                _ if list.liked => {
+                    made += 1;
+                    library.like_all(songs).await
+                }
+                Some(id) => library.add_all_to_playlist(songs, id).await,
+                None => {
+                    let id = mochy_core::library::new_playlist_id();
+                    match library.create_playlist(id.clone(), list.name.clone(), None, None).await {
+                        Ok(_) => {
+                            made += 1;
+                            list.saved_as = Some(id.clone());
+                            library.add_all_to_playlist(songs, &id).await
+                        }
+                        Err(message) => Err(message),
+                    }
+                }
+            };
+            if let Err(message) = saved {
+                trouble = Some(message);
+                list.tracks.extend(left);
+                rest.push(list);
+                continue;
+            }
+        }
+        done += list.tracks.len();
+        found += hits;
+        missing.extend(list.tracks.iter().zip(&matched.songs).filter(|(_, song)| song.is_none()).map(|(track, _)| track.label()));
+        if !left.is_empty() {
+            list.tracks = left;
+            rest.push(list);
+        }
+    }
+    ImportNews::Finished { run, made, found, missing, rest, trouble }
 }
 
 async fn append_playlist_pages(innertube: &InnerTube, songs: &mut Vec<SongItem>, mut continuation: Option<String>) -> bool {

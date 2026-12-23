@@ -1,5 +1,6 @@
 // everything mochy knows that isn't drawing
 
+pub mod import;
 pub mod integrations;
 pub mod library;
 pub mod link;

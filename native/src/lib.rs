@@ -1840,6 +1840,18 @@ fn headless(args: &[String], gpu_prefs: &gfx::GpuPrefs) -> Result<(), String> {
     if flag("--settings") {
         shell.open_settings(value("--settings-cat").map(String::as_str), value("--settings-sub").map(String::as_str));
     }
+    if let Some(link) = value("--import") {
+        for run in [false, true] {
+            if !run || flag("--import-run") {
+                shell.snapshot_import(link, run);
+            }
+            let deadline = Instant::now() + Duration::from_secs(60);
+            while shell.import_busy() && !flag("--import-midway") && Instant::now() < deadline {
+                std::thread::sleep(Duration::from_millis(50));
+                draw(&mut ui, &mut shell, time - 2.0);
+            }
+        }
+    }
     if flag("--onboarding") {
         shell.open_onboarding(value("--onboarding-step").map(String::as_str), value("--onboarding-modal").map(String::as_str));
     }

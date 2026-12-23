@@ -441,7 +441,7 @@ pub(crate) fn top_bar_controls_enabled(s: &AppSettings) -> bool {
 }
 
 pub(crate) fn auto_update_check(s: &AppSettings) -> bool {
-    pref_bool(s, &["updates", "autoCheck"], true)
+    pref_bool(s, &["updates", "autoCheck"], false)
 }
 
 // frees gpu and memory while the window sits hidden or unfocused in the background

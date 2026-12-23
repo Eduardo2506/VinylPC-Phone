@@ -567,6 +567,24 @@ impl Library {
         }
     }
 
+    pub async fn like_all(&self, songs: Vec<SongItem>) -> Result<(), String> {
+        let mut current = self.data.write().await;
+        let mut store = current.clone();
+        let now = Self::now_ms();
+        for (order, song) in songs.iter().enumerate().rev() {
+            let entry = Self::upsert_song(&mut store, song);
+            if entry.liked_at.is_some() {
+                continue;
+            }
+            let at = now - order as i64;
+            entry.liked_at = Some(at);
+            if Self::journaled(song) {
+                Self::journal(&mut store, "like", &song.id, at, 0);
+            }
+        }
+        self.commit(&mut current, store)
+    }
+
     pub async fn toggle_like(&self, song: SongItem) -> Result<bool, String> {
         let mut current = self.data.write().await;
         let mut store = current.clone();

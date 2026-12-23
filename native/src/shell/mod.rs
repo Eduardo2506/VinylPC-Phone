@@ -36,6 +36,7 @@ mod module_motion;
 mod module_editor;
 mod settings_prefs;
 mod playlist_form;
+mod playlist_import;
 mod sheet;
 mod sleep_timer;
 mod song_details;
@@ -174,6 +175,7 @@ pub struct Shell {
     pub queued_stream_meta: Option<crate::backend::StreamMeta>,
     // the phone's sheet for making a playlist or changing one of yours
     pub playlist_form: playlist_form::PlaylistForm,
+    pub playlist_import: playlist_import::PlaylistImport,
     // this computer's own queue set aside while the player shows the phone it steers
     pub steer: Option<steer::Steer>,
     // the steered phone's own settings, shown at the top of the settings window
@@ -368,6 +370,7 @@ impl Shell {
             stream_meta: None,
             queued_stream_meta: None,
             playlist_form: playlist_form::PlaylistForm::default(),
+            playlist_import: playlist_import::PlaylistImport::default(),
             steer: None,
             clock: 0.0,
             clock_at: 0.0,
@@ -817,6 +820,7 @@ impl Shell {
             Reply::Session(session) => self.restore_session(session),
             Reply::LocalTracks { tracks, scanning } => self.local.accept(tracks, scanning),
             Reply::Outputs(list) => self.accept_outputs(list),
+            Reply::Import(news) => playlist_import::accept(self, news),
             Reply::PickedPicture(path) => self.playlist_form.picked(path),
             Reply::Toast(msg) => {
                 self.modules.adding = false;
@@ -1181,6 +1185,14 @@ impl Shell {
         matches!(self.home.feed, Feed::Loading) || self.images.loading() > 0 || !self.pending_images.is_empty() || matches!(self.lyrics, LyricsState::Finding)
     }
 
+    pub fn snapshot_import(&mut self, link: &str, run: bool) {
+        playlist_import::snapshot(self, link, run);
+    }
+
+    pub fn import_busy(&self) -> bool {
+        self.playlist_import.busy()
+    }
+
     pub fn open_menu_for_current(&mut self) {
         if let Some(song) = self.current.clone() {
             sheet::open(self, sheet::Target::Song { song, playlist: None, queued: None }, id("fp-more"), None);
@@ -1443,6 +1455,7 @@ impl Shell {
             }
         }
         onboarding::draw(self, ui, scene, text, m.width, m.height, time);
+        playlist_import::draw(self, ui, scene, text, m.width, m.height);
         alert::draw(self, ui, scene, text, m.width, m.height);
         // on a phone the toast floats over the mini player, on desktop just above the bottom player bar
         let toast_at = match (m.phone, self.full_open) {
@@ -1520,7 +1533,9 @@ impl Shell {
 
     // escape, the mouse's back button and a two finger swipe right step back one layer at a time through settings, a menu, the remote, the queue, the player, then an open page
     fn step_back(&mut self) -> bool {
-        if self.onboarding.open {
+        if self.playlist_import.is_open() {
+            self.playlist_import.close();
+        } else if self.onboarding.open {
             if self.onboarding.phone_modal != onboarding::PhoneModal::Closed {
                 if self.onboarding.phone_modal == onboarding::PhoneModal::Connect {
                     self.backend.link_close_pairing();
@@ -1974,6 +1989,7 @@ impl Shell {
                     LibraryAction::Play(songs, i) => self.play_list(songs, i),
                     LibraryAction::Menu(item) => sheet::open_item(self, item, id("pointer-menu"), ui.input.pointer),
                     LibraryAction::NewPlaylist => playlist_form::open_new(self, Vec::new()),
+                    LibraryAction::ImportPlaylist => self.playlist_import.open(),
                     other => {
                         if let Some(opened) = self.library.handle(other, &self.backend) {
                             self.open(opened, clicked_rect);
