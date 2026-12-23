@@ -1,0 +1,633 @@
+// the module store: its own header, the rankings under a glow from the one in front, the updates row, best in rows, then every published module under a search field and category chips that stick at the top, each card sliding over to its previews
+
+package com.mochyy.mochymusic.ui.screens.settings.modules
+
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.Column
+import com.mochyy.mochymusic.modules.browser.FeedKind
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.aspectRatio
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.widget.Toast
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
+import androidx.compose.ui.unit.sp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.navigation.NavController
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.allowHardware
+import coil3.request.transformations
+import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.constants.ModuleStoreTermsKey
+import com.mochyy.mochymusic.constants.UsernameKey
+import com.mochyy.mochymusic.core.updater.DiscordUrl
+import com.mochyy.mochymusic.modules.ModuleEntry
+import com.mochyy.mochymusic.modules.ModuleRegistry.LinkCheck
+import com.mochyy.mochymusic.modules.browser.FeedInstall
+import com.mochyy.mochymusic.modules.browser.FeedModule
+import com.mochyy.mochymusic.modules.browser.FeedResult
+import com.mochyy.mochymusic.modules.browser.RedeemResult
+import com.mochyy.mochymusic.ui.component.showPasteTokenSheet
+import com.mochyy.mochymusic.modules.browser.StoreChart
+import com.mochyy.mochymusic.modules.browser.PackItem
+import com.mochyy.mochymusic.ui.component.GlassState
+import com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState
+import com.mochyy.mochymusic.ui.component.glassRoot
+import com.mochyy.mochymusic.ui.player.BackdropBlurTransformation
+import com.mochyy.mochymusic.ui.screens.settings.devspace.openDevUrl
+import com.mochyy.mochymusic.ui.theme.InterFontFamily
+import com.mochyy.mochymusic.ui.utils.stableStatusBars
+import com.mochyy.mochymusic.utils.rememberPreference
+import com.mochyy.mochymusic.viewmodels.ModuleBrowserViewModel
+import com.mochyy.mochymusic.viewmodels.ModulesViewModel
+import com.mochyy.mochymusic.viewmodels.matching
+import kotlinx.coroutines.launch
+
+const val ModuleBrowserRoute = "module_browser"
+
+// on a tablet the store stays this wide in the middle, so cards don't stretch edge to edge
+private val StoreMaxWidth = 1100.dp
+// the next top pick peeks in from the right so it's clear there's more to swipe to
+private val FeaturedPeek = 72.dp
+private val FeaturedGap = 17.dp
+private val FeaturedMaxWidth = 420.dp
+// how far down the focused pick's glow reaches behind the top of the store
+private val GlowHeight = 420.dp
+
+@Composable
+fun ModuleBrowserScreen(
+    navController: NavController,
+    viewModel: ModuleBrowserViewModel = hiltViewModel(),
+    modules: ModulesViewModel = hiltViewModel(),
+) {
+    val context = LocalContext.current
+    val overlay = LocalZoomOutOverlayState.current
+    val page by viewModel.page.collectAsState()
+    val fetching by viewModel.fetching.collectAsState()
+    val entries by modules.entries.collectAsState()
+    var query by rememberSaveable { mutableStateOf("") }
+    var category by rememberSaveable { mutableStateOf<String?>(null) }
+    var termsAccepted by rememberPreference(ModuleStoreTermsKey, 0)
+    val (username) = rememberPreference(UsernameKey, "")
+    val added = remember(entries) { addedModules(entries) }
+    val act = rememberStoreAdd(viewModel, modules, navController)
+    val open = remember(navController) { { module: FeedModule -> navController.navigate(moduleStoreRoute(module.id)) } }
+    val list = rememberLazyListState()
+    // the rankings' row keeps its place here, so the glow knows which card is in front
+    val picks = rememberLazyListState()
+    val glass = remember { GlassState() }
+    val statusTop = WindowInsets.stableStatusBars.asPaddingValues().calculateTopPadding()
+    val pageWidth = min(LocalConfiguration.current.screenWidthDp.dp, StoreMaxWidth)
+    val columns = when {
+        pageWidth >= 900.dp -> 3
+        pageWidth >= 600.dp -> 2
+        else -> 1
+    }
+    val store = page as? FeedResult.Modules
+    val favouritesChip = stringResource(R.string.module_store_favourites)
+    val rows = remember(store, query, category, columns, favouritesChip) {
+        store?.modules?.matching(query, category, favouritesChip).orEmpty().chunked(columns)
+    }
+    // the hearts this person gave get a chip of their own at the front
+    val chips = remember(store, favouritesChip) {
+        val categories = store?.categories.orEmpty()
+        if (store?.modules?.any { it.favourite } == true) listOf(favouritesChip) + categories else categories
+    }
+    val rankings = remember(store) { store?.let(::storeRankings).orEmpty() }
+    val pending = remember(store, entries, added) { pendingUpdates(store?.modules.orEmpty(), entries, added) }
+    val featuredWidth = min(pageWidth - StorePadding - FeaturedPeek, FeaturedMaxWidth)
+    val halfPick = with(LocalDensity.current) { ((featuredWidth + FeaturedGap) / 2).toPx() }
+    val focused by remember(picks, halfPick) {
+        derivedStateOf { picks.firstVisibleItemIndex + if (picks.firstVisibleItemScrollOffset > halfPick) 1 else 0 }
+    }
+    val glow = rankings.getOrNull(focused)?.leader?.let { it.banner ?: it.icon }
+    // the chips' slot follows the rankings, the updates row, the best in rows, the search by tiles, and the all modules title, one item each
+    val bestRows = BestKinds.count { !store?.best?.get(it).isNullOrEmpty() }
+    // the store's own header comes first, so it counts too
+    val chipsIndex = 1 + (if (rankings.isEmpty()) 0 else 1) + (if (pending.isEmpty()) 0 else 1) + bestRows + 1 + 1
+    val veil = rememberVeil(list)
+
+    fun signIn() {
+        val uri = viewModel.signInUri() ?: return
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(context, context.getString(R.string.module_browser_no_browser), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    fun pasteToken() {
+        overlay.showPasteTokenSheet { token ->
+            when (viewModel.redeemToken(token)) {
+                RedeemResult.SignedIn -> null
+                RedeemResult.Wrong -> context.getString(R.string.paste_token_wrong)
+                RedeemResult.TooMany -> context.getString(R.string.paste_token_too_many)
+                RedeemResult.Offline -> context.getString(R.string.paste_token_offline)
+                RedeemResult.Unofficial -> context.getString(R.string.paste_token_offline)
+            }
+        }
+    }
+
+    // the terms come before signing in, once per version of them; next agrees and goes on to discord
+    fun welcome() {
+        overlay.showStoreWelcome(
+            name = username,
+            onNext = {
+                termsAccepted = StoreTermsVersion
+                signIn()
+            },
+            onNotNow = { navController.navigateUp() },
+        )
+    }
+    // only someone not signed in yet sees it; anyone already connected went through discord's own sign-in
+    val needsTerms = termsAccepted < StoreTermsVersion && page == FeedResult.SignedOut
+    LaunchedEffect(needsTerms) { if (needsTerms) welcome() }
+
+    val person = when (val current = page) {
+        is FeedResult.Modules -> current.person
+        is FeedResult.NotMember -> current.person
+        else -> null
+    }
+
+    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.TopCenter) {
+        if (store != null) TopPicksGlow(glow, list)
+        Box(Modifier.fillMaxSize().widthIn(max = StoreMaxWidth)) {
+            LazyColumn(
+                state = list,
+                modifier = Modifier.fillMaxSize().glassRoot(glass, isActive = { veil.value > 0f }),
+                contentPadding = PaddingValues(top = storeContentTop(statusTop), bottom = 140.dp),
+            ) {
+                item(key = "store-title", contentType = "store-title") { StoreTitle(person) }
+                when (val current = page) {
+                    null -> items(3, key = { "bone$it" }, contentType = { "bone" }) {
+                        BrowserBoneCard(Modifier.padding(horizontal = StorePadding, vertical = 7.dp))
+                    }
+                    is FeedResult.Modules -> storeItems(
+                        store = current,
+                        rows = rows,
+                        columns = columns,
+                        rankings = rankings,
+                        picks = picks,
+                        featuredWidth = featuredWidth,
+                        pending = pending,
+                        onUpdates = { overlay.showModuleUpdates(viewModel, modules) },
+                        onChart = { chart -> navController.navigate(moduleRankingRoute(chart)) },
+                        added = added,
+                        fetching = fetching,
+                        onOpen = open,
+                        onAction = act,
+                        query = query,
+                        onQuery = { query = it },
+                        slideWidth = pageWidth,
+                    )
+                    else -> item(key = "note", contentType = "note") {
+                        StoreMessage(current, onSignIn = { if (termsAccepted < StoreTermsVersion) welcome() else signIn() }, onPasteToken = ::pasteToken, onRetry = viewModel::reload, onJoin = { link -> context.openDevUrl(link ?: DiscordUrl) })
+                    }
+                }
+                if (person != null) {
+                    item(key = "sign-out", contentType = "footer") {
+                        Text(
+                            stringResource(R.string.module_browser_sign_out),
+                            color = Color.White.copy(alpha = 0.45f),
+                            fontFamily = InterFontFamily,
+                            fontSize = 13.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 30.dp)
+                                .clickable(onClick = viewModel::signOut)
+                                .padding(vertical = 10.dp),
+                        )
+                    }
+                }
+            }
+            StoreChrome(
+                statusTop = statusTop,
+                glass = glass,
+                list = list,
+                chipsIndex = chipsIndex,
+                veil = veil,
+                showStore = store != null,
+                categories = chips,
+                category = category,
+                onCategory = { category = it },
+            )
+        }
+    }
+}
+
+// the rankings, the updates row when something's waiting, the best in rows, the search by tiles, then the all modules title, the chips' slot, and the modules in rows of [columns]
+private fun LazyListScope.storeItems(
+    store: FeedResult.Modules,
+    rows: List<List<FeedModule>>,
+    columns: Int,
+    rankings: List<StoreRanking>,
+    picks: LazyListState,
+    featuredWidth: Dp,
+    pending: List<PendingUpdate>,
+    onUpdates: () -> Unit,
+    onChart: (StoreChart) -> Unit,
+    added: AddedModules,
+    fetching: String?,
+    onOpen: (FeedModule) -> Unit,
+    onAction: (FeedModule) -> Unit,
+    query: String,
+    onQuery: (String) -> Unit,
+    slideWidth: Dp,
+) {
+    if (rankings.isNotEmpty()) {
+        item(key = "rankings", contentType = "rankings") {
+            RankingPager(rankings, picks, featuredWidth, onOpen = onChart)
+        }
+    }
+    if (pending.isNotEmpty()) {
+        item(key = "updates", contentType = "updates") {
+            UpdatesRow(pending, onClick = onUpdates, modifier = Modifier.padding(start = StorePadding, end = StorePadding, bottom = 26.dp))
+        }
+    }
+    for (kind in BestKinds) {
+        val best = store.best[kind].orEmpty()
+        if (best.isEmpty()) continue
+        item(key = "best-${kind.name}", contentType = "best") {
+            BestIn(kind, best, added, fetching, onOpen, onAction)
+        }
+    }
+    item(key = "search-by", contentType = "search-by") {
+        Column(Modifier.padding(start = StorePadding, end = StorePadding, bottom = 26.dp)) {
+            BrowserSectionTitle(stringResource(R.string.module_store_search_by), Modifier.padding(bottom = 14.dp))
+            SearchByTiles(store, onChart)
+        }
+    }
+    item(key = CategoriesKey, contentType = "title") {
+        Column(Modifier.fillMaxWidth().padding(horizontal = StorePadding)) {
+            BrowserSectionTitle(stringResource(R.string.module_store_all))
+            Spacer(Modifier.height(14.dp))
+            StoreSearchField(query, onQuery)
+            Spacer(Modifier.height(14.dp))
+        }
+    }
+    // the chips themselves float over this gap, so they can stick at the top once it reaches it
+    item(key = ChipsKey, contentType = "chips") { Spacer(Modifier.height(StoreChipsHeight + 18.dp)) }
+    if (rows.isEmpty()) {
+        item(key = "nothing", contentType = "note") { BrowserNote(null, stringResource(R.string.module_browser_nothing), Modifier.padding(horizontal = StorePadding)) }
+    }
+    // a phone shows each module as the concept's card with its previews to slide over to, a wider screen keeps the grid
+    if (columns == 1) {
+        items(rows, key = { "row-${it.first().id}" }, contentType = { "slide" }) { row ->
+            val module = row.first()
+            ModuleSlide(module, actionFor(module, added), fetching == module.id, onOpen, onAction, screenWidth = slideWidth, modifier = Modifier.padding(vertical = 7.dp))
+        }
+        return
+    }
+    items(rows, key = { "row-${it.first().id}" }, contentType = { "row" }) { row ->
+        Row(Modifier.padding(horizontal = StorePadding, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            row.forEach { module ->
+                BrowserModuleCard(module, actionFor(module, added), fetching == module.id, onOpen, onAction, Modifier.weight(1f))
+            }
+            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+}
+
+// the rankings as the concept's big cards in a row, the next one peeking in; the glow behind follows the one in front
+@Composable
+private fun RankingPager(rankings: List<StoreRanking>, state: LazyListState, cardWidth: Dp, onOpen: (StoreChart) -> Unit) {
+    LazyRow(
+        state = state,
+        flingBehavior = rememberSnapFlingBehavior(state, SnapPosition.Start),
+        contentPadding = PaddingValues(start = StorePadding, end = StorePadding, bottom = 27.dp),
+        horizontalArrangement = Arrangement.spacedBy(FeaturedGap),
+    ) {
+        items(rankings, key = { it.chart.wire }, contentType = { "ranking" }) { ranking ->
+            RankingCard(ranking, Modifier.width(cardWidth), onClick = { onOpen(ranking.chart) })
+        }
+    }
+}
+
+// one ranking: its leader's banner filling the card, the ranking's name and line over its foot
+@Composable
+private fun RankingCard(ranking: StoreRanking, modifier: Modifier, onClick: () -> Unit) {
+    Box(modifier.aspectRatio(RankingRatio).clip(RoundedCornerShape(24.dp)).background(BrowserCard).clickable(onClick = onClick)) {
+        AsyncImage(
+            model = storeArtModel(ranking.leader.banner ?: ranking.leader.icon),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Box(Modifier.fillMaxSize().background(RankingShade))
+        Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
+            Text(
+                stringResource(ranking.chart.label),
+                color = Color.White, fontFamily = InterFontFamily, fontWeight = FontWeight.Black, fontSize = 34.sp, lineHeight = 36.sp, letterSpacing = (-1).sp,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                stringResource(ranking.chart.blurb),
+                color = Color.White.copy(alpha = 0.8f), fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, lineHeight = 17.sp,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+// "best in provider source": the three most added of a type, as plain rows
+@Composable
+private fun BestIn(kind: FeedKind, modules: List<FeedModule>, added: AddedModules, fetching: String?, onOpen: (FeedModule) -> Unit, onAction: (FeedModule) -> Unit) {
+    Column(Modifier.padding(start = StorePadding, end = StorePadding, bottom = 24.dp)) {
+        Text(
+            stringResource(R.string.module_store_best_in, stringResource(kind.storeLabel)),
+            color = Color.White, fontFamily = InterFontFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, letterSpacing = (-0.5).sp,
+            modifier = Modifier.padding(bottom = 12.dp),
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            modules.forEach { module -> BrowserRowCard(module, actionFor(module, added), fetching == module.id, onOpen, onAction) }
+        }
+    }
+}
+
+/** one of the store's ranking cards, with the module that leads it */
+internal class StoreRanking(val chart: StoreChart, val leader: FeedModule)
+
+// the six the pager shows, in order, each only once it has something in it
+internal fun storeRankings(store: FeedResult.Modules): List<StoreRanking> =
+    listOf(StoreChart.Trending, StoreChart.Favourited, StoreChart.Popular, StoreChart.TopPicks, StoreChart.MustHave, StoreChart.Newest)
+        .mapNotNull { chart -> store.chartList(chart).firstOrNull()?.let { StoreRanking(chart, it) } }
+
+// the types the store has best in rows for
+private val BestKinds = listOf(FeedKind.Source, FeedKind.Look)
+private const val RankingRatio = 0.9f
+private val RankingShade = Brush.verticalGradient(0f to Color.Transparent, 0.45f to Color.Black.copy(alpha = 0.15f), 1f to Color.Black.copy(alpha = 0.82f))
+
+// the focused card's banner blurred far out and darkened glowing behind the top of the store, it fades to the next card as the row is swiped and drifts up and away as the list scrolls, read in the layer so scrolling nevr recomposes
+@Composable
+private fun TopPicksGlow(banner: String?, list: LazyListState) {
+    val context = LocalContext.current
+    Crossfade(
+        targetState = banner,
+        animationSpec = tween(700),
+        label = "glow",
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(GlowHeight)
+            .graphicsLayer {
+                val reach = GlowHeight.toPx()
+                val scrolled = if (list.firstVisibleItemIndex == 0) list.firstVisibleItemScrollOffset.toFloat() else reach
+                alpha = (1f - scrolled / reach).coerceIn(0f, 1f)
+                translationY = -scrolled * 0.5f
+            },
+    ) { picture ->
+        if (picture == null) return@Crossfade
+        // a tiny copy blurred once by coil, stretched over the top; it costs next to nothing to draw
+        val request = remember(picture) {
+            ImageRequest.Builder(context)
+                .data(storeArtModel(picture))
+                .size(72)
+                .allowHardware(false)
+                .transformations(BackdropBlurTransformation(radiusPx = 12))
+                .build()
+        }
+        AsyncImage(
+            model = request,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize().drawWithContent {
+                drawContent()
+                drawRect(GlowShade)
+            },
+        )
+    }
+}
+
+// darkens the glow most of the way, then fades it into the page's black
+private val GlowShade = Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.7f), 0.5f to Color.Black.copy(alpha = 0.86f), 1f to Color.Black)
+
+// everything that isn't the store itself: signed out, not in the server, a fork, offline and the rest, each with what to do next
+@Composable
+private fun StoreMessage(page: FeedResult, onSignIn: () -> Unit, onPasteToken: () -> Unit, onRetry: () -> Unit, onJoin: (String?) -> Unit) {
+    val padded = Modifier.padding(horizontal = StorePadding)
+    when (page) {
+        FeedResult.SignedOut -> BrowserNote(
+            title = stringResource(R.string.module_browser_sign_in_title),
+            body = stringResource(R.string.module_browser_sign_in_body),
+            modifier = padded,
+            primary = stringResource(R.string.module_browser_sign_in),
+            onPrimary = onSignIn,
+            // the page after discord's sign-in shows a token for a phone that didn't come back to mochy
+            secondary = stringResource(R.string.paste_token_title),
+            onSecondary = onPasteToken,
+        )
+        is FeedResult.NotMember -> {
+            val name = page.person?.name?.takeIf { it.isNotBlank() }
+            BrowserNote(
+                title = stringResource(R.string.module_browser_join_title),
+                body = name?.let { stringResource(R.string.module_browser_join_body_named, it) } ?: stringResource(R.string.module_browser_join_body),
+                modifier = padded,
+                primary = stringResource(R.string.module_browser_join),
+                onPrimary = { onJoin(page.invite) },
+                secondary = stringResource(R.string.module_browser_check_again),
+                onSecondary = onRetry,
+            )
+        }
+        FeedResult.Unofficial -> ForkNote(padded)
+        FeedResult.WarmingUp -> BrowserNote(null, stringResource(R.string.module_browser_warming), padded, secondary = stringResource(R.string.module_browser_try_again), onSecondary = onRetry)
+        FeedResult.Offline -> BrowserNote(null, stringResource(R.string.module_browser_offline), padded, secondary = stringResource(R.string.module_browser_try_again), onSecondary = onRetry)
+        FeedResult.NotSetUp -> BrowserNote(null, stringResource(R.string.module_browser_not_set_up), padded)
+        is FeedResult.Modules -> Unit
+    }
+}
+
+/** what an add pill does: a paid module they don't have yet opens its post, a web one opens its page, anything else comes down and goes through the add sheet */
+@Composable
+internal fun rememberStoreAdd(viewModel: ModuleBrowserViewModel, modules: ModulesViewModel, navController: NavController): (FeedModule) -> Unit {
+    val context = LocalContext.current
+    val overlay = LocalZoomOutOverlayState.current
+    val scope = rememberCoroutineScope()
+    return remember(viewModel, modules, navController, overlay, context) {
+        { module ->
+            if (module.locked) {
+                Toast.makeText(context, context.getString(R.string.module_browser_locked_note, module.name), Toast.LENGTH_LONG).show()
+                context.openDevUrl(module.postUrl)
+            } else if (module.install == FeedInstall.Web) {
+                context.openDevUrl(module.link ?: module.postUrl)
+                viewModel.reportAdded(module)
+            } else if (module.install == FeedInstall.Pack) {
+                navController.navigate(moduleStoreRoute(module.id))
+            } else {
+                scope.launch {
+                    // a linked module never comes through the feed's zip, so the store is told once it's in
+                    val added = { id: String ->
+                        if (module.install == FeedInstall.Link) viewModel.reportAdded(module)
+                        navController.navigate(moduleRoute(id))
+                    }
+                    when (val result = viewModel.fetch(module)) {
+                        is LinkCheck.Ready -> overlay.showAddCheckedSheet(result, modules, added)
+                        is LinkCheck.NotSigned -> overlay.showUntrustedBlocked {
+                            navController.navigate(com.mochyy.mochymusic.ui.screens.settings.SecuritySettingsRoute)
+                        }
+                        is LinkCheck.ReadyPack -> overlay.showAddCheckedPackSheet(result.prepared, modules, added)
+                        LinkCheck.Unreachable -> Toast.makeText(context, context.getString(R.string.module_browser_fetch_failed, module.name), Toast.LENGTH_LONG).show()
+                        else -> linkProblem(context, result)?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** the button on one of a pack's modules: it comes down and goes through the add sheet like any module */
+@Composable
+internal fun rememberPackAdd(viewModel: ModuleBrowserViewModel, modules: ModulesViewModel, navController: NavController): (FeedModule, PackItem) -> Unit {
+    val context = LocalContext.current
+    val overlay = LocalZoomOutOverlayState.current
+    val scope = rememberCoroutineScope()
+    return remember(viewModel, modules, navController, overlay, context) {
+        { module, item ->
+            if (module.locked) {
+                Toast.makeText(context, context.getString(R.string.module_browser_locked_note, module.name), Toast.LENGTH_LONG).show()
+                context.openDevUrl(module.postUrl)
+            } else {
+                scope.launch {
+                    val added = { id: String ->
+                        if (item.isLink) viewModel.reportAdded(module)
+                        navController.navigate(moduleRoute(id))
+                    }
+                    when (val result = viewModel.fetchItem(module, item)) {
+                        is LinkCheck.Ready -> overlay.showAddCheckedSheet(result, modules, added)
+                        is LinkCheck.NotSigned -> overlay.showUntrustedBlocked {
+                            navController.navigate(com.mochyy.mochymusic.ui.screens.settings.SecuritySettingsRoute)
+                        }
+                        is LinkCheck.ReadyPack -> overlay.showAddCheckedPackSheet(result.prepared, modules, added)
+                        LinkCheck.Unreachable -> Toast.makeText(context, context.getString(R.string.module_browser_fetch_failed, item.name), Toast.LENGTH_LONG).show()
+                        else -> linkProblem(context, result)?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** what's in already, so a pill can say added or update: each module's version and when its copy went in, which ones have a newer copy at their link, and which module each link became */
+internal class AddedModules(
+    val versions: Map<String, String>,
+    val installedAt: Map<String, Long>,
+    val updatable: Set<String>,
+    val linkEntries: Map<String, String>,
+) {
+    /** the installed module a store module is, or null while it isn't in; a web page or a whole pack never is */
+    fun entryFor(module: FeedModule): String? = when (module.install) {
+        FeedInstall.Web, FeedInstall.Pack -> null
+        FeedInstall.Link -> linkEntry(module.link)
+        FeedInstall.Zip -> zipEntry(module.moduleId)
+    }
+
+    /** the installed module one of a pack's modules is */
+    fun entryFor(item: PackItem): String? = if (item.isLink) linkEntry(item.link) else zipEntry(item.moduleId)
+
+    private fun linkEntry(link: String?): String? = link?.let { linkEntries[linkKey(it)] }
+
+    // a zip look is added as "local." and its own id, made safe; a module with code keeps its id as it is
+    private fun zipEntry(moduleId: String?): String? =
+        moduleId?.let { id -> listOf("local." + id.lowercase().replace(UnsafeIdChars, "-"), id).firstOrNull { it in versions } }
+}
+
+private val UnsafeIdChars = Regex("[^a-z0-9._-]")
+
+internal fun addedModules(entries: List<ModuleEntry>) = AddedModules(
+    versions = entries.associate { it.id to it.module.info.version },
+    installedAt = entries.mapNotNull { entry -> entry.installedAt?.let { entry.id to it } }.toMap(),
+    updatable = entries.filter { it.update != null }.map { it.id }.toSet(),
+    linkEntries = entries.mapNotNull { entry -> entry.source?.link?.let { linkKey(it) to entry.id } }.toMap(),
+)
+
+// the same project however its link was typed: no scheme, www or trailing slash, and only owner/repo for github
+private fun linkKey(link: String): String {
+    val bare = link.trim().lowercase().substringAfter("://").removePrefix("www.").trimEnd('/')
+    return if (bare.startsWith("github.com/")) bare.split('/').take(3).joinToString("/") else bare
+}
+
+internal fun actionFor(module: FeedModule, added: AddedModules): BrowserAction {
+    if (module.locked) return BrowserAction.Locked
+    return when (module.install) {
+        FeedInstall.Web -> BrowserAction.Open
+        // a pack's modules are added one by one from its page
+        FeedInstall.Pack -> BrowserAction.View
+        FeedInstall.Link -> linkedAction(added.entryFor(module), added)
+        FeedInstall.Zip -> zipAction(added.entryFor(module), module.version, module.updated, added)
+    }
+}
+
+/** the button for one of a pack's modules; a locked pack locks them all */
+internal fun actionFor(module: FeedModule, item: PackItem, added: AddedModules): BrowserAction {
+    if (module.locked) return BrowserAction.Locked
+    val entry = added.entryFor(item)
+    return if (item.isLink) linkedAction(entry, added) else zipAction(entry, item.version, module.updated, added)
+}
+
+// a linked module's newer copies are found by the app's own update check, at its link
+private fun linkedAction(entry: String?, added: AddedModules): BrowserAction = when {
+    entry == null -> BrowserAction.Add
+    entry in added.updatable -> BrowserAction.Update
+    else -> BrowserAction.Added
+}
+
+// a zip posted after this copy went in is newer even when its maker kept or left out the version; a different version says so too
+private fun zipAction(entry: String?, version: String?, updated: Long?, added: AddedModules): BrowserAction {
+    entry ?: return BrowserAction.Add
+    val newerZip = updated != null && updated > (added.installedAt[entry] ?: Long.MAX_VALUE)
+    val installed = added.versions[entry]
+    val newerVersion = version != null && !installed.isNullOrBlank() && version != installed
+    return if (newerZip || newerVersion) BrowserAction.Update else BrowserAction.Added
+}

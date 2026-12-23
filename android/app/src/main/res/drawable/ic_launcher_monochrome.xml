@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- themed icon layer, icon new - transparent 2.svg, android only reads its alpha -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="292"
+    android:viewportHeight="292">
+    <group
+        android:translateX="28.5"
+        android:translateY="28.5">
+        <path
+            android:pathData="M66.25 118A57 57 0 1 1 180.25 118A57 57 0 1 1 66.25 118Z"
+            android:fillColor="#00000000"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="19"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M94.25 118A29 29 0 0 1 123.25 89M152.25 118A29 29 0 0 1 123.25 147"
+            android:fillColor="#00000000"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="11"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M116.25 118A7 7 0 1 1 130.25 118A7 7 0 1 1 116.25 118Z"
+            android:fillColor="#00000000"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="11"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>
