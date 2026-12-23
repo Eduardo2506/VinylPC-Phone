@@ -1,0 +1,26 @@
+# rust build output, several gigs and rebuilt by cargo
+target/
+
+# packaged release installers and binaries (.dmg, .exe, etc.)
+dist/
+
+# os junk
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# editors
+.vscode/
+.idea/
+*.swp
+*~
+
+# local env and logs
+.env
+.env.*
+*.log
+
+# extra docs and markdown notes, keep only readme tracked
+docs/
+*.md
+!README.md
