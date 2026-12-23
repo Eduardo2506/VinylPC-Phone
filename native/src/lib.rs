@@ -1237,7 +1237,7 @@ impl Running {
         self.post_frame_poll = Some(Instant::now() + POST_FRAME_POLL_DELAY);
         self.shell.maximized = window.is_maximized();
         self.shell.fullscreen = window.fullscreen().is_some();
-        let hush = self.shell.visual.hides_pointer();
+        let hush = self.shell.visual.hides_pointer() || self.shell.karaoke.hides_pointer();
         if hush != self.pointer_hidden {
             self.pointer_hidden = hush;
             window.set_cursor_visible(!hush);
@@ -2109,6 +2109,42 @@ fn headless(args: &[String], gpu_prefs: &gfx::GpuPrefs) -> Result<(), String> {
             }
             println!("style {style}: {:.2} ms a frame", spent.as_secs_f32() * 1000.0 / frames.max(1) as f32);
             keep(&mut renderer, &style.to_string())?;
+        }
+    }
+    if flag("--karaoke") {
+        shell.preview_karaoke();
+        let started = Instant::now();
+        for (i, until) in [5000u64, 8000, 11000].into_iter().enumerate() {
+            while started.elapsed() < Duration::from_millis(until) {
+                paint(&mut ui, &mut shell, &mut renderer, &mut scene, &mut text, time + started.elapsed().as_secs_f32());
+                std::thread::sleep(Duration::from_millis(8));
+            }
+            keep(&mut renderer, &format!("karaoke{i}"))?;
+        }
+    }
+    if let Some(taps) = value("--taps") {
+        let mut t = time + 20.0;
+        let mut frames = |ui: &mut ui::Ui, shell: &mut shell::Shell, renderer: &mut gfx::Renderer, scene: &mut gfx::Scene, text: &mut gfx::TextSystem, count: u32| {
+            for _ in 0..count {
+                t += 1.0 / 60.0;
+                paint(ui, shell, renderer, scene, text, t);
+                std::thread::sleep(Duration::from_millis(12));
+            }
+        };
+        for (i, tap) in taps.split(';').enumerate() {
+            let points: Vec<(f32, f32)> = tap.split('>').filter_map(|p| p.split_once(',')).filter_map(|(x, y)| Some((x.parse().ok()?, y.parse().ok()?))).collect();
+            for (k, point) in points.iter().enumerate() {
+                ui.input.pointer = Some(*point);
+                frames(&mut ui, &mut shell, &mut renderer, &mut scene, &mut text, 2);
+                if k == 0 {
+                    ui.pointer_button(true);
+                    frames(&mut ui, &mut shell, &mut renderer, &mut scene, &mut text, 2);
+                }
+            }
+            ui.pointer_button(false);
+            frames(&mut ui, &mut shell, &mut renderer, &mut scene, &mut text, 45);
+            println!("tap {i}: {:.1}s playing {}", shell.position(), shell.playing());
+            keep(&mut renderer, &format!("tap{i}"))?;
         }
     }
     if flag("--listen") {

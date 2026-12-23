@@ -167,6 +167,58 @@ pub fn day_label(month: u32, day: u32) -> String {
     }
 }
 
+pub struct WallClock {
+    pub hour: u32,
+    pub shown_hour: u32,
+    pub minute: u32,
+    pub second: u32,
+    pub half: Option<&'static str>,
+    weekday: usize,
+    day: u32,
+    month: u32,
+}
+
+pub fn wall_clock() -> WallClock {
+    use chrono::{Datelike, Timelike};
+    let now = chrono::Local::now();
+    let (hour, language) = (now.hour(), current_language());
+    let whole = matches!(language, Language::French | Language::PortugueseBrazilian);
+    let half = match (language, hour < 12) {
+        (Language::Spanish, true) => "a. m.",
+        (Language::Spanish, false) => "p. m.",
+        (Language::Korean, true) => "오전",
+        (Language::Korean, false) => "오후",
+        (_, true) => "AM",
+        (_, false) => "PM",
+    };
+    WallClock {
+        hour,
+        shown_hour: if whole { hour } else { (hour + 11) % 12 + 1 },
+        minute: now.minute(),
+        second: now.second(),
+        half: (!whole).then_some(half),
+        weekday: now.weekday().num_days_from_monday() as usize,
+        day: now.day(),
+        month: now.month(),
+    }
+}
+
+pub fn long_date(time: &WallClock) -> String {
+    const EN: [&str; 7] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+    const ES: [&str; 7] = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
+    const FR: [&str; 7] = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
+    const PT: [&str; 7] = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"];
+    const KO: [&str; 7] = ["월요일", "화요일", "수요일", "목요일", "금요일", "토요일", "일요일"];
+    let day = day_label(time.month, time.day);
+    match current_language() {
+        Language::Spanish => format!("{}, {day}", ES[time.weekday]),
+        Language::French => format!("{} {day}", FR[time.weekday]),
+        Language::PortugueseBrazilian => format!("{}, {day}", PT[time.weekday]),
+        Language::Korean => format!("{day} {}", KO[time.weekday]),
+        _ => format!("{}, {day}", EN[time.weekday]),
+    }
+}
+
 pub fn month_span(from: u32, to: u32) -> String {
     format!("{} – {}", month_short(from), month_short(to))
 }
@@ -713,6 +765,23 @@ const PT_BR_PATTERNS: &[(&str, &str)] = &[
 // ==================== TRANSLATION TABLES ====================
 
 const KO: &[(&str, &str)] = &[
+    ("These lyrics have no timing", "이 가사에는 시간 정보가 없어요"),
+    ("They can't follow the music, but the voice is turned down.", "음악을 따라갈 수 없지만 목소리는 줄여 두었어요."),
+    ("Looking for the lyrics…", "가사를 찾는 중…"),
+    ("The voice is already turned down.", "목소리는 이미 줄여 두었어요."),
+    ("No lyrics for this song", "이 노래의 가사가 없어요"),
+    ("The voice is turned down, sing it from memory.", "목소리를 줄여 두었으니 외워서 불러 보세요."),
+    ("Voice", "목소리"),
+    ("Key", "키"),
+    ("Poster", "포스터"),
+    ("Timeline", "타임라인"),
+    ("Clock", "시계"),
+    ("iPod", "iPod"),
+    ("Music", "음악"),
+    ("Now Playing", "재생 중"),
+    ("Shuffle songs", "셔플"),
+    ("Liked Songs", "좋아요한 노래"),
+    ("Nothing here yet", "아직 아무것도 없어요"),
     ("What song is this?", "이 노래 뭐지?"),
     ("Listening…", "듣는 중…"),
     ("Bring the music close to the microphone.", "음악을 마이크 가까이 대 주세요."),
@@ -1874,6 +1943,21 @@ const KO: &[(&str, &str)] = &[
 ];
 
 const ES: &[(&str, &str)] = &[
+    ("These lyrics have no timing", "Esta letra no tiene tiempos"),
+    ("They can't follow the music, but the voice is turned down.", "No puede seguir la música, pero la voz ya está baja."),
+    ("Looking for the lyrics…", "Buscando la letra…"),
+    ("The voice is already turned down.", "La voz ya está baja."),
+    ("No lyrics for this song", "No encontré la letra de esta canción"),
+    ("The voice is turned down, sing it from memory.", "La voz ya está baja: cántala de memoria."),
+    ("Voice", "Voz"),
+    ("Key", "Tono"),
+    ("Poster", "Póster"),
+    ("Timeline", "Línea de tiempo"),
+    ("Clock", "Reloj"),
+    ("iPod", "iPod"),
+    ("Now Playing", "En reproducción"),
+    ("Shuffle songs", "Aleatorio"),
+    ("Liked Songs", "Me gusta"),
     ("What song is this?", "¿Qué canción es?"),
     ("Listening…", "Escuchando…"),
     ("Bring the music close to the microphone.", "Acerca la música al micrófono."),
@@ -3358,6 +3442,23 @@ const ES: &[(&str, &str)] = &[
 ];
 
 const FR: &[(&str, &str)] = &[
+    ("These lyrics have no timing", "Ces paroles ne sont pas synchronisées"),
+    ("They can't follow the music, but the voice is turned down.", "Elles ne peuvent pas suivre la musique, mais la voix est baissée."),
+    ("Looking for the lyrics…", "Recherche des paroles…"),
+    ("The voice is already turned down.", "La voix est déjà baissée."),
+    ("No lyrics for this song", "Pas de paroles pour ce titre"),
+    ("The voice is turned down, sing it from memory.", "La voix est baissée, chantez de mémoire."),
+    ("Voice", "Voix"),
+    ("Key", "Tonalité"),
+    ("Poster", "Affiche"),
+    ("Timeline", "Chronologie"),
+    ("Clock", "Horloge"),
+    ("iPod", "iPod"),
+    ("Music", "Musique"),
+    ("Now Playing", "En lecture"),
+    ("Shuffle songs", "Aléatoire"),
+    ("Liked Songs", "Titres likés"),
+    ("Nothing here yet", "Rien ici pour l'instant"),
     ("What song is this?", "C'est quoi ce titre ?"),
     ("Listening…", "Écoute en cours…"),
     ("Bring the music close to the microphone.", "Approchez la musique du micro."),
@@ -4504,6 +4605,23 @@ const FR: &[(&str, &str)] = &[
 ];
 
 const PT_BR: &[(&str, &str)] = &[
+    ("These lyrics have no timing", "Esta letra não tem tempos"),
+    ("They can't follow the music, but the voice is turned down.", "Ela não acompanha a música, mas a voz já está baixa."),
+    ("Looking for the lyrics…", "Procurando a letra…"),
+    ("The voice is already turned down.", "A voz já está baixa."),
+    ("No lyrics for this song", "Não encontrei a letra desta música"),
+    ("The voice is turned down, sing it from memory.", "A voz já está baixa: cante de memória."),
+    ("Voice", "Voz"),
+    ("Key", "Tom"),
+    ("Poster", "Pôster"),
+    ("Timeline", "Linha do tempo"),
+    ("Clock", "Relógio"),
+    ("iPod", "iPod"),
+    ("Music", "Música"),
+    ("Now Playing", "Tocando agora"),
+    ("Shuffle songs", "Aleatório"),
+    ("Liked Songs", "Curtidas"),
+    ("Nothing here yet", "Nada aqui ainda"),
     ("What song is this?", "Que música é essa?"),
     ("Listening…", "Ouvindo…"),
     ("Bring the music close to the microphone.", "Aproxime a música do microfone."),

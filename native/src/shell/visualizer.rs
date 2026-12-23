@@ -98,7 +98,7 @@ fn scatter() -> Vec<Star> {
         .collect()
 }
 
-fn hue(c: Color) -> (f32, f32, f32) {
+pub(super) fn hue(c: Color) -> (f32, f32, f32) {
     let (top, bottom) = (c.r.max(c.g).max(c.b), c.r.min(c.g).min(c.b));
     let span = top - bottom;
     if span < 1e-4 {
@@ -114,7 +114,7 @@ fn hue(c: Color) -> (f32, f32, f32) {
     (turn / 6.0, span / top, top)
 }
 
-fn from_hue(h: f32, s: f32, v: f32) -> Color {
+pub(super) fn from_hue(h: f32, s: f32, v: f32) -> Color {
     let part = |n: f32| {
         let k = (n + h * 6.0).rem_euclid(6.0);
         v - v * s * k.min(4.0 - k).clamp(0.0, 1.0)
@@ -122,7 +122,7 @@ fn from_hue(h: f32, s: f32, v: f32) -> Color {
     Color::rgba(part(5.0), part(3.0), part(1.0), 1.0)
 }
 
-fn tones_of(grid: &[f32]) -> [Color; 4] {
+pub(super) fn tones_of(grid: &[f32]) -> [Color; 4] {
     let mut seen: Vec<(f32, f32, f32)> = grid.chunks_exact(4).map(|c| hue(Color::rgba(c[0], c[1], c[2], 1.0))).collect();
     seen.sort_by(|a, b| (b.1 * b.2).total_cmp(&(a.1 * a.2)));
     let Some(first) = seen.first().copied().filter(|c| c.1 * c.2 > 0.1) else {
@@ -222,6 +222,23 @@ impl Visual {
             });
             sum / heft * 1.12
         })
+    }
+
+    pub fn level_at(&self, x: f32) -> f32 {
+        self.at(x)
+    }
+
+    pub fn colours(&self) -> [Color; 4] {
+        self.tones
+    }
+
+    pub fn hear(&mut self, sound: Option<(&Tap, u32)>, grid: Option<&[f32]>, dt: f32) {
+        self.step(sound, dt);
+        if let Some(wanted) = grid.map(tones_of) {
+            for (now, want) in self.tones.iter_mut().zip(wanted) {
+                *now = now.lerp(want, 1.0 - (-dt * 2.4).exp());
+            }
+        }
     }
 
     fn at(&self, x: f32) -> f32 {
@@ -442,13 +459,7 @@ pub(super) fn draw(shell: &mut Shell, ui: &mut Ui, scene: &mut Scene, text_syste
         visual.song = song;
         visual.named_at = visual.time;
     }
-    visual.step(shell.player.tap().filter(|_| playing), dt);
-    if let Some(grid) = shell.images.grid(&url) {
-        let wanted = tones_of(grid);
-        for (now, want) in visual.tones.iter_mut().zip(wanted) {
-            *now = now.lerp(want, 1.0 - (-dt * 2.4).exp());
-        }
-    }
+    visual.hear(shell.player.tap().filter(|_| playing), shell.images.grid(&url), dt);
     ui.keep_moving();
 
     let full = Rect::new(0.0, 0.0, w, h);

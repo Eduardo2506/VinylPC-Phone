@@ -59,7 +59,10 @@ mod tray_bridge;
 mod update;
 mod volume;
 mod window_controls;
+mod karaoke;
 mod listen;
+mod player_ipod;
+mod player_styles;
 mod visualizer;
 mod yearly;
 mod yearly_story;
@@ -265,6 +268,8 @@ pub struct Shell {
     pub(crate) yearly: yearly::YearlyUi,
     pub(crate) listen: listen::ListenUi,
     pub(crate) visual: visualizer::Visual,
+    pub(crate) karaoke: karaoke::KaraokeUi,
+    ipod: player_ipod::Ipod,
     #[cfg(any(target_os = "linux", windows))]
     tray: tray_bridge::TrayState,
 }
@@ -447,6 +452,8 @@ impl Shell {
             yearly: yearly::YearlyUi::default(),
             listen: listen::ListenUi::default(),
             visual: visualizer::Visual::default(),
+            karaoke: karaoke::KaraokeUi::default(),
+            ipod: player_ipod::Ipod::default(),
             #[cfg(any(target_os = "linux", windows))]
             tray: tray_bridge::TrayState::default(),
         })
@@ -524,7 +531,7 @@ impl Shell {
         crate::i18n::set_choice(settings_prefs::language(&self.settings));
         romanize::HANGUL.store(settings_prefs::hangul_readings(&self.settings), std::sync::atomic::Ordering::Relaxed);
         self.player.set_eq(settings_sound::build_sound_eq(&self.settings));
-        self.player.set_fx(effects::build_fx(&self.settings));
+        self.sing();
         self.apply_stage();
         self.player.set_mix(mixer::mix_of(&self.settings));
         self.player.set_volume_curve(effects::build_curve(&self.settings));
@@ -625,7 +632,7 @@ impl Shell {
         #[cfg(target_os = "windows")]
         self.poll_smtc();
         // compile the full player's warp and lyrics bloom shaders only once they're actually needed
-        if self.warp.is_none() && (self.full_open || self.full_progress.is_some() || self.floating_on()) {
+        if self.warp.is_none() && (self.full_open || self.full_progress.is_some() || self.floating_on() || self.karaoke.open) {
             if let Ok(shader) = renderer.shader(gpu, include_str!("../shaders/warp.agsl")) {
                 self.warp = Some(shader);
             }
@@ -947,6 +954,7 @@ impl Shell {
                 }
             }
             Reply::Year(data) => self.yearly.accept(data),
+            Reply::IpodList { id, songs } => self.ipod.accept(id, songs),
             Reply::Ear { run, news } => self.accept_ear(run, news),
             Reply::YearFace { name, url } => self.yearly.accept_face(&name, url),
             Reply::YearGenres(genres) => self.yearly.accept_genres(genres),
@@ -1214,6 +1222,9 @@ impl Shell {
             }
             if let Some(left) = player::controls_hide_in(self, time) {
                 push(Duration::from_secs_f32(left.max(0.05)));
+            }
+            if settings_prefs::player_style(&self.settings) == settings_prefs::PlayerStyle::Clock {
+                push(Duration::from_secs(u64::from(60 - crate::i18n::wall_clock().second.min(59))));
             }
             if let Some(left) = volume::fold_in(self, time) {
                 push(Duration::from_secs_f32(left));
@@ -1494,10 +1505,11 @@ impl Shell {
         self.theme.tick(time, self.current.as_ref().map(|song| song.id.as_str()), full > 0.001, self.playing(), self.current_liked());
         self.follow_stage_output();
         self.player.measure_theme_audio(self.theme.has_animation() && full > 0.001
-            && settings_prefs::animations_enabled(&self.settings) || effects::listening(self) || self.visual.open);
+            && settings_prefs::animations_enabled(&self.settings) || effects::listening(self) || self.visual.open
+            || full > 0.001 && settings_prefs::player_style(&self.settings) == settings_prefs::PlayerStyle::Poster);
 
         scene.background = BG;
-        if !self.onboarding.covers_app() && !(self.yearly.open && self.yearly.shown > 0.999) && !self.visual.covers() {
+        if !self.onboarding.covers_app() && !(self.yearly.open && self.yearly.shown > 0.999) && !self.visual.covers() && !self.karaoke.covers() {
             // once the player covers everything, nothing under it is drawn at all
             if m.phone {
                 if full < 0.999 || phone_player::pulled(ui) > 0.0 {
@@ -1537,6 +1549,7 @@ impl Shell {
         yearly::draw(self, ui, scene, text, m.width, m.height);
         listen::draw(self, ui, scene, text, m.width, m.height);
         visualizer::draw(self, ui, scene, text, m.width, m.height);
+        karaoke::draw(self, ui, scene, text, m.width, m.height);
         onboarding::draw(self, ui, scene, text, m.width, m.height, time);
         playlist_import::draw(self, ui, scene, text, m.width, m.height);
         alert::draw(self, ui, scene, text, m.width, m.height);
@@ -1588,6 +1601,9 @@ impl Shell {
         if self.visual.open && !cmd && !alt && self.visual_key(key) {
             return true;
         }
+        if self.karaoke.open && !cmd && !alt && self.karaoke_key(key) {
+            return true;
+        }
         match (key, cmd, alt) {
             (",", true, false) => {
                 if self.settings_ui.open {
@@ -1608,6 +1624,7 @@ impl Shell {
             ("b", true, true) => self.sidebar_open = !self.sidebar_open,
             ("l", true, false) => self.toggle_pane(PaneTab::Lyrics),
             ("r", true, false) if !crate::system::MOBILE => self.open_listen(),
+            ("k", false, false) if self.current.is_some() => self.open_karaoke(),
             ("v", false, false) if self.current.is_some() => self.open_visual(),
             (" ", false, false) => self.toggle_play(),
             ("right", true, false) => self.next(),
@@ -1631,6 +1648,8 @@ impl Shell {
             self.close_listen();
         } else if self.visual.open {
             self.close_visual();
+        } else if self.karaoke.open {
+            self.close_karaoke();
         } else if self.yearly.open {
             self.yearly.open = false;
         } else if self.playlist_import.is_open() {
@@ -1758,6 +1777,9 @@ impl Shell {
         }
         if ui.clicked(id("fp-fullscreen")) {
             self.window_request = Some(WindowRequest::ToggleFullscreen);
+        }
+        if ui.clicked(id("fp-karaoke")) {
+            self.open_karaoke();
         }
         if ui.clicked(id("fp-visual")) || ui.clicked(id("pill-visual")) {
             self.open_visual();

@@ -1,5 +1,7 @@
 // the full player, the cover (or a live animated one) either melting edge to edge into the warped wash or sitting as a square card, roomy lyrics with romanisation, shuffle and repeat, and controls that hide themselves
 
+use super::player_ipod::{self, Body};
+use super::player_styles::{self, Poster};
 use super::cover_fade;
 use super::player_square::{self, Card};
 use super::player_turntable::{self, Deck};
@@ -224,17 +226,23 @@ fn content(shell: &mut Shell, ui: &mut Ui, scene: &mut Scene, text_system: &mut 
     let square = style != PlayerStyle::Edge;
     let card = Card::new(w, h);
     let deck = Deck::new(w, h);
+    let poster = Poster::new(w, h);
+    let body = Body::new(w, h);
     let pointer = ui.input.pointer;
     shell.fp_last_pointer = pointer;
     let hovering_player = pointer.is_some_and(|(x, y)| match style {
         PlayerStyle::Square => card.near_info(x, y),
         PlayerStyle::Turntable => deck.near(x),
         PlayerStyle::Edge => x < cw && y > h * 0.62,
+        PlayerStyle::Ipod => body.near(x, y),
+        PlayerStyle::Poster => poster.near(x, y),
+        PlayerStyle::Timeline => true,
+        PlayerStyle::Clock => y > h * 0.7,
     });
     let hovering_corners = pointer.is_some_and(|(x, y)| {
         (x > w - 220.0 && y > h - 240.0)
             || (x > w - 160.0 && y < 100.0)
-            || (x < 148.0 && y < 100.0)
+            || (x < 210.0 && y < 100.0)
     });
     let keep_shown = hovering_player
         || ui.input.down
@@ -268,7 +276,7 @@ fn content(shell: &mut Shell, ui: &mut Ui, scene: &mut Scene, text_system: &mut 
     let (edge_left, edge_right, edge_bottom) = shell.yt_ambient.colors(time);
 
     // album and animated cover wash runs when youtube video isn't fully covering the backdrop
-    if yt_fade < 0.999 {
+    if yt_fade < 0.999 && !style.whole_window() {
         wash(shell, ui, scene, w, h, time, &url, anim);
         scene.fill(full, 0.0, Color::BLACK.with_alpha(WARP_SHADE));
     }
@@ -301,6 +309,10 @@ fn content(shell: &mut Shell, ui: &mut Ui, scene: &mut Scene, text_system: &mut 
     match style {
         PlayerStyle::Square => player_square::draw(shell, ui, scene, text_system, &stage, &card),
         PlayerStyle::Turntable => player_turntable::draw(shell, ui, scene, text_system, &stage, &deck),
+        PlayerStyle::Ipod => player_ipod::draw(shell, ui, scene, text_system, &stage, &body),
+        PlayerStyle::Poster => player_styles::poster(shell, ui, scene, text_system, &stage, &poster),
+        PlayerStyle::Timeline => player_styles::timeline(shell, ui, scene, text_system, &stage),
+        PlayerStyle::Clock => player_styles::clock_face(shell, ui, scene, text_system, &stage),
         PlayerStyle::Edge => dissolve_column(shell, ui, scene, text_system, &stage),
     }
     super::module_theme::decorations(shell, scene, full, anim);
@@ -309,7 +321,11 @@ fn content(shell: &mut Shell, ui: &mut Ui, scene: &mut Scene, text_system: &mut 
     let swap = ui.flag(id("fp-queue-open"), shell.queue_open, if anim { 0.3 } else { 0.0 });
     let lyric_x = w * LYRICS_FROM;
     let column = shell.theme.placement(2).apply(Rect::new(lyric_x, 0.0, (w - lyric_x - 20.0).max(200.0), h), w, h);
-    if swap < 0.999 {
+    if swap > 0.001 && style.whole_window() {
+        let from = lyric_x - w * 0.12;
+        scene.fill(Rect::new(from, 0.0, w - from, h), 0.0, Fill::Linear { from: (from, 0.0), to: (lyric_x + 40.0, 0.0), start: Color::BLACK.with_alpha(0.0), end: Color::BLACK.with_alpha(0.86 * swap) });
+    }
+    if swap < 0.999 && !style.whole_window() {
         super::module_theme::lyrics_background(shell, scene, column, &url, time, anim);
         let scale_pref = (shell.settings.lyrics_size as f32).clamp(0.8, 1.35);
         // bigger editorial default size and generous line spacing toward the bottom, with wide right pad so 1.06x active scale + blur never clips
@@ -361,16 +377,16 @@ fn content(shell: &mut Shell, ui: &mut Ui, scene: &mut Scene, text_system: &mut 
         let top_bar = row()
             .gap(10.0)
             .opacity(corner_alpha)
-            .child(top_disc(ui, id("fp-visual"), "graphicEq", false, glass_on)).child(top_disc(ui, id("fp-fullscreen"), "expand", shell.fullscreen, glass_on))
+            .child(top_disc(ui, id("fp-karaoke"), "mic", false, glass_on)).child(top_disc(ui, id("fp-visual"), "graphicEq", false, glass_on)).child(top_disc(ui, id("fp-fullscreen"), "expand", shell.fullscreen, glass_on))
             .child(close);
-        ui.render(scene, text_system, top_bar, Rect::new(w - 128.0 - 24.0, 24.0, 128.0, 36.0));
+        ui.render(scene, text_system, top_bar, Rect::new(w - 174.0 - 24.0, 24.0, 174.0, 36.0));
     } else if can_fullscreen {
         let top_bar = row()
             .gap(10.0)
             .opacity(corner_alpha)
             .child(close)
-            .child(top_disc(ui, id("fp-fullscreen"), "expand", shell.fullscreen, glass_on)).child(top_disc(ui, id("fp-visual"), "graphicEq", false, glass_on));
-        ui.render(scene, text_system, top_bar, Rect::new(24.0, 24.0, 128.0, 36.0));
+            .child(top_disc(ui, id("fp-fullscreen"), "expand", shell.fullscreen, glass_on)).child(top_disc(ui, id("fp-karaoke"), "mic", false, glass_on)).child(top_disc(ui, id("fp-visual"), "graphicEq", false, glass_on));
+        ui.render(scene, text_system, top_bar, Rect::new(24.0, 24.0, 174.0, 36.0));
     } else {
         ui.render(scene, text_system, close.opacity(corner_alpha), Rect::new(24.0, 24.0, 36.0, 36.0));
     }

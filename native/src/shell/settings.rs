@@ -1027,9 +1027,16 @@ fn player_style_section<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) ->
         ("Square", PlayerStyle::Square, BentoMotif::Blocks, MOTIF_SLATE),
         ("Edge to edge", PlayerStyle::Edge, BentoMotif::Arcs, MOTIF_PLUM),
         ("Turntable", PlayerStyle::Turntable, BentoMotif::Grid, MOTIF_ROSE),
+        ("iPod", PlayerStyle::Ipod, BentoMotif::Blocks, MOTIF_SLATE),
+        ("Poster", PlayerStyle::Poster, BentoMotif::Arcs, MOTIF_ROSE),
+        ("Timeline", PlayerStyle::Timeline, BentoMotif::Grid, MOTIF_PLUM),
+        ("Clock", PlayerStyle::Clock, BentoMotif::Blocks, MOTIF_SLATE),
     ];
-    let mut cards = if shell.phone { col().w_full().gap(10.0) } else { row().w_full().gap(12.0) };
-    for (i, (label, style, motif, tint)) in styles.into_iter().enumerate() {
+    let styles = &styles[..if shell.phone { 3 } else { styles.len() }];
+    let seed = shell.images.theme(&url).unwrap_or(Color::hex(0x5b6470));
+    let mut cards = col().w_full().gap(if shell.phone { 10.0 } else { 12.0 });
+    let mut line = row().w_full().gap(12.0);
+    for (i, (label, style, motif, tint)) in styles.iter().copied().enumerate() {
         let me = id_at("np-style", i);
         if ui.clicked(me) && now != style {
             set_player_style(&mut shell.settings, style);
@@ -1037,7 +1044,7 @@ fn player_style_section<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) ->
         }
         let picked = now == style;
         let h = hover(ui, me);
-        let picture = paint(move |p: &mut Painter<'_>, r: Rect| style_picture(p, r, style, cover)).w_full().h(84.0);
+        let picture = paint(move |p: &mut Painter<'_>, r: Rect| style_picture(p, r, style, cover, seed)).w_full().h(84.0);
         let body = col()
             .w_full()
             .p(14.0)
@@ -1045,19 +1052,41 @@ fn player_style_section<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) ->
             .child(picture)
             .child(row().justify_between().align_center().child(text(label, bold(14.0, TEXT)).min_w(0.0)).child_if(picked, || icon("check", 15.0, TEXT)));
         let card = bento_card_frame(me, h, picked, motif, tint, body);
-        cards = cards.child(if shell.phone { card.w_full() } else { card.grow(1.0).w(0.0).min_w(0.0) });
+        if shell.phone {
+            cards = cards.child(card.w_full());
+            continue;
+        }
+        line = line.child(card.grow(1.0).w(0.0).min_w(0.0));
+        if i % 4 == 3 {
+            cards = cards.child(std::mem::replace(&mut line, row().w_full().gap(12.0)));
+        }
     }
-    cards
+    if shell.phone {
+        return cards;
+    }
+    for _ in 0..(4 - styles.len() % 4) % 4 {
+        line = line.child(div().grow(1.0).w(0.0).min_w(0.0));
+    }
+    cards.child(line)
 }
 
 // the cover on the left either filling its half and fading into the wash or as a small rounded square, and lyric lines on the right
-fn style_picture(p: &mut Painter<'_>, r: Rect, style: PlayerStyle, cover: Option<ImageId>) {
+fn style_picture(p: &mut Painter<'_>, r: Rect, style: PlayerStyle, cover: Option<ImageId>, seed: Color) {
+    match style {
+        PlayerStyle::Timeline => return super::player_styles::timeline_picture(p.scene, p.text, r, seed),
+        PlayerStyle::Clock => return super::player_styles::clock_picture(p.scene, p.text, r),
+        _ => {}
+    }
     let square = style != PlayerStyle::Edge;
     let wash = Color::hex(0x161616);
     let empty = Color::hex(0x3a3a3a);
     p.scene.fill(r, 12.0, wash);
     let half = r.w * 0.5;
-    if style == PlayerStyle::Turntable {
+    if style == PlayerStyle::Ipod {
+        super::player_ipod::small_picture(p.scene, r, cover);
+    } else if style == PlayerStyle::Poster {
+        super::player_styles::poster_picture(p.scene, r, cover);
+    } else if style == PlayerStyle::Turntable {
         super::player_turntable::small_picture(p.scene, Rect::new(r.x, r.y, half + 6.0, r.h), cover);
     } else if square {
         let side = (half * 0.6).min(r.h * 0.6);

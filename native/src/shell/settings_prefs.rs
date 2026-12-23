@@ -236,15 +236,27 @@ pub(crate) enum PlayerStyle {
     Square,
     Edge,
     Turntable,
+    Ipod,
+    Poster,
+    Timeline,
+    Clock,
+}
+
+impl PlayerStyle {
+    pub fn whole_window(self) -> bool {
+        matches!(self, Self::Timeline | Self::Clock)
+    }
 }
 
 pub(crate) fn player_style(s: &AppSettings) -> PlayerStyle {
-    if pref_str(s, &["nowPlaying", "playerStyle"], "") == "turntable" {
-        PlayerStyle::Turntable
-    } else if square_player(s) {
-        PlayerStyle::Square
-    } else {
-        PlayerStyle::Edge
+    match pref_str(s, &["nowPlaying", "playerStyle"], "") {
+        "turntable" => PlayerStyle::Turntable,
+        "ipod" => PlayerStyle::Ipod,
+        "poster" => PlayerStyle::Poster,
+        "timeline" => PlayerStyle::Timeline,
+        "clock" => PlayerStyle::Clock,
+        _ if square_player(s) => PlayerStyle::Square,
+        _ => PlayerStyle::Edge,
     }
 }
 
@@ -253,6 +265,10 @@ pub(crate) fn set_player_style(s: &mut AppSettings, style: PlayerStyle) {
         PlayerStyle::Square => "square",
         PlayerStyle::Edge => "edge",
         PlayerStyle::Turntable => "turntable",
+        PlayerStyle::Ipod => "ipod",
+        PlayerStyle::Poster => "poster",
+        PlayerStyle::Timeline => "timeline",
+        PlayerStyle::Clock => "clock",
     };
     set_pref(s, &["nowPlaying", "squarePlayer"], json!(style != PlayerStyle::Edge));
     set_pref(s, &["nowPlaying", "playerStyle"], json!(name));
