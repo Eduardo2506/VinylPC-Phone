@@ -1,5 +1,6 @@
 use super::effect_pictures::{dot, trace, Point, STAGE, STAGE_LINE};
-use super::effects::{card, fold, knob, slide, switch_row, SOFT};
+use super::effects::{card, chips, fold, knob, note, segments, slide, switch_row, SOFT};
+use crate::audio::crossmix::{style::STYLES, Taste};
 use super::settings::{back_button, page_title};
 use super::settings_prefs::{pref_bool, pref_f32, pref_str, set_pref};
 use super::{transition_picture, Shell};
@@ -20,6 +21,24 @@ pub(crate) fn crossfade_secs(settings: &AppSettings) -> f32 {
         "crossfade" => manual_secs(settings),
         _ => 0.0,
     }
+}
+
+const MIX_LENGTHS: [(&str, &str, f32); 3] = [("short", "Short", 0.6), ("medium", "Medium", 1.0), ("long", "Long", 1.5)];
+const MIX_TEMPOS: [(&str, &str, f32); 3] = [("off", "Off", 0.006), ("gentle", "Gentle", 0.04), ("full", "Full", 0.1)];
+
+fn chosen(settings: &AppSettings, key: &str, of: &[(&str, &str, f32)]) -> usize {
+    let name = pref_str(settings, &["playback", "crossmix", key], "");
+    of.iter().position(|o| o.0 == name).unwrap_or(1)
+}
+
+pub(crate) fn crossmix_taste(settings: &AppSettings) -> Option<Taste> {
+    (pref_str(settings, &["playback", "transition"], "gapless") == "crossmix").then(|| Taste {
+        scale: MIX_LENGTHS[chosen(settings, "length", &MIX_LENGTHS)].2,
+        speed_up: MIX_TEMPOS[chosen(settings, "tempo", &MIX_TEMPOS)].2,
+        always: pref_bool(settings, &["playback", "crossmix", "always"], true),
+        stunts: pref_bool(settings, &["playback", "crossmix", "stunts"], true),
+        style: crate::audio::crossmix::style::Style::parse(pref_str(settings, &["playback", "crossmix", "style"], "auto")),
+    })
 }
 
 fn manual_secs(settings: &AppSettings) -> f32 {
@@ -51,8 +70,7 @@ pub(super) fn mixes<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<
         pick = Some(if mode == "gapless" { "auto" } else { "gapless" });
     }
     let modes = [("auto", "Automatic crossfade", 0.3), ("crossfade", "Manual crossfade", 0.08 + 0.42 * (secs - LENGTH.0) / (LENGTH.1 - LENGTH.0))];
-    let mut cards = row().w_full().no_shrink().gap(10.0);
-    for (key, name, overlap) in modes {
+    let mut one = |ui: &mut Ui, key: &'static str, name: &'static str, overlap: f32| {
         let me = id(name);
         let on = mode == key;
         let lit = ui.flag(sub(me, 4), on, 0.3);
@@ -60,15 +78,18 @@ pub(super) fn mixes<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<
         if ui.clicked(me) && !on {
             pick = Some(key);
         }
-        let picture = transition_picture::picture(ui, me, overlap, on);
+        let picture = if key == "crossmix" { transition_picture::knot(ui, me, overlap, on) } else { transition_picture::picture(ui, me, overlap, on) };
         let chosen = text(crate::i18n::tr("Selected".into()).to_uppercase(), font(10.0, SOFT).tracking(0.08)).opacity(lit).no_shrink();
         let head = row().w_full().h(20.0).px(2.0).gap(8.0).align_center().justify_between().child(text(name, font(15.0, Color::WHITE).lines(1)).min_w(0.0)).child(chosen);
         let stage = div().w_full().h(124.0).no_shrink().radius(18.0).bg(STAGE).stroke(1.0, STAGE_LINE).clip().child(picture.w_full().h_full());
         let shade = Color::hex(0x1c1c1e).lerp(Color::WHITE, 0.03 * over);
-        cards = cards.child(
-            col().id(me).grow(1.0).w(0.0).min_w(0.0).p(14.0).gap(10.0).radius(26.0).bg(shade).stroke(1.5, Color::WHITE.with_alpha(0.45 * lit)).child(head).child(stage),
-        );
+        col().id(me).p(14.0).gap(10.0).radius(26.0).bg(shade).stroke(1.5, Color::WHITE.with_alpha(0.45 * lit)).child(head).child(stage)
+    };
+    let mut cards = row().w_full().no_shrink().gap(10.0);
+    for (key, name, overlap) in modes {
+        cards = cards.child(one(ui, key, name, overlap).grow(1.0).w(0.0).min_w(0.0));
     }
+    let blend = one(ui, "crossmix", "CrossMix", 0.42).w_full().no_shrink();
     let (length, moved) = slide(ui, knob("mix-length", "Length", seconds(secs), secs, LENGTH, 1.0));
     if let Some(v) = moved {
         set_pref(&mut shell.settings, &["playback", "crossfadeSecs"], json!(v));
@@ -79,7 +100,54 @@ pub(super) fn mixes<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<
         *dirty = true;
     }
     let extra = fold(ui, id("mix-length"), mode == "crossfade", 88.0, col().w_full().pad(10.0, 0.0, 0.0, 0.0).child(card().p(18.0).child(length)));
-    col().w_full().no_shrink().child(card().p(10.0).child(plain)).child(cards.margin(10.0, 0.0, 0.0, 0.0)).child_opt(extra)
+    let controls = crossmix_controls(shell, ui, dirty);
+    let controls = fold(ui, id("mix-crossmix"), mode == "crossmix", 560.0, controls);
+    col()
+        .w_full()
+        .no_shrink()
+        .child(card().p(10.0).child(plain))
+        .child(blend.margin(10.0, 0.0, 0.0, 0.0))
+        .child_opt(controls)
+        .child(cards.margin(10.0, 0.0, 0.0, 0.0))
+        .child_opt(extra)
+}
+
+fn crossmix_controls<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'a> {
+    let settings = &shell.settings;
+    let (length, tempo) = (chosen(settings, "length", &MIX_LENGTHS), chosen(settings, "tempo", &MIX_TEMPOS));
+    let always = pref_bool(settings, &["playback", "crossmix", "always"], true);
+    let stunts = pref_bool(settings, &["playback", "crossmix", "stunts"], true);
+    let style = pref_str(settings, &["playback", "crossmix", "style"], "auto");
+    let style = STYLES.iter().position(|s| s.1 == style).map_or(0, |i| i + 1);
+    let mut set = Vec::new();
+    let title = |words: &'static str| text(words, font(15.0, Color::WHITE));
+
+    let (lengths, picked) = segments(ui, "crossmix-length", &MIX_LENGTHS.map(|l| l.1), length);
+    set.extend(picked.map(|i| ("length", json!(MIX_LENGTHS[i].0))));
+    let (tempos, picked) = segments(ui, "crossmix-tempo", &MIX_TEMPOS.map(|t| t.1), tempo);
+    set.extend(picked.map(|i| ("tempo", json!(MIX_TEMPOS[i].0))));
+    let names: Vec<&'static str> = std::iter::once("Let Vinyl choose").chain(STYLES.iter().map(|s| s.2)).collect();
+    let (styles, picked) = chips(ui, "crossmix-style", &names, Some(style));
+    set.extend(picked.map(|i| ("style", json!(if i == 0 { "auto" } else { STYLES[i - 1].1 }))));
+    let (mix, flip) = switch_row(ui, id("crossmix-always"), "Always mix", always, false);
+    set.extend(flip.then(|| ("always", json!(!always))));
+    let (tricks, flip) = switch_row(ui, id("crossmix-stunts"), "Stunts", stunts, false);
+    set.extend(flip.then(|| ("stunts", json!(!stunts))));
+    let tricks = col().w_full().child(tricks).child(note("Brakes, spins and drops when the energy of the two songs is very different.").px(6.0));
+    let tricks = fold(ui, id("crossmix-stunts"), !always, 64.0, tricks);
+    for (key, value) in set {
+        set_pref(&mut shell.settings, &["playback", "crossmix", key], value);
+        *dirty = true;
+    }
+    let block = || col().w_full().no_shrink().gap(8.0);
+    let inside = card()
+        .p(18.0)
+        .gap(22.0)
+        .child(block().child(title("Length")).child(note("How long the two songs play together. Long blends need two songs that lock on the beat.")).child(lengths))
+        .child(block().child(title("Tempo match")).child(note("How far the slower song may be sped up so its beat lands on the other's. Off only locks songs already at one tempo.")).child(tempos))
+        .child(block().child(title("Transition")).child(note("Let Vinyl pick the one that fits each pair, or hear the same one every time.")).child(styles))
+        .child(col().w_full().no_shrink().child(mix).child(note("Both songs always overlap, instead of sometimes cutting from one to the other.").px(6.0)).child_opt(tricks));
+    col().w_full().pad(10.0, 0.0, 0.0, 0.0).child(inside)
 }
 
 fn fade_picture<'a>(ui: &mut Ui, on: bool, secs: f32) -> El<'a> {
@@ -146,6 +214,20 @@ pub(super) fn render_transition<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn crossmix_follows_its_settings() {
+        let mut s = AppSettings::default();
+        assert!(crossmix_taste(&s).is_none());
+        set_pref(&mut s, &["playback", "transition"], json!("crossmix"));
+        assert_eq!(crossmix_taste(&s), Some(Taste::default()));
+        assert_eq!(crossfade_secs(&s), 0.0);
+        set_pref(&mut s, &["playback", "crossmix", "style"], json!("bass"));
+        set_pref(&mut s, &["playback", "crossmix", "tempo"], json!("full"));
+        set_pref(&mut s, &["playback", "crossmix", "always"], json!(false));
+        let t = crossmix_taste(&s).unwrap();
+        assert_eq!((t.style, t.speed_up, t.always), (Some(crate::audio::crossmix::style::Style::BassSwap), 0.1, false));
+    }
 
     #[test]
     fn each_mode_has_its_length() {
