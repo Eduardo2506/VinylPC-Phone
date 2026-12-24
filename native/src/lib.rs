@@ -18,6 +18,8 @@ mod mcp;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod mpris;
 mod pages;
+#[cfg(windows)]
+mod setup;
 mod shell;
 #[cfg(target_os = "windows")]
 mod smtc;
@@ -140,6 +142,10 @@ pub fn run() {
     tune_allocator();
     let args: Vec<String> = std::env::args().collect();
     #[cfg(windows)]
+    if setup::run(&args) {
+        return;
+    }
+    #[cfg(windows)]
     if args.iter().any(|a| a == spotify_window::FLAG) {
         if let Err(e) = spotify_window::run() {
             eprintln!("{e}");
@@ -192,6 +198,8 @@ pub fn run() {
             instance::Outcome::Secondary => return,
         }
     };
+    #[cfg(windows)]
+    std::thread::spawn(setup::keep_listed);
     diag::init();
     run_window(
         EventLoop::with_user_event().build(),

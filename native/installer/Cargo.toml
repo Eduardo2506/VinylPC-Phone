@@ -1,0 +1,20 @@
+[package]
+name = "instalar-vinyl"
+version = "1.0.0"
+edition = "2021"
+
+[workspace]
+
+[dependencies]
+ruzstd = { version = "0.8", default-features = false, features = ["std"] }
+
+[build-dependencies]
+winresource = { version = "0.1", default-features = false }
+zstd = "0.13"
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

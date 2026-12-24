@@ -35,7 +35,9 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: native
+          workspaces: |
+            native
+            native/installer
 
       - name: Build Vinyl
         working-directory: native
@@ -69,10 +71,31 @@ jobs:
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item "native/target/$env:TARGET/release/vinyl.exe" dist/Vinyl.exe
           Compress-Archive -Path dist/Vinyl.exe -DestinationPath "dist/Vinyl-$env:VINYL_VERSION-windows-x64.zip" -Force
-          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
-          & $iscc "/DVersion=$env:VINYL_VERSION" native\installer\vinyl.iss
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:VINYL_PAYLOAD = (Resolve-Path dist/Vinyl.exe).Path
+          Push-Location native/installer
+          cargo build --release --locked --target $env:TARGET
+          $built = $LASTEXITCODE
+          Pop-Location
+          if ($built -ne 0) { exit $built }
+          Copy-Item "native/installer/target/$env:TARGET/release/instalar-vinyl.exe" "dist/Instalar-Vinyl-$env:VINYL_VERSION.exe"
+
+      - name: Install and remove it
+        shell: pwsh
+        run: |
+          $env:VINYL_SETUP_ROOT = "$env:RUNNER_TEMP\vinyl-prueba"
+          $app = "$env:VINYL_SETUP_ROOT\app\Vinyl.exe"
+          $run = Start-Process dist/Vinyl.exe -ArgumentList "--setup", "--quiet" -PassThru -Wait
+          if ($run.ExitCode -ne 0 -or -not (Test-Path $app)) {
+            Write-Output "::error::No se pudo instalar"
+            exit 1
+          }
+          Start-Process $app -ArgumentList "--uninstall", "--quiet" -Wait
+          for ($i = 0; $i -lt 30 -and (Test-Path $app); $i++) { Start-Sleep -Seconds 1 }
+          if (Test-Path $app) {
+            Write-Output "::error::No se pudo desinstalar"
+            exit 1
+          }
+          exit 0
 
       - name: Publish the update
         if: github.ref == 'refs/heads/main'
