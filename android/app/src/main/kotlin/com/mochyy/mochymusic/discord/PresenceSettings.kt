@@ -107,7 +107,7 @@ data class PresenceSettings(
     /** frames per second of the rotating artwork's GIF, one of [SpinFpsSteps] */
     val spinFps: Int = DefaultSpinFps,
     /** off the profile the moment the music pauses, rather than staying up frozen for a while */
-    val clearOnPause: Boolean = false,
+    val clearOnPause: Boolean = true,
     // the files picked for "your own picture", empty until one is
     val largeCustomImage: String = "",
     val smallCustomImage: String = "",

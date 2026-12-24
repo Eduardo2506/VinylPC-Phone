@@ -112,7 +112,7 @@ impl Integrations {
     #[allow(clippy::too_many_arguments)]
     fn presence(&mut self, backend: &Backend, settings: &AppSettings, song: Option<&SongItem>, position: f64, duration: f64, playing: bool, now: f32) {
         let on = pref_bool(settings, &["integrations", "discord", "enabled"], true);
-        let clear_on_pause = pref_bool(settings, &["integrations", "discord", "clearOnPause"], false);
+        let clear_on_pause = pref_bool(settings, &["integrations", "discord", "clearOnPause"], true);
         let wanted = song.filter(|_| on && (playing || !clear_on_pause));
         let Some(song) = wanted else {
             if self.presence.take().is_some() || now - self.presence_at > PRESENCE_EVERY * 4.0 {
