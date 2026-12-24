@@ -481,6 +481,7 @@ impl Backend {
                     let ev_req = req_loop.clone();
                     let ev_lib = lib_outgoing.clone();
                     let lib_for_ev = library.clone();
+                    desk_now.keep_apart(&library).await;
                     link.start(crate::shell::update::VERSION, move |event, payload| {
                         match event {
                             "link://changed" | "link://remote" | "link://controller" => {

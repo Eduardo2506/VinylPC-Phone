@@ -294,7 +294,7 @@ impl LibraryPage {
                 }
                 page = page.child(remote);
                 if snap.device_playlists.is_empty() {
-                    page = page.child(text("Pair your phone in Settings, Device integration, and its playlists show up here.", font(14.0, TEXT_TERTIARY)).margin(18.0, 0.0, 0.0, 4.0));
+                    page = page.child(text("Once your phone is paired, its playlists and yours are the same. The ones from its YouTube account show up here.", font(14.0, TEXT_TERTIARY)).margin(18.0, 0.0, 0.0, 4.0));
                 }
             }
         }

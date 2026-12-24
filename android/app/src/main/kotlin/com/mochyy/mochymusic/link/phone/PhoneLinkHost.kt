@@ -10,7 +10,9 @@ import com.mochyy.mochymusic.constants.UsernameKey
 import com.mochyy.mochymusic.db.InternalDatabase
 import com.mochyy.mochymusic.db.MusicDatabase
 import com.mochyy.mochymusic.db.MusicDatabaseVersion
+import com.mochyy.mochymusic.db.entities.PlaylistEntity
 import com.mochyy.mochymusic.di.ApplicationScope
+import com.mochyy.mochymusic.importer.ImportedSongs
 import com.mochyy.mochymusic.link.DeviceKind
 import com.mochyy.mochymusic.link.LinkAdvert
 import com.mochyy.mochymusic.link.LinkAuth
@@ -151,6 +153,13 @@ class PhoneLinkHost @Inject constructor(
     private val toldLibrary = ConcurrentHashMap<String, String>()
 
     private val library = PhoneLibraryRoutes(context, database, internalDatabase, downloadUtil)
+    private val sharedLists = SharedLists(
+        prefs,
+        { database.openHelper.writableDatabase },
+        ImportedSongs::isPlaceholder,
+        { PlaylistEntity.generatePlaylistId() },
+        { internalDatabase.invalidationTracker.refreshVersionsAsync() },
+    )
     private val verifier = LinkAuth.Verifier()
     private val control = LinkControlRoutes(context)
     private val peers = PhonePeers(context, this, scope)
@@ -240,7 +249,7 @@ class PhoneLinkHost @Inject constructor(
         if (away.isEmpty()) return
         cloudCaughtUpAt = System.currentTimeMillis()
         CloudShare.manager(context).takeComputerDrops(away) { id, changes ->
-            library.applyChanges(changes, id)
+            library.applyChanges(changes, id, playsOnly = sharedLists.isShared(id))
             revision.incrementAndGet()
         }
     }
@@ -408,6 +417,7 @@ class PhoneLinkHost @Inject constructor(
     internal fun forget(id: String) {
         _live.update { it - id }
         ComputerFiles.forget(id)
+        sharedLists.forget(id)
         change { list -> list.filterNot { it.id == id } }
         refresh()
         syncBackgroundService()
@@ -480,10 +490,20 @@ class PhoneLinkHost @Inject constructor(
             }
             request.path == "/changes" && request.method == "POST" -> {
                 if (device.mirrorLibrary) {
-                    library.applyChanges(JSONObject(request.bodyText()), device.id)
+                    library.applyChanges(JSONObject(request.bodyText()), device.id, playsOnly = sharedLists.isShared(device.id))
                     revision.incrementAndGet()
                 }
                 LinkResponse.json("{}")
+            }
+            request.path == "/lists" -> {
+                if (device.kind != DeviceKind.Desktop || !device.mirrorLibrary) return LinkResponse.status(403, "library sharing is off")
+                val answer = if (request.method == "POST") {
+                    sharedLists.write(JSONObject(request.bodyText())).also { revision.incrementAndGet() }
+                } else {
+                    val waitMs = (request.query["wait"]?.toLongOrNull() ?: 0L) * 1000L
+                    sharedLists.read(device.id, request.query["known"].orEmpty(), waitMs, revision::get)
+                }
+                LinkResponse.json(answer.toString())
             }
             // a computer keeps in step through this phone's backup cloud while they're apart; the login goes over sealed with their own key
             request.path == "/cloud" -> {
@@ -518,6 +538,7 @@ class PhoneLinkHost @Inject constructor(
             .put("mirror", device.mirrorLibrary)
             .put("stream", device.streamLocal)
             .put("port", this.port)
+            .put("lists", 1)
         if (device.kind.isTv && device.mirrorLibrary) json.put("lib", libraryMark())
         return LinkResponse.json(json.toString())
     }

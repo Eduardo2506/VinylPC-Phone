@@ -1,5 +1,6 @@
 pub mod yearly;
 
+use crate::link::shared::{List, Side, Work};
 use crate::lyrics::models::LyricsProvider;
 use crate::youtube::models::SongItem;
 use chrono::{Datelike, Local, TimeZone, Utc};
@@ -10,6 +11,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tokio::sync::RwLock;
 use uuid::Uuid;
+
+const APART: &str = "fromAccount";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -832,6 +835,122 @@ impl Library {
             .iter()
             .map(|p| (p.clone(), p.song_ids.iter().filter_map(|id| store.songs.get(id)).map(|s| s.item.clone()).filter(Self::journaled).collect()))
             .collect()
+    }
+
+    fn is_apart(playlist: &LocalPlaylist) -> bool {
+        playlist.extra.get(APART).and_then(serde_json::Value::as_bool) == Some(true)
+    }
+
+    pub async fn keep_apart(&self, ids: &[String]) -> Result<(), String> {
+        let wanted = |p: &LocalPlaylist| ids.contains(&p.id) && !Self::is_apart(p);
+        let mut current = self.data.write().await;
+        if !current.playlists.iter().any(wanted) {
+            return Ok(());
+        }
+        let mut store = current.clone();
+        for p in store.playlists.iter_mut().filter(|p| wanted(p)) {
+            p.extra.insert(APART.into(), true.into());
+        }
+        self.commit(&mut current, store)
+    }
+
+    fn shared_sum(store: &StoreData) -> String {
+        use std::hash::{Hash, Hasher};
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        for list in store.playlists.iter().filter(|p| !Self::is_apart(p)) {
+            (&list.id, &list.name, &list.song_ids).hash(&mut hasher);
+        }
+        let mut liked: Vec<&str> = store.songs.values().filter(|s| s.liked_at.is_some()).map(|s| s.id.as_str()).collect();
+        liked.sort_unstable();
+        liked.hash(&mut hasher);
+        format!("{:x}", hasher.finish())
+    }
+
+    pub async fn keep_copy(&self, name: &str) -> Result<(), String> {
+        let _still = self.data.read().await;
+        if !self.path.is_file() {
+            return Ok(());
+        }
+        fs::copy(&self.path, self.data_dir().join(name)).map(|_| ()).map_err(|e| e.to_string())
+    }
+
+    pub async fn shared_mark(&self) -> String {
+        Self::shared_sum(&*self.data.read().await)
+    }
+
+    pub async fn shared_side(&self) -> Side {
+        let store = self.data.read().await;
+        let (apart, own): (Vec<_>, Vec<_>) = store.playlists.iter().partition(|p| Self::is_apart(p));
+        let mut likes: Vec<(String, i64)> = store.songs.values().filter_map(|s| Some((s.id.clone(), s.liked_at?))).collect();
+        likes.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        Side {
+            mark: Self::shared_sum(&store),
+            songs: store.songs.values().map(|s| (s.id.clone(), s.item.clone())).collect(),
+            lists: own.iter().map(|p| List { id: p.id.clone(), name: p.name.clone(), created_at: p.created_at, songs: p.song_ids.clone() }).collect(),
+            apart: apart.iter().map(|p| p.id.clone()).collect(),
+            likes,
+            waiting: HashSet::new(),
+        }
+    }
+
+    pub async fn apply_shared(&self, work: &Work) -> Result<HashSet<String>, String> {
+        let mut refused = HashSet::new();
+        let mut old_covers = Vec::new();
+        {
+            let mut current = self.data.write().await;
+            let mut store = current.clone();
+            for song in &work.songs {
+                Self::upsert_song(&mut store, song);
+            }
+            for change in &work.lists {
+                let fresh = change.was.is_none();
+                match store.playlists.iter_mut().find(|p| p.id == change.id) {
+                    Some(list) if change.was.as_ref() == Some(&list.song_ids) => {
+                        list.name = change.name.clone();
+                        list.song_ids = change.songs.clone();
+                    }
+                    None if fresh => store.playlists.push(LocalPlaylist {
+                        id: change.id.clone(),
+                        name: change.name.clone(),
+                        created_at: if change.created_at > 0 { change.created_at } else { Self::now_ms() },
+                        song_ids: change.songs.clone(),
+                        is_pinned: true,
+                        cover: None,
+                        description: None,
+                        extra: HashMap::new(),
+                    }),
+                    _ => {
+                        refused.insert(change.id.clone());
+                    }
+                }
+            }
+            for (id, was) in &work.drops {
+                match store.playlists.iter().position(|p| p.id == *id) {
+                    Some(at) if store.playlists[at].song_ids == *was => old_covers.push(store.playlists.remove(at).cover),
+                    Some(_) => {
+                        refused.insert(id.clone());
+                    }
+                    None => {}
+                }
+            }
+            for (id, at) in &work.likes {
+                if let Some(entry) = store.songs.get_mut(id).filter(|s| s.liked_at.is_none()) {
+                    entry.liked_at = Some(*at);
+                    Self::journal(&mut store, "like", id, *at, 0);
+                }
+            }
+            for id in &work.unlikes {
+                if let Some(entry) = store.songs.get_mut(id).filter(|s| s.liked_at.is_some()) {
+                    entry.liked_at = None;
+                    Self::journal(&mut store, "unlike", id, Self::now_ms(), 0);
+                }
+            }
+            self.commit(&mut current, store)?;
+        }
+        for cover in old_covers {
+            self.remove_managed_cover(cover.as_deref());
+        }
+        Ok(refused)
     }
 
     // minutes really listened on this computer, across every song
