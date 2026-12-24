@@ -34,7 +34,7 @@
     <string name="update_install_permission_error">Permite \"Instalar aplicaciones desconocidas\" para Vinyl y luego toca Instalar aquí de nuevo.</string>
     <string name="update_back_desc">Atrás</string>
     <string name="update_changelog">Registro de cambios</string>
-    <string name="update_to_be_installed">Por instalar -</string>
+    <string name="update_to_be_installed">Se va a instalar</string>
     <string name="update_download_failed">Error en la descarga</string>
     <string name="update_downloading_progress">Descargando… %1$d%%</string>
     <string name="update_no_apk">No hay archivo APK en esta versión</string>
