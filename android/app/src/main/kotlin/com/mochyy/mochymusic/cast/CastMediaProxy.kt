@@ -5,11 +5,20 @@ package com.mochyy.mochymusic.cast
 import com.mochyy.mochymusic.utils.AppProxy
 import com.mochyy.mochymusic.utils.LanHttpClient
 import com.mochyy.mochymusic.backend.CatalogBackend
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import okhttp3.Call
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -62,6 +71,13 @@ class CastMediaProxy(
             val file: File,
         ) : Entry
 
+        data class Converting(
+            override val token: String,
+            override val mimeType: String,
+            override val dlnaFeatures: String,
+            val wav: GrowingWav,
+        ) : Entry
+
         data class RemoteStream(
             override val token: String,
             override val mimeType: String,
@@ -79,6 +95,10 @@ class CastMediaProxy(
     @Volatile private var currentEntry: Entry? = null
     @Volatile private var currentCover: Cover? = null
     private val ownedFiles = ArrayList<File>()
+    private val work = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Volatile private var converting: Job? = null
+    private val aheadLock = Any()
+    private var ahead: Pair<String, Deferred<File?>>? = null
     private val fileLock = Any()
 
     val port: Int get() = serverSocket?.localPort ?: -1
@@ -111,6 +131,8 @@ class CastMediaProxy(
     fun stop() {
         currentEntry = null
         currentCover = null
+        converting?.cancel()
+        synchronized(aheadLock) { dropAhead() }
         serverSocket?.let { com.mochyy.mochymusic.utils.OwnPorts.remove(it.localPort) }
         runCatching { serverSocket?.close() }
         serverSocket = null
@@ -130,6 +152,7 @@ class CastMediaProxy(
         remuxMp4: Boolean,
         toWav: Boolean = false,
     ): ServedTrack? = withContext(Dispatchers.IO) {
+        converting?.cancel()
         val parsedUpstream = upstreamUrl.toHttpUrlOrNull()
         if (parsedUpstream == null || !parsedUpstream.isHttps) {
             Timber.w("CastMediaProxy refused non-HTTPS upstream URL")
@@ -142,14 +165,15 @@ class CastMediaProxy(
         val ext = extensionFor(cleanMime)
 
         if (toWav) {
-            val song = runCatching { downloadAsWav(upstreamUrl, headers, token, contentLength) }
+            val song = runCatching { downloadAndRemux(upstreamUrl, headers, token, contentLength) }
                 .onFailure {
                     if (it is kotlinx.coroutines.CancellationException) throw it
-                    Timber.w(it, "CastMediaProxy couldn't turn the song into wav")
+                    Timber.w(it, "CastMediaProxy couldn't fetch the song")
                 }
                 .getOrNull() ?: return@withContext null
-            replaceEntry(Entry.LocalFile(token, cleanMime, dlnaFeatures, song), keep = song)
-            return@withContext ServedTrack("http://$localIp:$listeningPort/media/$token.$ext", cleanMime, song.length(), dlnaFeatures)
+            val wav = convert(song, token) ?: return@withContext null
+            replaceEntry(Entry.Converting(token, cleanMime, dlnaFeatures, wav), keep = wav.file, also = song)
+            return@withContext ServedTrack("http://$localIp:$listeningPort/media/$token.$ext", cleanMime, wav.total, dlnaFeatures)
         }
 
         val isMp4 = cleanMime.equals("audio/mp4", ignoreCase = true) ||
@@ -235,125 +259,138 @@ class CastMediaProxy(
         )
     }
 
-    private suspend fun downloadAsWav(url: String, headers: Map<String, String>, token: String, knownLength: Long): File? {
-        val song = downloadAndRemux(url, headers, token, knownLength) ?: return null
-        val wav = File(cacheDir, "cast_play_$token.wav")
-        trackFile(wav)
-        val job = currentCoroutineContext()
-        try {
-            AudioToWav.convert(song, wav, MaxWavBytes) { job.ensureActive() }
-            return wav
-        } catch (t: Throwable) {
-            wav.delete()
-            throw t
-        } finally {
-            song.delete()
+    private suspend fun convert(song: File, token: String): GrowingWav? {
+        val wav = GrowingWav(File(cacheDir, "cast_play_$token.wav"))
+        trackFile(wav.file)
+        converting = work.launch {
+            try {
+                AudioToWav.convert(song, wav, MaxWavBytes) { ensureActive() }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.w(e, "CastMediaProxy couldn't turn the song into wav")
+            } finally {
+                song.delete()
+            }
+        }
+        return wav.takeIf { it.awaitBegin(ConvertStartMs) }
+    }
+
+    fun fetchAhead(url: String, headers: Map<String, String>, contentLength: Long) {
+        synchronized(aheadLock) {
+            if (ahead?.first == url) return
+            dropAhead()
+            ahead = url to work.async { runCatching { fetch(url, headers, generateToken(), contentLength) }.getOrNull() }
         }
     }
 
-    private suspend fun downloadAndRemux(
-        url: String,
-        headers: Map<String, String>,
-        token: String,
-        knownLength: Long,
-    ): File? {
+    private suspend fun fetched(url: String, headers: Map<String, String>, token: String, knownLength: Long): File? {
+        val ready = synchronized(aheadLock) {
+            val mine = ahead?.takeIf { it.first == url }?.second
+            if (mine != null) ahead = null else dropAhead()
+            mine
+        }
+        return ready?.await()?.takeIf { it.length() > 0L } ?: fetch(url, headers, token, knownLength)
+    }
+
+    private fun dropAhead() {
+        val old = ahead?.second ?: return
+        ahead = null
+        old.cancel()
+        work.launch { runCatching { old.await() }.getOrNull()?.delete() }
+    }
+
+    private suspend fun downloadAndRemux(url: String, headers: Map<String, String>, token: String, knownLength: Long): File? {
+        val raw = fetched(url, headers, token, knownLength) ?: return null
+        val remuxed = File(cacheDir, "cast_play_$token.m4a")
+        trackFile(remuxed)
+        val didRemux = runCatching { Fmp4Remuxer.remuxIfFragmented(raw, remuxed) }
+            .onFailure { Timber.w(it, "Fmp4Remuxer failed") }
+            .getOrDefault(false)
+        return if (didRemux && remuxed.length() > 0L) {
+            raw.delete()
+            remuxed
+        } else {
+            remuxed.delete()
+            raw
+        }
+    }
+
+    private suspend fun fetch(url: String, headers: Map<String, String>, token: String, knownLength: Long): File? {
         cacheDir.mkdirs()
         val raw = File(cacheDir, "cast_raw_$token.m4a")
-        val remuxed = File(cacheDir, "cast_play_$token.m4a")
         trackFile(raw)
-        trackFile(remuxed)
-        var activeCall: Call? = null
         try {
-            val resolvedTotal = if (knownLength > 0L) knownLength else probeLength(url, headers)
-            if (resolvedTotal > MaxBufferBytes) {
-                raw.delete()
-                remuxed.delete()
-                return null
-            }
-            var total = 0L
-            FileOutputStream(raw).use { out ->
-                val buf = ByteArray(64 * 1024)
-                if (resolvedTotal > 0L) {
-                    // googlevideo throttles full un-ranged gets, so pull in 1 mb slices just like playback does
-                    var offset = 0L
-                    while (offset < resolvedTotal) {
-                        currentCoroutineContext().ensureActive()
-                        val end = (offset + ChunkBytes - 1L).coerceAtMost(resolvedTotal - 1L)
-                        val call = httpClient.newCall(buildUpstreamRequest(url, headers, rangeHeader = "bytes=$offset-$end"))
-                        activeCall = call
-                        val ok = call.execute().use { resp ->
-                            if (!resp.isSuccessful && resp.code != 206) {
-                                Timber.w("CastMediaProxy upstream returned ${resp.code}")
-                                return@use false
-                            }
-                            val input = resp.body.byteStream()
-                            var got = 0L
-                            while (true) {
-                                currentCoroutineContext().ensureActive()
-                                val n = input.read(buf)
-                                if (n < 0) break
-                                got += n
-                                total += n
-                                if (total > MaxBufferBytes) return@use false
-                                out.write(buf, 0, n)
-                            }
-                            got > 0L
-                        }
-                        activeCall = null
-                        if (!ok) {
-                            raw.delete()
-                            remuxed.delete()
-                            return null
-                        }
-                        offset = total
-                    }
-                } else {
-                    val call = httpClient.newCall(buildUpstreamRequest(url, headers, rangeHeader = null))
-                    activeCall = call
-                    val ok = call.execute().use { resp ->
-                        if (!resp.isSuccessful) {
-                            Timber.w("CastMediaProxy upstream returned ${resp.code}")
-                            return@use false
-                        }
-                        val body = resp.body
-                        if (body.contentLength() > MaxBufferBytes) return@use false
-                        val input = body.byteStream()
-                        while (true) {
-                            currentCoroutineContext().ensureActive()
-                            val n = input.read(buf)
-                            if (n < 0) break
-                            total += n
-                            if (total > MaxBufferBytes) return@use false
-                            out.write(buf, 0, n)
-                        }
-                        true
-                    }
-                    activeCall = null
-                    if (!ok) {
-                        raw.delete()
-                        remuxed.delete()
-                        return null
-                    }
-                }
-            }
-
-            currentCoroutineContext().ensureActive()
-            val didRemux = runCatching { Fmp4Remuxer.remuxIfFragmented(raw, remuxed) }
-                .onFailure { Timber.w(it, "Fmp4Remuxer failed") }
-                .getOrDefault(false)
-
-            return if (didRemux && remuxed.length() > 0L) {
-                raw.delete()
-                remuxed
-            } else {
-                remuxed.delete()
-                raw
-            }
+            val total = if (knownLength > 0L) knownLength else probeLength(url, headers)
+            val whole = total <= MaxBufferBytes && ((total > 0L && fetchParts(url, headers, total, raw)) || fetchWhole(url, headers, raw))
+            if (!whole) raw.delete()
+            return raw.takeIf { whole }
         } catch (t: Throwable) {
-            runCatching { activeCall?.cancel() }
             raw.delete()
-            remuxed.delete()
             throw t
+        }
+    }
+
+    private suspend fun fetchParts(url: String, headers: Map<String, String>, total: Long, into: File): Boolean = coroutineScope {
+        RandomAccessFile(into, "rw").use { it.setLength(total) }
+        val gate = Semaphore(PartsAtOnce)
+        (0L until total step ChunkBytes).map { start ->
+            async(Dispatchers.IO) { gate.withPermit { runCatchingIo { fetchPart(url, headers, start, minOf(start + ChunkBytes, total), into) } } }
+        }.awaitAll().all { it }
+    }
+
+    private suspend fun runCatchingIo(block: suspend () -> Boolean): Boolean = try {
+        block()
+    } catch (e: java.io.IOException) {
+        Timber.w(e, "CastMediaProxy lost a piece of the song")
+        false
+    }
+
+    private suspend fun fetchPart(url: String, headers: Map<String, String>, start: Long, end: Long, into: File): Boolean {
+        val context = currentCoroutineContext()
+        return httpClient.newCall(buildUpstreamRequest(url, headers, rangeHeader = "bytes=$start-${end - 1L}")).execute().use { resp ->
+            if (resp.code != 206) {
+                Timber.w("CastMediaProxy upstream returned ${resp.code}")
+                return@use false
+            }
+            RandomAccessFile(into, "rw").use { out ->
+                out.seek(start)
+                val input = resp.body.byteStream()
+                val buf = ByteArray(64 * 1024)
+                var left = end - start
+                while (left > 0L) {
+                    context.ensureActive()
+                    val n = input.read(buf, 0, minOf(buf.size.toLong(), left).toInt())
+                    if (n < 0) break
+                    out.write(buf, 0, n)
+                    left -= n
+                }
+                left == 0L
+            }
+        }
+    }
+
+    private suspend fun fetchWhole(url: String, headers: Map<String, String>, into: File): Boolean {
+        val context = currentCoroutineContext()
+        return httpClient.newCall(buildUpstreamRequest(url, headers, rangeHeader = null)).execute().use { resp ->
+            if (!resp.isSuccessful || resp.body.contentLength() > MaxBufferBytes) {
+                Timber.w("CastMediaProxy upstream returned ${resp.code}")
+                return@use false
+            }
+            FileOutputStream(into).use { out ->
+                val input = resp.body.byteStream()
+                val buf = ByteArray(64 * 1024)
+                var total = 0L
+                while (true) {
+                    context.ensureActive()
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    total += n
+                    if (total > MaxBufferBytes) return@use false
+                    out.write(buf, 0, n)
+                }
+                total > 0L
+            }
         }
     }
 
@@ -451,7 +488,14 @@ class CastMediaProxy(
                 }
 
                 when (entry) {
-                    is Entry.LocalFile -> serveLocal(entry, method, reqHeaders["range"], out)
+                    is Entry.LocalFile -> {
+                        if (entry.file.exists()) {
+                            serveSized(entry, entry.file.length(), method, reqHeaders["range"], out) { start, length -> streamFileSlice(entry.file, start, length, out) }
+                        } else {
+                            writeSimpleStatus(out, 404, "Not Found")
+                        }
+                    }
+                    is Entry.Converting -> serveSized(entry, entry.wav.total, method, reqHeaders["range"], out) { start, length -> streamGrowing(entry.wav, start, length, out) }
                     is Entry.RemoteStream -> serveRemote(entry, method, reqHeaders["range"], out)
                 }
                 out.flush()
@@ -461,13 +505,7 @@ class CastMediaProxy(
         }
     }
 
-    private fun serveLocal(entry: Entry.LocalFile, method: String, rangeHeader: String?, out: OutputStream) {
-        val file = entry.file
-        if (!file.exists()) {
-            writeSimpleStatus(out, 404, "Not Found")
-            return
-        }
-        val total = file.length()
+    private fun serveSized(entry: Entry, total: Long, method: String, rangeHeader: String?, out: OutputStream, send: (start: Long, length: Long) -> Unit) {
         val range = parseRange(rangeHeader, total)
         if (rangeHeader != null && range == null) {
             writeUnsatisfiable(out, total)
@@ -489,7 +527,7 @@ class CastMediaProxy(
                 dlnaFeatures = entry.dlnaFeatures,
             )
             if (method == "HEAD") return
-            streamFileSlice(file, start, length, out)
+            send(start, length)
         } else {
             writeResponseHead(
                 out = out,
@@ -500,7 +538,7 @@ class CastMediaProxy(
                 dlnaFeatures = entry.dlnaFeatures,
             )
             if (method == "HEAD") return
-            streamFileSlice(file, 0L, total, out)
+            send(0L, total)
         }
     }
 
@@ -514,6 +552,23 @@ class CastMediaProxy(
                 if (n <= 0) break
                 out.write(buf, 0, n)
                 remaining -= n
+            }
+        }
+    }
+
+    private fun streamGrowing(wav: GrowingWav, start: Long, length: Long, out: OutputStream) {
+        RandomAccessFile(wav.file, "r").use { raf ->
+            raf.seek(start)
+            val buf = ByteArray(64 * 1024)
+            var at = start
+            val end = start + length
+            while (at < end) {
+                val ready = wav.readyAfter(at, ConvertWaitMs)
+                if (ready <= 0L) throw java.io.IOException("the song wasn't converted in time")
+                val n = raf.read(buf, 0, minOf(buf.size.toLong(), end - at, ready).toInt())
+                if (n <= 0) throw java.io.IOException("the converted song ended early")
+                out.write(buf, 0, n)
+                at += n
             }
         }
     }
@@ -623,13 +678,14 @@ class CastMediaProxy(
         synchronized(fileLock) { ownedFiles.add(file) }
     }
 
-    private fun replaceEntry(entry: Entry, keep: File?) {
+    private fun replaceEntry(entry: Entry, keep: File?, also: File? = null) {
         currentEntry = entry
+        val waiting = synchronized(aheadLock) { ahead != null }
         synchronized(fileLock) {
             val iter = ownedFiles.iterator()
             while (iter.hasNext()) {
                 val f = iter.next()
-                if (f != keep) {
+                if (f != keep && f != also && !(waiting && f.name.startsWith("cast_raw_"))) {
                     runCatching { f.delete() }
                     iter.remove()
                 }
@@ -658,6 +714,9 @@ class CastMediaProxy(
 
     companion object {
         const val DefaultDlnaFeatures = "DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000"
+        private const val PartsAtOnce = 4
+        private const val ConvertStartMs = 15_000L
+        private const val ConvertWaitMs = 20_000L
         private const val MaxConnections = 8
         private const val ReadTimeoutMs = 15_000
         private const val MaxHeaderLine = 16 * 1024
