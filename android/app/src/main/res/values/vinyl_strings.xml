@@ -35,4 +35,15 @@
     <string name="yt_sign_out_note">This removes what Vinyl brought from this account: the YouTube Music likes playlist, its playlists, songs, albums and artists. Your own likes, your Spotify imports and any playlist you added songs to all stay.</string>
     <string name="yt_clear_synced_note">Remove what came from YouTube Music from this phone. Your own likes stay</string>
     <string name="yt_clear_synced_body">This removes from Vinyl the playlists, songs, albums and artists that came from YouTube Music. Your own likes and your imports stay, and nothing is deleted from your account.</string>
+    <string name="recognize_microphone">Use the microphone</string>
+    <string name="recognize_phone">Listen to this phone\'s sound</string>
+    <string name="recognize_phone_waiting">Play the song</string>
+    <string name="recognize_phone_waiting_note">Open the app where it plays. Vinyl will tell you which song it is.</string>
+    <string name="recognize_phone_listening">Listening to your phone…</string>
+    <string name="recognize_phone_listening_note">Let it play for a few seconds.</string>
+    <string name="recognize_phone_quiet">No sound reached me</string>
+    <string name="recognize_phone_quiet_note">Some apps don\'t share their sound. Try with the microphone.</string>
+    <string name="recognize_phone_tile">Add this button to quick settings</string>
+    <string name="recognize_phone_channel">Recognised songs</string>
+    <string name="recognize_phone_found">%1$s · Tap to hear it in Vinyl</string>
 </resources>

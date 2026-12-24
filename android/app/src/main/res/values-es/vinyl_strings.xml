@@ -35,4 +35,15 @@
     <string name="yt_sign_out_note">Se quita lo que Vinyl trajo de esta cuenta: la lista de Me gusta de YouTube Music, sus listas, canciones, álbumes y artistas. Se quedan tus Me gusta, lo que importaste de Spotify y las listas a las que les agregaste canciones.</string>
     <string name="yt_clear_synced_note">Quita de este celular lo que vino de YouTube Music. Tus Me gusta se quedan</string>
     <string name="yt_clear_synced_body">Esto quita de Vinyl las listas, canciones, álbumes y artistas que vinieron de YouTube Music. Tus Me gusta y lo que importaste se quedan, y no se borra nada de tu cuenta.</string>
+    <string name="recognize_microphone">Usar el micrófono</string>
+    <string name="recognize_phone">Escuchar el sonido del celular</string>
+    <string name="recognize_phone_waiting">Reproduce la canción</string>
+    <string name="recognize_phone_waiting_note">Abre la app donde suena. Vinyl te avisará qué canción es.</string>
+    <string name="recognize_phone_listening">Escuchando tu celular…</string>
+    <string name="recognize_phone_listening_note">Deja que siga sonando unos segundos.</string>
+    <string name="recognize_phone_quiet">No me llegó ningún sonido</string>
+    <string name="recognize_phone_quiet_note">Algunas apps no comparten su sonido. Prueba con el micrófono.</string>
+    <string name="recognize_phone_tile">Agregar este botón a los ajustes rápidos</string>
+    <string name="recognize_phone_channel">Canciones reconocidas</string>
+    <string name="recognize_phone_found">%1$s · Toca para escucharla en Vinyl</string>
 </resources>

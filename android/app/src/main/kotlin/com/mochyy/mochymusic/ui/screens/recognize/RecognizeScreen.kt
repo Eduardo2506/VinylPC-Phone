@@ -73,6 +73,7 @@ import com.mochyy.mochymusic.db.entities.RecognitionHistory
 import com.mochyy.mochymusic.models.toMediaMetadata
 import com.mochyy.mochymusic.playback.queues.YouTubeQueue
 import com.mochyy.mochymusic.recognition.MusicRecognitionService
+import com.mochyy.mochymusic.recognition.PhoneSound
 import com.mochyy.mochymusic.ui.screens.search.SearchColors
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
@@ -144,7 +145,7 @@ fun RecognizeScreen(navController: NavController, viewModel: RecognizeViewModel 
                             onAgain = begin,
                         )
                     } else {
-                        Listener(shown, refused, viewModel, begin)
+                        Listener(shown, refused, viewModel, begin) { PhoneSound.begin(context) }
                     }
                 }
             }
@@ -188,9 +189,14 @@ fun RecognizeScreen(navController: NavController, viewModel: RecognizeViewModel 
 }
 
 @Composable
-private fun Listener(stage: HeardStage, refused: Boolean, viewModel: RecognizeViewModel, onAgain: () -> Unit) {
-    val listening = stage == HeardStage.Listening
+private fun Listener(stage: HeardStage, refused: Boolean, viewModel: RecognizeViewModel, onAgain: () -> Unit, onPhone: () -> Unit) {
+    val context = LocalContext.current
+    val phone = stage == HeardStage.PhoneWaiting || stage == HeardStage.PhoneListening
+    val listening = stage == HeardStage.Listening || phone
     val (title, note) = when {
+        stage == HeardStage.PhoneWaiting -> R.string.recognize_phone_waiting to R.string.recognize_phone_waiting_note
+        stage == HeardStage.PhoneListening -> R.string.recognize_phone_listening to R.string.recognize_phone_listening_note
+        stage == HeardStage.PhoneQuiet -> R.string.recognize_phone_quiet to R.string.recognize_phone_quiet_note
         refused -> R.string.recognize_no_mic to R.string.recognize_no_mic_note
         listening -> R.string.recognize_listening to R.string.recognize_listening_note
         stage == HeardStage.Unknown -> R.string.recognize_unknown to R.string.recognize_unknown_note
@@ -205,7 +211,25 @@ private fun Listener(stage: HeardStage, refused: Boolean, viewModel: RecognizeVi
         Spacer(Modifier.height(8.dp))
         Text(stringResource(note), color = SearchColors.Secondary, fontSize = 15.sp, lineHeight = 21.sp, textAlign = TextAlign.Center)
         Spacer(Modifier.height(22.dp))
-        if (!listening) Pill(R.string.recognize_again, R.drawable.mic, filled = true, onClick = onAgain) else Spacer(Modifier.height(46.dp))
+        when {
+            phone -> Pill(R.string.recognize_microphone, R.drawable.mic, filled = false, onClick = onAgain)
+            listening -> Spacer(Modifier.height(46.dp))
+            else -> Pill(R.string.recognize_again, R.drawable.mic, filled = true, onClick = onAgain)
+        }
+        if (!phone && PhoneSound.works(context)) {
+            Spacer(Modifier.height(10.dp))
+            Pill(R.string.recognize_phone, R.drawable.smartphone, filled = false, onClick = onPhone)
+        }
+        if (phone && PhoneSound.canOfferTile()) {
+            Spacer(Modifier.height(16.dp))
+            Text(
+                stringResource(R.string.recognize_phone_tile),
+                color = SearchColors.Secondary,
+                fontSize = 14.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.clip(CircleShape).clickable { PhoneSound.offerTile(context) }.padding(horizontal = 12.dp, vertical = 8.dp),
+            )
+        }
     }
 }
 

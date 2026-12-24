@@ -6,17 +6,16 @@ import androidx.lifecycle.viewModelScope
 import com.mochyy.mochymusic.db.MusicDatabase
 import com.mochyy.mochymusic.db.entities.RecognitionHistory
 import com.mochyy.mochymusic.db.entities.SongEntity
-import com.mochyy.mochymusic.importer.ImportedTrack
-import com.mochyy.mochymusic.importer.TrackMatcher
 import com.mochyy.mochymusic.models.toMediaMetadata
 import com.mochyy.mochymusic.module.catalog.SongItem
 import com.mochyy.mochymusic.recognition.MusicRecognitionService
+import com.mochyy.mochymusic.recognition.PhoneSound
+import com.mochyy.mochymusic.recognition.RecognizedSongs
 import com.mochyy.mochymusic.utils.SyncUtils
 import com.music.shazamkit.models.RecognitionResult
 import com.music.shazamkit.models.RecognitionStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -30,8 +29,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import timber.log.Timber
 import javax.inject.Inject
 
 sealed interface HeardStage {
@@ -40,6 +37,9 @@ sealed interface HeardStage {
     data object Unknown : HeardStage
     data object Deaf : HeardStage
     data object Offline : HeardStage
+    data object PhoneWaiting : HeardStage
+    data object PhoneListening : HeardStage
+    data object PhoneQuiet : HeardStage
     data class Named(val result: RecognitionResult, val song: SongItem? = null, val searching: Boolean = true) : HeardStage
 }
 
@@ -49,6 +49,7 @@ class RecognizeViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val database: MusicDatabase,
     private val syncUtils: SyncUtils,
+    private val songs: RecognizedSongs,
 ) : ViewModel() {
     private val _stage = MutableStateFlow<HeardStage>(HeardStage.Resting)
     val stage: StateFlow<HeardStage> = _stage.asStateFlow()
@@ -67,8 +68,13 @@ class RecognizeViewModel @Inject constructor(
 
     private var job: Job? = null
 
+    init {
+        viewModelScope.launch { PhoneSound.stage.collect(::fromPhone) }
+    }
+
     fun listen() {
         job?.cancel()
+        if (_stage.value == HeardStage.PhoneWaiting || _stage.value == HeardStage.PhoneListening) PhoneSound.cancel(context)
         job = viewModelScope.launch {
             _stage.value = HeardStage.Listening
             when (val outcome = MusicRecognitionService.recognize(context)) {
@@ -87,41 +93,22 @@ class RecognizeViewModel @Inject constructor(
 
     private suspend fun found(result: RecognitionResult) {
         _stage.value = HeardStage.Named(result)
-        val song = withContext(Dispatchers.IO) {
-            try {
-                TrackMatcher().match(
-                    ImportedTrack(title = result.title, artist = result.artist, album = result.album, isrc = result.isrc),
-                )
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Timber.w(e, "Recognised song search failed")
-                null
-            }
-        }
-        _stage.value = HeardStage.Named(result, song, searching = false)
-        withContext(Dispatchers.IO) { remember(result, song) }
+        _stage.value = HeardStage.Named(result, songs.find(result), searching = false)
     }
 
-    private fun remember(result: RecognitionResult, song: SongItem?) {
-        database.insert(
-            RecognitionHistory(
-                trackId = result.trackId,
-                title = result.title,
-                artist = result.artist,
-                album = result.album,
-                coverArtUrl = result.coverArtUrl,
-                coverArtHqUrl = result.coverArtHqUrl,
-                genre = result.genre,
-                releaseDate = result.releaseDate,
-                label = result.label,
-                shazamUrl = result.shazamUrl,
-                appleMusicUrl = result.appleMusicUrl,
-                spotifyUrl = result.spotifyUrl,
-                isrc = result.isrc,
-                youtubeVideoId = song?.id,
-            ),
-        )
+    private fun fromPhone(heard: PhoneSound.Stage) {
+        val now = when (heard) {
+            PhoneSound.Stage.Idle -> if (_stage.value == HeardStage.PhoneWaiting || _stage.value == HeardStage.PhoneListening) HeardStage.Resting else return
+            PhoneSound.Stage.Waiting -> HeardStage.PhoneWaiting
+            PhoneSound.Stage.Listening -> HeardStage.PhoneListening
+            PhoneSound.Stage.Quiet -> HeardStage.PhoneQuiet
+            PhoneSound.Stage.Unknown -> HeardStage.Unknown
+            PhoneSound.Stage.Offline -> HeardStage.Offline
+            is PhoneSound.Stage.Found -> HeardStage.Named(heard.result, heard.song, searching = false)
+        }
+        if (heard != PhoneSound.Stage.Idle) job?.cancel()
+        _stage.value = now
+        if (heard !is PhoneSound.Stage.Waiting && heard !is PhoneSound.Stage.Listening) PhoneSound.taken()
     }
 
     fun toggleLike() {
