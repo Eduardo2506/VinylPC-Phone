@@ -38,6 +38,7 @@ mod mixer;
 mod module_editor;
 mod settings_prefs;
 mod settings_sound;
+mod settings_youtube;
 mod effect_pictures;
 mod effects;
 mod equalizer;
@@ -270,9 +271,12 @@ pub struct Shell {
     pub(crate) visual: visualizer::Visual,
     pub(crate) karaoke: karaoke::KaraokeUi,
     ipod: player_ipod::Ipod,
+    youtube: settings_youtube::YouTubeUi,
     #[cfg(any(target_os = "linux", windows))]
     tray: tray_bridge::TrayState,
 }
+
+pub(crate) use settings_youtube::{sends_likes, syncs_alone};
 
 pub(crate) enum LyricsState {
     Nothing,
@@ -454,6 +458,7 @@ impl Shell {
             visual: visualizer::Visual::default(),
             karaoke: karaoke::KaraokeUi::default(),
             ipod: player_ipod::Ipod::default(),
+            youtube: settings_youtube::YouTubeUi::default(),
             #[cfg(any(target_os = "linux", windows))]
             tray: tray_bridge::TrayState::default(),
         })
@@ -954,6 +959,11 @@ impl Shell {
                 }
             }
             Reply::Year(data) => self.yearly.accept(data),
+            Reply::YouTube(news) => {
+                if let Some(words) = self.youtube.accept(news) {
+                    self.toast(words);
+                }
+            }
             Reply::IpodList { id, songs } => self.ipod.accept(id, songs),
             Reply::Ear { run, news } => self.accept_ear(run, news),
             Reply::YearFace { name, url } => self.yearly.accept_face(&name, url),

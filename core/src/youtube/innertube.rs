@@ -812,6 +812,10 @@ impl InnerTube {
                 &[],
             )
             .await?;
+        Self::read_playlist(playlist_id, &response)
+    }
+
+    pub(crate) fn read_playlist(playlist_id: &str, response: &Json) -> Result<PlaylistPage, String> {
         let columns = response.get("contents").get("twoColumnBrowseResultsRenderer");
         let base = columns
             .get("tabs")
@@ -878,6 +882,10 @@ impl InnerTube {
                 &[("continuation", token), ("ctoken", token)],
             )
             .await?;
+        Self::read_playlist_page(&response)
+    }
+
+    pub(crate) fn read_playlist_page(response: &Json) -> Result<(Vec<SongItem>, Option<String>), String> {
         let appended = response
             .get("onResponseReceivedActions")
             .at(0)

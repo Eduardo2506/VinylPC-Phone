@@ -51,12 +51,13 @@ pub(super) fn render<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El
     if ui.clicked(id("int-back")) {
         shell.settings_ui.integrations.sub = None;
     }
-    for (me, sub) in [("int-open-discord", "discord"), ("int-open-lastfm", "lastfm"), ("int-open-lb", "listenbrainz"), ("int-open-mcp", "mcp")] {
+    for (me, sub) in [("int-open-youtube", "youtube"), ("int-open-discord", "discord"), ("int-open-lastfm", "lastfm"), ("int-open-lb", "listenbrainz"), ("int-open-mcp", "mcp")] {
         if ui.clicked(id(me)) {
             shell.settings_ui.integrations.sub = Some(sub);
         }
     }
     match shell.settings_ui.integrations.sub {
+        Some("youtube") => super::settings_youtube::page(shell, ui, dirty, 2.0),
         Some("discord") => discord_page(shell, ui, dirty),
         Some("lastfm") => lastfm_page(shell, ui, dirty),
         Some("listenbrainz") => listenbrainz_page(shell, ui, dirty),
@@ -102,6 +103,7 @@ fn hub<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'a> {
         ("Starting...".to_string(), false)
     };
 
+    let (yt_line, yt_live) = (shell.youtube.line(), shell.youtube.signed());
     let scrobble = scrobbling_on(s);
     let at = pref_f32(s, &["integrations", "scrobbleAt"], 0.5).clamp(0.3, 1.0);
     let (r_scrob, f_scrob) = toggle_row(ui, id("int-scrobble"), Some("chart"), "Scrobble", scrobble);
@@ -123,6 +125,7 @@ fn hub<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'a> {
         .w_full()
         .gap(12.0)
         .child(page_title("Integrations"))
+        .child_if(cfg!(windows), || hub_card(ui, "int-open-youtube", "play", "YouTube Music", yt_line, yt_live))
         .child(hub_card(ui, "int-open-discord", "share", "Discord", discord_line, discord_live))
         .child(hub_card(ui, "int-open-lastfm", "chart", "Last.fm", signed(&lfm_user), !lfm_user.is_empty()))
         .child(hub_card(ui, "int-open-lb", "music", "ListenBrainz", signed(&lb_user), !lb_user.is_empty()))

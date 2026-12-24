@@ -117,6 +117,7 @@ pub(crate) const SEARCH_INDEX: &[SearchEntry] = &[
     SearchEntry { title: "Crossfade", keywords: "transition gapless fade blend mix crossmix dj beat tempo mezcla ritmo audio lab", cat: Category::AudioLab, sub: Some("transition") },
     SearchEntry { title: "Lyrics source", keywords: "provider auto apple musixmatch lrclib", cat: Category::NowPlaying, sub: None },
     SearchEntry { title: "Player style", keywords: "turntable vinyl record disc tocadiscos disco square cover edge full player look lyrics fade estilo del reproductor cuadrado de borde a borde", cat: Category::NowPlaying, sub: None },
+    SearchEntry { title: "YouTube Music", keywords: "google account sign in login sync likes playlists cuenta iniciar sesion", cat: Category::Integrations, sub: Some("youtube") },
     SearchEntry { title: "Discord", keywords: "rich presence status rpc", cat: Category::Integrations, sub: Some("discord") },
     SearchEntry { title: "Last.fm", keywords: "scrobble lastfm audioscrobbler", cat: Category::Integrations, sub: Some("lastfm") },
     SearchEntry { title: "ListenBrainz", keywords: "scrobble listenbrainz", cat: Category::Integrations, sub: Some("listenbrainz") },

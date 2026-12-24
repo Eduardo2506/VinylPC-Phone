@@ -12,6 +12,8 @@ use crate::audio::ear::{Ear, Source};
 use vinyl_core::import::later::Links;
 use vinyl_core::import::{self, ImportList};
 use vinyl_core::recognize::Heard;
+use vinyl_core::youtube::account::SIGNED_OUT;
+use crate::youtube_desk::{self, Desk};
 use vinyl_core::updater::{self, Prepared, Release};
 use vinyl_core::link::{DeviceView, LinkHub, LinkStateView, PairingView, PlayerMirror};
 use vinyl_core::local::LocalMusic;
@@ -156,6 +158,7 @@ pub enum Reply {
     YearGenres(Vec<(String, usize)>),
     Ear { run: u64, news: EarNews },
     IpodList { id: String, songs: Vec<SongItem> },
+    YouTube(youtube_desk::News),
     VideoStream { song_id: String, stream: Option<vinyl_core::youtube::models::VideoStreamInfo> },
     LocalTracks { tracks: Vec<vinyl_core::local::LocalTrack>, scanning: bool },
 }
@@ -380,6 +383,10 @@ enum Request {
     Year,
     Ear { run: u64, source: Source },
     IpodList(String),
+    YouTubeSignIn,
+    YouTubeSignOut,
+    YouTubeSync { quiet: bool },
+    YouTubePush,
     KeepPicture { name: String, width: u32, height: u32, rgba: Vec<u8> },
     VideoStream { song: SongItem, high_quality: bool },
     DownloadUpdate(Release),
@@ -393,6 +400,7 @@ pub struct Backend {
     requests: tokio::sync::mpsc::UnboundedSender<Request>,
     import_run: Arc<std::sync::atomic::AtomicU64>,
     ear: Arc<Ear>,
+    desk: Arc<Desk>,
     discord: Discord,
     replies: mpsc::Receiver<Reply>,
     library_replies: mpsc::Receiver<LibraryReply>,
@@ -421,6 +429,8 @@ impl Backend {
         let ear = Arc::new(Ear::default());
         let ear_now = ear.clone();
         let profile_dir = profiles::active_data_dir();
+        let desk = Arc::new(Desk::open(&profile_dir));
+        let desk_now = desk.clone();
         // Read once before the first frame. A standalone build has no installer seed.
         let path = profile_dir.join("Library.json");
         let library = Library::open(path.clone());
@@ -597,6 +607,10 @@ impl Backend {
 
                     let _ = req_loop.send(Request::ImportLinks);
                     let _ = req_loop.send(Request::AutoDownload);
+                    if let Some(card) = desk_now.card() {
+                        let _ = outgoing.send(Reply::YouTube(youtube_desk::News::Card(Some(card))));
+                        let _ = req_loop.send(Request::YouTubeSync { quiet: true });
+                    }
 
                     while let Some(request) = incoming.recv().await {
                         let downloads = download_store.clone();
@@ -608,6 +622,7 @@ impl Backend {
                         let requests = req_loop.clone();
                         let import_now = import_now.clone();
                         let ear = ear_now.clone();
+                        let desk = desk_now.clone();
                         let mods = mods.clone();
                         let recommender = recommender.clone();
                         let image_gate = image_gate.clone();
@@ -1016,8 +1031,16 @@ impl Backend {
                                     note.map(Reply::Toast)
                                 }
                                 Request::ToggleLike(song) => {
-                                    library.toggle_like(downloads::original_song(song)).await?;
+                                    let song = downloads::original_song(song);
+                                    let song_id = song.id.clone();
+                                    let liked = library.toggle_like(song).await?;
                                     let _ = requests.send(Request::AutoDownload);
+                                    if desk.account().is_some() && crate::shell::sends_likes(&library.get_settings().await) {
+                                        desk.change(|a| {
+                                            a.wants(&song_id, liked);
+                                        });
+                                        let _ = requests.send(Request::YouTubePush);
+                                    }
                                     if lib_outgoing.send(LibraryReply::Snapshot(library.snapshot().await)).is_ok() {
                                         wake();
                                     }
@@ -1463,6 +1486,81 @@ impl Backend {
                                     year(&recommender, &library, &outgoing, &wake).await;
                                     None
                                 }
+                                Request::YouTubeSignIn => {
+                                    let tell = |news| {
+                                        if outgoing.send(Reply::YouTube(news)).is_ok() {
+                                            wake();
+                                        }
+                                    };
+                                    tell(youtube_desk::News::Signing);
+                                    let asking = desk.clone();
+                                    let asked = tokio::task::spawn_blocking(move || asking.ask()).await.unwrap_or_else(|e| Err(e.to_string()));
+                                    let person = match &asked {
+                                        Ok(Some(session)) => innertube.person(session).await,
+                                        Ok(None) => return Ok(Some(Reply::YouTube(youtube_desk::News::Closed))),
+                                        Err(why) => Err(why.clone()),
+                                    };
+                                    match (asked, person) {
+                                        (Ok(Some(session)), Ok(person)) => {
+                                            desk.sign(session, person);
+                                            tell(youtube_desk::News::Card(desk.card()));
+                                            let _ = requests.send(Request::YouTubeSync { quiet: false });
+                                            None
+                                        }
+                                        (_, person) => {
+                                            crate::diag::log(&format!("youtube sign in: {}", person.err().unwrap_or_default()));
+                                            Some(Reply::YouTube(youtube_desk::News::Trouble))
+                                        }
+                                    }
+                                }
+                                Request::YouTubeSignOut => {
+                                    desk.cancel();
+                                    desk.forget();
+                                    Some(Reply::YouTube(youtube_desk::News::Card(None)))
+                                }
+                                Request::YouTubePush => match desk.busy.try_lock() {
+                                    Ok(_guard) => match desk.push(&innertube).await {
+                                        Err(why) if why == SIGNED_OUT => Some(Reply::YouTube(youtube_desk::News::Expired)),
+                                        Err(why) => {
+                                            crate::diag::log(&format!("youtube like: {why}"));
+                                            None
+                                        }
+                                        Ok(()) => None,
+                                    },
+                                    Err(_) => None,
+                                },
+                                Request::YouTubeSync { quiet } => {
+                                    if quiet {
+                                        tokio::time::sleep(std::time::Duration::from_secs(8)).await;
+                                        let rested = desk.card().is_some_and(|c| youtube_desk::now_ms() - c.synced_at > youtube_desk::REST);
+                                        if !rested || !crate::shell::syncs_alone(&library.get_settings().await) {
+                                            return Ok(None);
+                                        }
+                                    }
+                                    let Ok(_guard) = desk.busy.try_lock() else { return Ok(None) };
+                                    let tell = |news| {
+                                        if outgoing.send(Reply::YouTube(news)).is_ok() {
+                                            wake();
+                                        }
+                                    };
+                                    tell(youtube_desk::News::Working);
+                                    let ended = desk.sync(&innertube, &library).await;
+                                    if lib_outgoing.send(LibraryReply::Snapshot(library.snapshot().await)).is_ok() {
+                                        wake();
+                                    }
+                                    let _ = requests.send(Request::AutoDownload);
+                                    match ended {
+                                        Ok(gains) => {
+                                            tell(youtube_desk::News::Card(desk.card()));
+                                            Some(Reply::YouTube(youtube_desk::News::Done(gains)))
+                                        }
+                                        Err(why) if why == SIGNED_OUT => Some(Reply::YouTube(youtube_desk::News::Expired)),
+                                        Err(why) => {
+                                            crate::diag::log(&format!("youtube sync: {why}"));
+                                            Some(Reply::YouTube(youtube_desk::News::Trouble))
+                                        }
+                                    }
+                                }
                                 Request::IpodList(id) => {
                                     let songs = library.playlist_songs(&id).await.map(|p| p.3).unwrap_or_default();
                                     Some(Reply::IpodList { id, songs })
@@ -1684,7 +1782,7 @@ impl Backend {
             })
             .map_err(|e| format!("Couldn't start the background worker ({e})."))?;
         let discord = Discord::start(crate::shell::DISCORD_APP.to_string());
-        Ok(Self { downloads, requests, import_run, ear, discord, replies, library_replies, link_replies, mcp_commands })
+        Ok(Self { downloads, requests, import_run, ear, desk, discord, replies, library_replies, link_replies, mcp_commands })
     }
 
     pub fn home(&self) {
@@ -2079,6 +2177,22 @@ impl Backend {
         let run = self.ear.next();
         let _ = self.requests.send(Request::Ear { run, source });
         run
+    }
+
+    pub fn youtube_sign_in(&self) {
+        let _ = self.requests.send(Request::YouTubeSignIn);
+    }
+
+    pub fn youtube_cancel(&self) {
+        self.desk.cancel();
+    }
+
+    pub fn youtube_sign_out(&self) {
+        let _ = self.requests.send(Request::YouTubeSignOut);
+    }
+
+    pub fn youtube_sync(&self) {
+        let _ = self.requests.send(Request::YouTubeSync { quiet: false });
     }
 
     pub fn ipod_list(&self, id: String) {
