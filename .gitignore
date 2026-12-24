@@ -21,6 +21,9 @@ desktop.ini
 *.log
 
 # extra docs and markdown notes, keep only readme tracked
-docs/
+docs/*
+!docs/index.html
+!docs/.nojekyll
+!docs/*.png
 *.md
 !README.md
