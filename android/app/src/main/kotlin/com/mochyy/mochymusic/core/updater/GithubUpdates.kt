@@ -86,7 +86,7 @@ fun parseFullVersion(text: String): FullVersion {
 
 private val OtherArchs = listOf("arm64", "armeabi", "x86")
 
-private const val CacheTtlMillis = 15L * 60L * 1000L
+private const val CacheTtlMillis = 5L * 60L * 1000L
 
 // older releases in this repo are the app under its old ids (musicfy, then com.mochyy.mochymusic), so updating or "downgrading" to one would add a second app instead
 private val FirstReleaseWithThisId = FullVersion(major = 10, minor = 0, patch = 0)

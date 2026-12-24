@@ -1939,10 +1939,10 @@ private fun HomeUpdatePrompt(navController: NavHostController) {
     )
     val (userName) = rememberPreference(com.mochyy.mochymusic.constants.UsernameKey, "")
 
-    var dismissed by rememberSaveable { mutableStateOf(false) }
-
     val release = (updateState as? com.mochyy.mochymusic.core.updater.UpdateState.Available)?.release
-    val snoozeExpired = System.currentTimeMillis() - snoozedAt > UpdateSnoozeWindowMillis
+    val (snoozedTag, setSnoozedTag) = rememberPreference(com.mochyy.mochymusic.constants.UpdatePromptSnoozedTagKey, defaultValue = "")
+    var dismissed by rememberSaveable(release?.tag) { mutableStateOf(false) }
+    val snoozeExpired = release?.tag != snoozedTag || System.currentTimeMillis() - snoozedAt > UpdateSnoozeWindowMillis
 
     if (release != null && snoozeExpired && !dismissed) {
         com.mochyy.mochymusic.ui.screens.update.UpdatePromptSheet(
@@ -1950,6 +1950,7 @@ private fun HomeUpdatePrompt(navController: NavHostController) {
             userName = userName,
             onSnooze = {
                 setSnoozedAt(System.currentTimeMillis())
+                setSnoozedTag(release.tag)
                 dismissed = true
             },
             onDismiss = { dismissed = true },

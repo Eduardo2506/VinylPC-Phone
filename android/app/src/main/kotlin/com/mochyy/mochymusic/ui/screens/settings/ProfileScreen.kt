@@ -182,6 +182,8 @@ import com.mochyy.mochymusic.ui.screens.settings.modules.ModuleBrowserRoute
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.IdCardAspect
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.ProfileIdCard
 import com.mochyy.mochymusic.ui.screens.social.SocialRoutes
+import com.mochyy.mochymusic.ui.component.TopToaster
+import com.mochyy.mochymusic.ui.screens.update.lookForUpdate
 import com.mochyy.mochymusic.ui.screens.update.rememberUpdateState
 import com.mochyy.mochymusic.ui.screens.update.shareVinyl
 import com.mochyy.mochymusic.ui.screens.update.showAboutSheet
@@ -935,7 +937,18 @@ fun ProfileScreen(navController: NavController) {
                             hasUpdate = hasUpdate,
                             onCardClick = {
                                 val news = updateState as? com.mochyy.mochymusic.core.updater.UpdateState.Available
-                                if (news != null) zoomOutState.showUpdateDetailSheet(news.release) else zoomOutState.showAboutSheet()
+                                if (news != null) {
+                                    zoomOutState.showUpdateDetailSheet(news.release)
+                                } else {
+                                    TopToaster.show(context.getString(R.string.update_status_looking), iconRes = R.drawable.sync)
+                                    scope.launch {
+                                        when (val found = lookForUpdate(context)) {
+                                            is com.mochyy.mochymusic.core.updater.UpdateState.Available -> zoomOutState.showUpdateDetailSheet(found.release)
+                                            is com.mochyy.mochymusic.core.updater.UpdateState.Failed -> TopToaster.error(found.message)
+                                            else -> TopToaster.show(context.getString(R.string.update_status_latest), iconRes = R.drawable.check)
+                                        }
+                                    }
+                                }
                             },
                         )
                         Spacer(Modifier.height(12.dp))
