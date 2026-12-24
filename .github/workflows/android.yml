@@ -87,6 +87,21 @@ jobs:
           set -o pipefail
           ./gradlew assembleArm64FossFast --no-configuration-cache --console=plain --warning-mode none 2>&1 | tee build.txt
 
+      - name: Build the 32-bit APK
+        id: older
+        continue-on-error: true
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -o pipefail
+          ./gradlew assembleArmeabiFossFast --no-configuration-cache --console=plain --warning-mode none 2>&1 | tee build32.txt
+
+      - name: Warn about the 32-bit APK
+        if: steps.older.outcome == 'failure'
+        run: |
+          echo "::warning::No se pudo crear el APK de 32 bits, esta versión sale solo para 64 bits"
+          grep -E '^e: |error:|What went wrong|OutOfMemory|No space' -A2 build32.txt | head -20 || true
+
       - name: Show the errors
         if: failure()
         run: |
@@ -121,8 +136,18 @@ jobs:
             exit 1
           fi
           tag="android-$version-$NUMBER"
-          apk="$RUNNER_TEMP/Vinyl-$version-$NUMBER-arm64.apk"
-          cp "$(find app/build/outputs/apk -name '*.apk' | head -1)" "$apk"
+          files=()
+          for arch in arm64 armeabi; do
+            built=$(find app/build/outputs/apk -ipath "*$arch*" -name '*.apk' | head -1)
+            if [ -n "$built" ]; then
+              cp "$built" "$RUNNER_TEMP/Vinyl-$version-$NUMBER-$arch.apk"
+              files+=("$RUNNER_TEMP/Vinyl-$version-$NUMBER-$arch.apk")
+            fi
+          done
+          if [ ! -f "$RUNNER_TEMP/Vinyl-$version-$NUMBER-arm64.apk" ]; then
+            echo "::error::Falta el APK del celular"
+            exit 1
+          fi
           before=$(git describe --tags --abbrev=0 --match 'android-*' 2>/dev/null || true)
           if [ -n "$before" ]; then
             git log --format='- %s' "$before..HEAD" -- . > "$RUNNER_TEMP/notes.md"
@@ -131,9 +156,9 @@ jobs:
           fi
           [ -s "$RUNNER_TEMP/notes.md" ] || echo '- Mejoras y correcciones' > "$RUNNER_TEMP/notes.md"
           if gh release view "$tag" > /dev/null 2>&1; then
-            gh release upload "$tag" "$apk" --clobber
+            gh release upload "$tag" "${files[@]}" --clobber
           else
-            gh release create "$tag" "$apk" --target "$GITHUB_SHA" --title "Vinyl $version ($NUMBER) para Android" --notes-file "$RUNNER_TEMP/notes.md"
+            gh release create "$tag" "${files[@]}" --target "$GITHUB_SHA" --title "Vinyl $version ($NUMBER) para Android" --notes-file "$RUNNER_TEMP/notes.md"
           fi
 
       - name: Show disk space
@@ -152,5 +177,5 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: build-log
-          path: android/build.txt
+          path: android/build*.txt
           if-no-files-found: ignore

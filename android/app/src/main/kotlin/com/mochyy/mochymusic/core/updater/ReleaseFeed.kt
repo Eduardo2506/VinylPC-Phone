@@ -4,7 +4,7 @@ internal object ReleaseFeed {
     const val TagStart = "android-"
 
     data class Entry(val tag: String, val title: String, val notes: String, val publishedAt: String) {
-        val apkName: String get() = "Vinyl-${tag.removePrefix(TagStart)}-arm64.apk"
+        fun apkName(arch: String): String = "Vinyl-${tag.removePrefix(TagStart)}-${if (arch == "armeabi") arch else "arm64"}.apk"
     }
 
     private val Tag = Regex("""/releases/tag/([A-Za-z0-9._-]+)"""")
