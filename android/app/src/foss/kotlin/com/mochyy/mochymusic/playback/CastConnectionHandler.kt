@@ -90,6 +90,7 @@ class CastConnectionHandler(
     private var lastLoadedMetadata: AppMediaMetadata? = null
     private var lastLoadedStream: MusicService.CastStream? = null
     private var lastLoadedViaProxy: Boolean = false
+    private var lastLoadedAsWav: Boolean = false
     private var lastLoadStartMs: Long = 0L
 
     fun initialize(): Boolean {
@@ -196,6 +197,7 @@ class CastConnectionHandler(
         stream: MusicService.CastStream,
         startMs: Long,
         forceProxy: Boolean,
+        forceWav: Boolean = false,
     ) {
         val durationMs = metadata.duration.toLong().coerceAtLeast(0L) * 1000L
         val useProxy = forceProxy || target is DlnaRenderer || needsHeaderProxy(stream)
@@ -206,11 +208,12 @@ class CastConnectionHandler(
         var dlnaFeatures = CastMediaProxy.DefaultDlnaFeatures
 
         if (target is DlnaRenderer) {
-            val (negotiatedMime, negotiatedFeatures) = target.negotiateProfile(mimeType)
+            val (negotiatedMime, negotiatedFeatures) = if (forceWav) target.wavProfile() else target.negotiateProfile(mimeType)
             mimeType = negotiatedMime
             dlnaFeatures = negotiatedFeatures
         }
 
+        val asWav = target is DlnaRenderer && mimeType in WavTypes && stream.mimeType !in WavTypes
         var proxied = false
         if (useProxy) {
             val host = when (target) {
@@ -228,6 +231,7 @@ class CastConnectionHandler(
                     dlnaFeatures = dlnaFeatures,
                     // Samsung & DLNA TVs (and forced proxy retries on Chromecast) need plain faststart M4A, not DASH fMP4
                     remuxMp4 = true,
+                    toWav = asWav,
                 )
                 if (served != null) {
                     url = served.url
@@ -246,6 +250,7 @@ class CastConnectionHandler(
 
         if (renderer !== target || currentMediaId != metadata.id) return
         lastLoadedViaProxy = proxied
+        lastLoadedAsWav = asWav
 
         val media = RemoteMedia(
             url = url,
@@ -350,6 +355,13 @@ class CastConnectionHandler(
                         loadJob = scope.launch {
                             sendToRenderer(target, retryMeta, retryStream, lastLoadStartMs, forceProxy = true)
                         }
+                    } else if (!lastLoadedAsWav && target is DlnaRenderer && retryMeta != null && retryStream != null && retryMeta.id == currentMediaId) {
+                        Timber.i("The tv turned the song down, retrying as wav")
+                        loadJob?.cancel()
+                        loadJob = scope.launch {
+                            _castIsBuffering.value = true
+                            sendToRenderer(target, retryMeta, retryStream, lastLoadStartMs, forceProxy = true, forceWav = true)
+                        }
                     } else {
                         TopToaster.error(context.getString(R.string.cast_song_failed, _castDeviceName.value ?: ""))
                     }
@@ -400,5 +412,6 @@ class CastConnectionHandler(
 
     private companion object {
         const val PositionTickMs = 500L
+        val WavTypes = setOf("audio/wav", "audio/x-wav", "audio/wave")
     }
 }
