@@ -137,10 +137,13 @@ fn run(rx: Receiver<Msg>, mut client_id: String, status: Arc<AtomicU8>) {
     }
 }
 
+const SHOW_DETAILS: u8 = 2;
+
 fn activity_json(a: &Activity) -> Value {
     let mut v = json!({ "type": a.kind, "instance": false });
     if let Some(d) = &a.details {
         v["details"] = json!(d);
+        v["status_display_type"] = json!(SHOW_DETAILS);
     }
     if let Some(s) = &a.state {
         v["state"] = json!(s);
@@ -283,6 +286,14 @@ fn open(path: &std::path::Path) -> Option<Stream> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_member_list_shows_the_song() {
+        let song = Activity { kind: 2, details: Some("Hello".into()), state: Some("Adele".into()), large_image: None, large_text: None, small_image: None, small_text: None, start_ms: None, end_ms: None, buttons: Vec::new() };
+        let sent = activity_json(&song);
+        assert_eq!((&sent["details"], &sent["status_display_type"], &sent["type"]), (&json!("Hello"), &json!(2), &json!(2)));
+        assert!(activity_json(&Activity { details: None, ..song }).get("status_display_type").is_none());
+    }
 
     #[test]
     fn lines_follow_discords_rules() {

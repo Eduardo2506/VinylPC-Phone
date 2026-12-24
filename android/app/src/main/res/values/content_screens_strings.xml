@@ -39,7 +39,7 @@
     <string name="update_install_permission_error">Allow \"Install unknown apps\" for vinyl, then tap Install here again.</string>
     <string name="update_back_desc">Back</string>
     <string name="update_changelog">Changelog</string>
-    <string name="update_to_be_installed">To Be Installed -</string>
+    <string name="update_to_be_installed">To be installed</string>
     <string name="update_download_failed">Download failed</string>
     <string name="update_downloading_progress">Downloading… %1$d%%</string>
     <string name="update_no_apk">No APK in this release</string>

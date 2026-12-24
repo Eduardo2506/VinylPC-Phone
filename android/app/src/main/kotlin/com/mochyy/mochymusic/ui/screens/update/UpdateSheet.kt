@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -634,7 +635,7 @@ private fun ColumnScope.UpdateDetailContent(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = "${BuildConfig.APPLICATION_ID} · ${formatBytes(release.apkSizeBytes, stringResource(R.string.final_unknown_size))}",
+                text = apkFacts(release),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 11.sp,
                 maxLines = 1,
@@ -726,8 +727,13 @@ private fun ColumnScope.UpdateDetailContent(
     ) {
         Text(text = stringResource(R.string.update_open_web), fontSize = 14.sp, fontWeight = FontWeight.Bold)
     }
+
+    Spacer(modifier = Modifier.navigationBarsPadding().height(20.dp))
     }
 }
+
+internal fun apkFacts(release: GithubRelease): String =
+    listOfNotNull(release.version, release.apkSizeBytes.takeIf { it > 0 }?.let { formatBytes(it) }).joinToString(" · ")
 
 internal fun android.content.Context.openUrl(url: String) {
     if (!com.mochyy.mochymusic.core.updater.ApkVerifier.isSafeExternalWebUrl(url)) return

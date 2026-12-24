@@ -1362,7 +1362,10 @@ private fun VersionCard(
                 .padding(horizontal = 22.dp, vertical = 20.dp),
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().height(28.dp),
+                ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_mochy_mark),
                         contentDescription = null,
@@ -1380,8 +1383,22 @@ private fun VersionCard(
                             color = Color(0xFFA0A0A0),
                         ),
                     )
+                    Spacer(Modifier.weight(1f))
+                    AnimatedVisibility(
+                        visible = hasUpdate,
+                        enter = scaleIn(
+                            animationSpec = spring(dampingRatio = 0.45f, stiffness = 420f),
+                            initialScale = 0.35f,
+                        ) + fadeIn(tween(durationMillis = 160)),
+                        exit = scaleOut(
+                            animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
+                            targetScale = 0.35f,
+                        ) + fadeOut(tween(durationMillis = 120)),
+                    ) {
+                        UpdatePill(onClick = onCardClick)
+                    }
                 }
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(14.dp))
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         text = version.headline,
@@ -1414,22 +1431,6 @@ private fun VersionCard(
                     )
                 }
             }
-            AnimatedVisibility(
-                visible = hasUpdate,
-                enter = scaleIn(
-                    animationSpec = spring(dampingRatio = 0.45f, stiffness = 420f),
-                    initialScale = 0.35f,
-                ) + fadeIn(tween(durationMillis = 160)),
-                exit = scaleOut(
-                    animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
-                    targetScale = 0.35f,
-                ) + fadeOut(tween(durationMillis = 120)),
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(bottom = 3.dp),
-            ) {
-                UpdatePill(onClick = onCardClick)
-            }
         }
     }
 }
@@ -1445,7 +1446,7 @@ private fun UpdatePill(onClick: () -> Unit) {
             .clip(CircleShape)
             .background(pillBg)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 7.dp),
+            .padding(horizontal = 12.dp, vertical = 5.dp),
     ) {
         Icon(
             painter = painterResource(R.drawable.arrow_downward),

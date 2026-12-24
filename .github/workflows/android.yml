@@ -158,7 +158,8 @@ jobs:
           if gh release view "$tag" > /dev/null 2>&1; then
             gh release upload "$tag" "${files[@]}" --clobber
           else
-            gh release create "$tag" "${files[@]}" --target "$GITHUB_SHA" --title "Vinyl $version ($NUMBER) para Android" --notes-file "$RUNNER_TEMP/notes.md"
+            publish() { gh release create "$tag" "${files[@]}" --title "Vinyl $version ($NUMBER) para Android" --notes-file "$RUNNER_TEMP/notes.md" "$@"; }
+            publish --target "$GITHUB_SHA" || publish
           fi
 
       - name: Show disk space

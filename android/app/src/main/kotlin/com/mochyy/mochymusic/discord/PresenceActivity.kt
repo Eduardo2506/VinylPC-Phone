@@ -43,7 +43,10 @@ data class PresenceActivity(
         put("name", name)
         put("type", kind.discordType)
         put("application_id", applicationId)
-        details?.let { put("details", it) }
+        details?.let {
+            put("details", it)
+            put("status_display_type", ShowDetails)
+        }
         detailsUrl?.let { put("details_url", it) }
         state?.let { put("state", it) }
         if (startMs != null) {
@@ -73,6 +76,7 @@ data class PresenceActivity(
 
     companion object {
         private const val TimeSlackMs = 2_500L
+        private const val ShowDetails = 2
 
         fun build(track: NowPlaying, settings: PresenceSettings, nowMs: Long): PresenceActivity {
             val (start, end) = timesOf(track, settings.kind, nowMs)
