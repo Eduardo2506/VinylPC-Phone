@@ -13,6 +13,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import org.json.JSONObject
 import timber.log.Timber
 import java.net.URLDecoder
 import java.util.ArrayDeque
@@ -41,6 +42,7 @@ object LinkWire {
     const val AttrId = "id"
     const val AttrName = "n"
     const val AttrKind = "k"
+    const val AttrAddresses = "a"
 
     private const val ConnectTimeoutMs = 4_000
     private const val ReadTimeoutMs = 30_000
@@ -57,6 +59,15 @@ object LinkWire {
 
     fun postJson(url: String, auth: LinkCredentials?, json: String): LanHttpClient.Response =
         execute(url, auth, json = json, readTimeoutMs = ReadTimeoutMs)
+
+    fun answering(peer: LinkPeer): String? = (listOf(peer.host) + peer.others).distinct().firstOrNull { address ->
+        runCatching {
+            execute("${baseUrl(address, peer.port)}/pair/hello", null, json = null, readTimeoutMs = ConnectTimeoutMs).use { response ->
+                val said = if (response.isSuccessful) JSONObject(response.body.string(16 * 1024)).optString("id") else ""
+                peer.id.isEmpty() || said == peer.id
+            }
+        }.getOrDefault(false)
+    }
 
     // a call signed with the key when there is one; strictly restricted to private LAN peers via LanHttpClient
     private fun execute(url: String, auth: LinkCredentials?, json: String?, readTimeoutMs: Int): LanHttpClient.Response {
@@ -103,7 +114,7 @@ object LinkIdentity {
 }
 
 // a device found on the wi-fi, with where to reach it; kind is a tv when the device didn't say
-data class LinkPeer(val id: String, val name: String, val host: String, val port: Int, val kind: DeviceKind = DeviceKind.Tv)
+data class LinkPeer(val id: String, val name: String, val host: String, val port: Int, val kind: DeviceKind = DeviceKind.Tv, val others: List<String> = emptyList())
 
 // puts this device on the wi-fi under a service type until close is called
 class LinkAdvert(context: Context, type: String, name: String, port: Int, attributes: Map<String, String>) {
@@ -159,13 +170,14 @@ fun discoverPeers(context: Context, type: String): Flow<List<LinkPeer>> = callba
                 }
 
                 override fun onServiceResolved(info: NsdServiceInfo) {
-                    val host = hostOf(info)
                     val attrs = info.attributes.orEmpty()
+                    val hosts = nearestFirst(hostsOf(info) + attrs[LinkWire.AttrAddresses]?.toString(Charsets.UTF_8).orEmpty().split(','))
+                    val host = hosts.firstOrNull()
                     val id = attrs[LinkWire.AttrId]?.toString(Charsets.UTF_8)
                     if (host != null && id != null) {
                         val name = attrs[LinkWire.AttrName]?.toString(Charsets.UTF_8) ?: info.serviceName
                         val kind = DeviceKind.fromWire(attrs[LinkWire.AttrKind]?.toString(Charsets.UTF_8), DeviceKind.Tv)
-                        found[info.serviceName] = LinkPeer(id, name, host, info.port, kind)
+                        found[info.serviceName] = LinkPeer(id, name, host, info.port, kind, hosts.drop(1))
                         publish()
                     }
                     resolving.set(false)
@@ -199,7 +211,9 @@ fun discoverPeers(context: Context, type: String): Flow<List<LinkPeer>> = callba
     awaitClose { if (started) runCatching { nsd.stopServiceDiscovery(listener) } }
 }
 
-internal fun hostOf(info: NsdServiceInfo): String? {
+internal fun hostOf(info: NsdServiceInfo): String? = nearestFirst(hostsOf(info)).firstOrNull()
+
+private fun hostsOf(info: NsdServiceInfo): List<String> {
     val candidates = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
         info.hostAddresses
     } else {
@@ -207,9 +221,32 @@ internal fun hostOf(info: NsdServiceInfo): String? {
         listOfNotNull(info.host)
     }
     val lanOnly = candidates.filter { LanHttpClient.isPrivateLanAddress(it) }
-    val address = lanOnly.firstOrNull { it is java.net.Inet4Address } ?: lanOnly.firstOrNull()
-    return address?.hostAddress?.substringBefore('%')
+    return lanOnly.sortedBy { it !is java.net.Inet4Address }.mapNotNull { it.hostAddress?.substringBefore('%') }
 }
+
+private val PlainAddress = Regex("""\d{1,3}(\.\d{1,3}){3}""")
+
+internal fun nearestFirst(hosts: List<String>): List<String> {
+    val mine = runCatching {
+        java.net.NetworkInterface.getNetworkInterfaces().asSequence().filter { it.isUp && !it.isLoopback }
+            .flatMap { it.interfaceAddresses.asSequence() }.filter { it.address is java.net.Inet4Address }
+            .map { it.address.address to it.networkPrefixLength.toInt() }.toList()
+    }.getOrDefault(emptyList())
+    return hosts.map { it.trim() }.filter { it.contains(':') || PlainAddress.matches(it) }.distinct().sortedBy { host ->
+        val address = if (host.contains(':')) null else runCatching { java.net.InetAddress.getByName(host).address }.getOrNull()
+        when {
+            address == null -> 2
+            mine.any { (own, length) -> sameNetwork(own, address, length) } -> 0
+            else -> 1
+        }
+    }
+}
+
+internal fun sameNetwork(one: ByteArray, other: ByteArray, length: Int): Boolean =
+    one.size == other.size && length in 1..one.size * 8 && (0 until length).all { bit ->
+        val shift = 7 - bit % 8
+        (one[bit / 8].toInt() shr shift and 1) == (other[bit / 8].toInt() shr shift and 1)
+    }
 
 // a tv runs the big-screen app and the phone side of the link never starts there
 fun Context.isTelevision(): Boolean {

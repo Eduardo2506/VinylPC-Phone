@@ -12,6 +12,7 @@ import com.mochyy.mochymusic.db.MusicDatabase
 import com.mochyy.mochymusic.db.MusicDatabaseVersion
 import com.mochyy.mochymusic.db.entities.PlaylistEntity
 import com.mochyy.mochymusic.di.ApplicationScope
+import com.mochyy.mochymusic.importer.ImportMatches
 import com.mochyy.mochymusic.importer.ImportedSongs
 import com.mochyy.mochymusic.link.DeviceKind
 import com.mochyy.mochymusic.link.LinkAdvert
@@ -43,6 +44,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import timber.log.Timber
 import java.io.File
@@ -157,9 +159,19 @@ class PhoneLinkHost @Inject constructor(
         prefs,
         { database.openHelper.writableDatabase },
         ImportedSongs::isPlaceholder,
+        ::importedFrom,
         { PlaylistEntity.generatePlaylistId() },
         { internalDatabase.invalidationTracker.refreshVersionsAsync() },
     )
+    private fun importedFrom(): Map<String, JSONArray> =
+        runCatching { ImportMatches.get(context).bySong() }.getOrDefault(emptyMap()).mapValues { (_, matches) ->
+            JSONArray().apply {
+                matches.forEach { match ->
+                    put(JSONObject().put("title", match.title).put("artist", match.artist).apply { match.durationMs?.let { put("ms", it) } })
+                }
+            }
+        }
+
     private val verifier = LinkAuth.Verifier()
     private val control = LinkControlRoutes(context)
     private val peers = PhonePeers(context, this, scope)
@@ -319,7 +331,8 @@ class PhoneLinkHost @Inject constructor(
                 .put("port", port)
                 .put("pub", LinkAuth.publicText(keyPair))
                 .put("protocol", LinkWire.ProtocolVersion)
-            LinkWire.postJson("${LinkWire.baseUrl(peer.host, peer.port)}/pair", null, body.toString()).use { response ->
+            val address = LinkWire.answering(peer) ?: throw PairException(PairException.Reason.Failed)
+            LinkWire.postJson("${LinkWire.baseUrl(address, peer.port)}/pair", null, body.toString()).use { response ->
                 val text = response.body.string()
                 when {
                     response.code == 200 -> Unit
@@ -344,7 +357,7 @@ class PhoneLinkHost @Inject constructor(
                     kind = kind,
                     pairedAt = now,
                     lastSeenAt = now,
-                    host = if (kind.isTv) null else peer.host,
+                    host = if (kind.isTv) null else address,
                     port = if (kind.isTv) 0 else reply.optInt("port", LinkWire.PhonePort),
                 )
                 change { list -> list.filterNot { it.id == id } + paired }
@@ -408,7 +421,12 @@ class PhoneLinkHost @Inject constructor(
         forget(id)
         if (live != null && !live.kind.isTv) {
             scope.launch(Dispatchers.IO) {
-                runCatching { LinkWire.postJson("${LinkWire.baseUrl(live.host, live.port)}/unlink", credentials(live), "{}").close() }
+                repeat(GoodbyeTries) {
+                    if (_devices.value.any { it.id == id }) return@launch
+                    val heard = runCatching { LinkWire.postJson("${LinkWire.baseUrl(live.host, live.port)}/unlink", credentials(live), "{}").close() }.isSuccess
+                    if (heard) return@launch
+                    delay(GoodbyeRestMs)
+                }
             }
         }
     }
@@ -629,6 +647,8 @@ class PhoneLinkHost @Inject constructor(
 
     companion object {
         private const val StayKey = "stay_reachable"
+        private const val GoodbyeTries = 6
+        private const val GoodbyeRestMs = 5_000L
         private const val PlayerMenuKey = "player_menu"
         private const val NotifyKey = "notify_sync"
 

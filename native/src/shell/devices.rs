@@ -558,7 +558,11 @@ fn render_detail<'a>(shell: &mut Shell, ui: &mut Ui, dev_id: &str) -> El<'a> {
         (true, None) => "Live on Wi-Fi".into(),
         (false, _) => "Offline".into(),
     };
-    let sync_line = dev.sync.as_ref().and_then(|s| s.message.clone().or_else(|| Some(format!("Sync: {}", s.phase))));
+    let sync_line = dev.sync.as_ref().and_then(|s| s.message.clone().or_else(|| Some(match s.phase.as_str() {
+        "syncing" => "Syncing…".to_string(),
+        "failed" => "Sync failed".to_string(),
+        _ => "In sync".to_string(),
+    })));
 
     let unlink_block = if shell.settings_ui.devices.confirm_unlink.as_deref() == Some(dev.id.as_str()) {
         row()
@@ -597,7 +601,7 @@ fn render_detail<'a>(shell: &mut Shell, ui: &mut Ui, dev_id: &str) -> El<'a> {
                 .child(action_pill(ui, id("devd-sync"), "Sync library", false, false))
                 .child(action_pill(ui, id("devd-sync-profile"), "Sync profile", false, false)),
         )
-        .child_opt(sync_line.map(|s| text(s, font(12.0, TEXT_SECONDARY)).margin(0.0, 0.0, 10.0, 6.0)))
+        .child_opt(sync_line.map(|s| text(crate::i18n::tr(s.into()), font(12.0, TEXT_SECONDARY)).margin(0.0, 0.0, 10.0, 6.0)))
         .child(section_title("Permissions"))
         .child(card_group().child(r_rc).child(row_divider()).child(r_ac).child(row_divider()).child(r_ml).child(row_divider()).child(r_sl))
         .child(section_title("Danger zone"))

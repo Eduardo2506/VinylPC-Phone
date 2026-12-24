@@ -2413,7 +2413,7 @@ async fn run_import(links: &Links, library: &Library, lists: Vec<ImportList>, ru
             list.saved_as = library.same_playlist(&list.name, &songs).await;
         }
         let saved = if list.liked {
-            library.like_all(songs).await
+            library.like_all(songs.into_iter().zip(list.tracks.iter().map(|t| t.added_at)).collect()).await
         } else {
             let id = list.saved_as.clone().unwrap_or_else(vinyl_core::library::new_playlist_id);
             let ready = match list.saved_as {

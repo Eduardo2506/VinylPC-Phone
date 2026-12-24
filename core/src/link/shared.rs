@@ -1,4 +1,4 @@
-use crate::import::{later::is_waiting, matcher::normalize};
+use crate::import::{later::{is_waiting, origin}, matcher::normalize};
 use crate::youtube::models::{AlbumRef, ArtistRef, SongItem};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -47,6 +47,8 @@ pub struct Side {
     pub waiting: HashSet<String>,
     pub device: String,
     pub files: bool,
+    pub dated: bool,
+    pub came: Vec<(String, String)>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -65,11 +67,12 @@ pub struct Work {
     pub drops: Vec<(String, Vec<String>)>,
     pub likes: Vec<(String, i64)>,
     pub unlikes: Vec<String>,
+    pub dates: Vec<(String, i64)>,
 }
 
 impl Work {
     pub fn is_empty(&self) -> bool {
-        self.lists.is_empty() && self.drops.is_empty() && self.likes.is_empty() && self.unlikes.is_empty()
+        self.lists.is_empty() && self.drops.is_empty() && self.likes.is_empty() && self.unlikes.is_empty() && self.dates.is_empty()
     }
 }
 
@@ -101,7 +104,7 @@ impl Side {
     pub fn from_phone(answer: &Value, device: &str) -> Option<Self> {
         let word = |v: &Value, name: &str| v.get(name).and_then(Value::as_str).unwrap_or_default().to_string();
         let words = |v: &Value, name: &str| v.get(name).and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect::<Vec<_>>();
-        let mut side = Side { mark: answer.get("mark")?.as_str()?.to_string(), apart: words(answer, "apart").into_iter().collect(), device: device.to_string(), ..Side::default() };
+        let mut side = Side { mark: answer.get("mark")?.as_str()?.to_string(), apart: words(answer, "apart").into_iter().collect(), device: device.to_string(), dated: answer.get("dated").and_then(Value::as_bool) == Some(true), ..Side::default() };
         for song in answer.get("songs")?.as_array()? {
             let id = word(song, "id");
             if id.is_empty() {
@@ -109,6 +112,9 @@ impl Side {
             }
             if song.get("waiting").and_then(Value::as_bool) == Some(true) {
                 side.waiting.insert(id.clone());
+            }
+            for from in song.get("from").and_then(Value::as_array).into_iter().flatten() {
+                side.came.push((origin(&word(from, "title"), &word(from, "artist"), from.get("ms").and_then(Value::as_i64)), id.clone()));
             }
             let artists = song.get("artists").and_then(Value::as_array).into_iter().flatten();
             let album = word(song, "album");
@@ -134,7 +140,7 @@ impl Side {
             side.lists.push(List { id: word(list, "id"), name: word(list, "name"), created_at: list.get("createdAt").and_then(Value::as_i64).map_or(0, super::snapshot::phone_to_utc), songs: words(list, "songs") });
         }
         for like in answer.get("likes")?.as_array()? {
-            side.likes.push((word(like, "id"), like.get("at").and_then(Value::as_i64).map_or(0, super::snapshot::phone_to_utc)));
+            side.likes.push((word(like, "id"), like.get("at").and_then(Value::as_i64).filter(|at| *at > 0).map_or(0, super::snapshot::phone_to_utc)));
         }
         Some(side)
     }
@@ -165,6 +171,7 @@ pub fn body(work: &Work) -> Value {
         "drops": work.drops.iter().map(|(id, was)| json!({ "id": id, "was": was })).collect::<Vec<_>>(),
         "likes": work.likes.iter().map(|(id, at)| json!({ "id": id, "at": super::snapshot::utc_to_phone(*at) })).collect::<Vec<_>>(),
         "unlikes": work.unlikes,
+        "dates": work.dates.iter().map(|(id, at)| json!({ "id": id, "at": super::snapshot::utc_to_phone(*at) })).collect::<Vec<_>>(),
     })
 }
 
@@ -185,6 +192,82 @@ fn twins(a: &SongItem, b: &SongItem) -> bool {
     let names = |s: &SongItem| s.artists.iter().flat_map(|a| a.name.split([',', '&']).map(normalize).collect::<Vec<_>>()).filter(|n| !n.is_empty()).collect::<HashSet<_>>();
     let (left, right) = (names(a), names(b));
     if left.is_empty() || right.is_empty() { near == Some(true) } else { !left.is_disjoint(&right) }
+}
+
+pub fn agreed(ours: i64, theirs: i64) -> i64 {
+    let shifted = (ours - super::snapshot::utc_to_phone(theirs)).abs() < 1000 && (ours - theirs).abs() >= 1000;
+    match (ours > 0, theirs > 0) {
+        (true, true) if shifted => theirs,
+        (true, true) => ours.min(theirs),
+        (true, false) => ours,
+        _ => theirs,
+    }
+}
+
+fn by_origin(side: &Side) -> HashMap<&str, Vec<&str>> {
+    let used: HashSet<&str> = side.ids().into_iter().filter(|id| side.knows(id)).collect();
+    let mut out: HashMap<&str, Vec<&str>> = HashMap::new();
+    let waiting = used.iter().filter(|id| is_waiting(id)).map(|id| (*id, *id));
+    for (from, id) in side.came.iter().map(|(from, id)| (from.as_str(), id.as_str())).filter(|(_, id)| used.contains(id)).chain(waiting) {
+        let all = out.entry(from).or_default();
+        if !all.contains(&id) {
+            all.push(id);
+        }
+    }
+    out
+}
+
+fn tidied(side: &Side, instead: &HashMap<String, String>) -> Work {
+    let mut work = Work::default();
+    for list in side.lists.iter().filter(|l| l.songs.iter().any(|id| instead.contains_key(id))) {
+        let mut songs: Vec<String> = Vec::new();
+        for id in &list.songs {
+            match instead.get(id) {
+                Some(better) if list.songs.contains(better) || songs.contains(better) => {}
+                Some(better) => songs.push(better.clone()),
+                None => songs.push(id.clone()),
+            }
+        }
+        work.lists.push(Change { id: list.id.clone(), name: list.name.clone(), created_at: list.created_at, was: Some(list.songs.clone()), songs });
+    }
+    let mut liked: HashSet<&str> = side.likes.iter().map(|(id, _)| id.as_str()).collect();
+    for (id, at) in &side.likes {
+        if let Some(better) = instead.get(id) {
+            work.unlikes.push(id.clone());
+            if liked.insert(better) {
+                work.likes.push((better.clone(), *at));
+            }
+        }
+    }
+    work
+}
+
+fn tidy(here: &Side, there: &Side) -> (Work, Work) {
+    let (ours, theirs) = (by_origin(here), by_origin(there));
+    let owners = |all: &HashMap<&str, Vec<&str>>| {
+        let mut out: HashMap<String, HashSet<String>> = HashMap::new();
+        for (from, ids) in all {
+            for id in ids {
+                out.entry(id.to_string()).or_default().insert(from.to_string());
+            }
+        }
+        out
+    };
+    let (own_here, own_there) = (owners(&ours), owners(&theirs));
+    let free = |owned: &HashMap<String, HashSet<String>>, id: &str, from: &str| owned.get(id).is_none_or(|all| all.iter().all(|one| one == from));
+    let (used_here, used_there): (HashSet<&str>, HashSet<&str>) = (here.ids().into_iter().collect(), there.ids().into_iter().collect());
+    let (mut fix_here, mut fix_there) = (HashMap::new(), HashMap::new());
+    for (from, mine) in &ours {
+        let (Some(a), Some(others)) = (mine.first(), theirs.get(from)) else { continue };
+        let b = if others.contains(a) { a } else { &others[0] };
+        for id in others.iter().filter(|id| *id != a && used_here.contains(*id) && free(&own_here, id, from)) {
+            fix_here.insert(id.to_string(), a.to_string());
+        }
+        for id in others.iter().chain([a]).filter(|id| *id != b && used_there.contains(*id) && free(&own_there, id, from)) {
+            fix_there.insert(id.to_string(), b.to_string());
+        }
+    }
+    (tidied(here, &fix_here), tidied(there, &fix_there))
 }
 
 fn match_songs(base: &mut Shared, here: &Side, there: &Side) {
@@ -210,6 +293,19 @@ fn match_songs(base: &mut Shared, here: &Side, there: &Side) {
         }
     }
     let known: HashSet<&str> = base.lists.iter().flat_map(|l| l.songs.iter()).chain(&base.likes).map(String::as_str).collect();
+    let ours = by_origin(here);
+    let mut from: HashMap<&str, Vec<&str>> = HashMap::new();
+    for (origin, ids) in by_origin(there) {
+        ids.into_iter().for_each(|id| from.entry(id).or_default().push(origin));
+    }
+    open.retain(|id| {
+        let found = from.get(id).into_iter().flatten().filter_map(|origin| ours.get(origin)).flatten().find(|a| !taken.contains(**a));
+        if let Some(found) = found {
+            taken.insert(found.to_string());
+            same.insert(id.to_string(), found.to_string());
+        }
+        found.is_none()
+    });
     for id in open {
         let song = &there.songs[id];
         let found = titled.get(&plain_title(&song.title)).into_iter().flatten().find(|a| !taken.contains(**a) && twins(&here.songs[**a], song));
@@ -367,6 +463,12 @@ impl Desk<'_> {
 }
 
 pub fn plan(mut base: Shared, here: &Side, there: &Side, now: i64) -> Plan {
+    if !base.begun {
+        let (ours, theirs) = tidy(here, there);
+        if !ours.is_empty() || !theirs.is_empty() {
+            return Plan { next: base, here: ours, there: theirs };
+        }
+    }
     match_songs(&mut base, here, there);
     let same = base.same.clone();
     let back = same.iter().map(|(theirs, ours)| (ours.clone(), theirs.clone())).collect();
@@ -471,6 +573,19 @@ fn likes(desk: &mut Desk, base: &Shared) {
     let name = |id: &String| back.get(id).cloned().unwrap_or_else(|| id.clone());
     last.there.likes = ours.iter().filter(|(id, _)| !t.contains(id) && stays(id)).map(|(id, when)| (name(id), at(*when))).collect();
     last.there.unlikes = theirs.iter().map(|(id, _)| id).filter(|id| !stays(id)).map(name).collect();
+    if desk.there.dated {
+        let held: HashMap<&String, i64> = theirs.iter().map(|(id, at)| (id, *at)).collect();
+        for (id, mine) in ours.iter().filter(|(id, _)| stays(id)) {
+            let Some(other) = held.get(id) else { continue };
+            let best = agreed(*mine, *other);
+            if best != *mine {
+                last.here.dates.push((id.clone(), best));
+            }
+            if best != *other {
+                last.there.dates.push((name(id), best));
+            }
+        }
+    }
     last.next.likes = kept;
 }
 
@@ -519,6 +634,9 @@ mod tests {
         side.lists.retain(|l| !work.drops.iter().any(|(id, _)| *id == l.id));
         side.likes.retain(|(id, _)| !work.unlikes.contains(id));
         side.likes.extend(work.likes.clone());
+        for (id, at) in &work.dates {
+            side.likes.iter_mut().find(|(liked, _)| liked == id).unwrap().1 = *at;
+        }
     }
 
     fn round(base: &mut Shared, here: &mut Side, there: &mut Side) -> bool {
@@ -682,6 +800,69 @@ mod tests {
         here.files = true;
         settle(&mut base, &mut here, &mut there);
         assert_eq!((songs(&here, "Cositas"), songs(&there, "Cositas")), ("a pcmio".into(), "a pcmio".into()));
+    }
+
+    fn order(side: &Side) -> Vec<String> {
+        let mut all = side.likes.clone();
+        all.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        all.into_iter().map(|(id, _)| id).collect()
+    }
+
+    #[test]
+    fn likes_end_up_in_the_same_order() {
+        let day = 86_400_000;
+        let (mut here, mut there) = (side(&[], "a b c mine"), side(&[], "a b c yours"));
+        there.dated = true;
+        here.likes = vec![("a".into(), 900 * day), ("b".into(), 900 * day - 1), ("c".into(), 300 * day), ("mine".into(), 500 * day)];
+        there.likes = vec![("a".into(), 100 * day), ("b".into(), 200 * day), ("c".into(), 0), ("yours".into(), 400 * day)];
+        let mut base = Shared::default();
+        settle(&mut base, &mut here, &mut there);
+        assert_eq!(order(&here), v("mine yours c b a"));
+        assert_eq!(order(&here), order(&there));
+        there.dated = false;
+        there.likes[0].1 = 50 * day;
+        assert!(round(&mut base, &mut here, &mut there));
+    }
+
+    #[test]
+    fn a_date_kept_on_the_wrong_clock_is_put_right() {
+        let real = 1_778_519_642_000;
+        let wrong = super::super::snapshot::utc_to_phone(real);
+        assert_eq!(agreed(wrong, real), real);
+        assert_eq!(agreed(real - 5_000, real), real - 5_000);
+        assert_eq!((agreed(0, real), agreed(real, 0)), (real, real));
+    }
+
+    #[test]
+    fn a_song_found_twice_is_liked_once() {
+        let mut here = side(&[("1", "Cositas", "pc x cel")], "pc cel x");
+        let mut there = side(&[("9", "Cositas", "cel x pc")], "cel pc x");
+        for side in [&mut here, &mut there] {
+            side.songs.insert("pc".into(), song("pc", "JPN", "Alvaro Diaz", 287));
+            side.songs.insert("cel".into(), song("cel", "JPN (Official Audio)", "Otro canal", 287));
+        }
+        here.came = vec![("import:1".into(), "pc".into())];
+        there.came = vec![("import:1".into(), "cel".into())];
+        let mut base = Shared::default();
+        assert!(!round(&mut base, &mut here, &mut there) && !base.begun);
+        settle(&mut base, &mut here, &mut there);
+        let set = |s: &Side| s.likes.iter().map(|(id, _)| id.clone()).collect::<HashSet<_>>();
+        assert_eq!((set(&here), set(&there)), (v("pc x").into_iter().collect(), v("cel x").into_iter().collect()));
+        assert_eq!((songs(&here, "Cositas"), songs(&there, "Cositas")), ("pc x".into(), "cel x".into()));
+        there.likes.retain(|(id, _)| id != "cel");
+        settle(&mut base, &mut here, &mut there);
+        assert_eq!(set(&here), v("x").into_iter().collect());
+    }
+
+    #[test]
+    fn two_songs_of_their_own_are_not_mixed_up() {
+        let mut here = side(&[], "a b");
+        let mut there = side(&[], "a b");
+        here.came = vec![("import:1".into(), "a".into()), ("import:2".into(), "b".into())];
+        there.came = vec![("import:1".into(), "b".into()), ("import:2".into(), "a".into())];
+        let mut base = Shared::default();
+        settle(&mut base, &mut here, &mut there);
+        assert_eq!((here.likes.len(), there.likes.len()), (2, 2));
     }
 
     #[test]

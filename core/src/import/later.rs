@@ -25,7 +25,16 @@ pub fn is_waiting(id: &str) -> bool {
 }
 
 fn waiting_id(track: &ImportTrack) -> String {
-    let key = format!("{}|{}|{}", matcher::normalize(&track.title), matcher::normalize(&track.artist), track.duration_ms.unwrap_or(0) / 5000);
+    origin(&track.title, &track.artist, track.duration_ms)
+}
+
+pub fn found_in(folder: &Path) -> Vec<(String, String)> {
+    let known: Known = std::fs::read(folder.join(FILE)).ok().and_then(|raw| serde_json::from_slice(&raw).ok()).unwrap_or_default();
+    known.links.into_iter().map(|(origin, song)| (origin, song.id)).collect()
+}
+
+pub fn origin(title: &str, artist: &str, duration_ms: Option<i64>) -> String {
+    let key = format!("{}|{}|{}", matcher::normalize(title), matcher::normalize(artist), duration_ms.unwrap_or(0) / 5000);
     let hash = ring::digest::digest(&ring::digest::SHA256, key.as_bytes());
     let short: String = hash.as_ref()[..12].iter().map(|b| format!("{b:02x}")).collect();
     format!("{PREFIX}{short}")

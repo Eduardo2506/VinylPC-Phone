@@ -25,6 +25,7 @@ pub fn parse(bytes: &[u8], fallback_name: &str) -> Result<Vec<ImportList>, Strin
     let duration_ms_at = spotify_column(12).or_else(|| column(&["duration (ms)", "duration ms", "track duration (ms)"]));
     let duration_at = column(&["duration", "length", "time", "duración"]);
     let isrc_at = spotify_column(16).or_else(|| column(&["isrc", "track isrc"]));
+    let added_at = spotify_column(18).or_else(|| column(&["added at", "added_at", "date added"]));
     let video_at = column(&["video id", "youtube id", "videoid"]);
 
     let mut lists: Vec<ImportList> = Vec::new();
@@ -62,6 +63,7 @@ pub fn parse(bytes: &[u8], fallback_name: &str) -> Result<Vec<ImportList>, Strin
             isrc: cell(isrc_at).map(str::to_string),
             song,
             cover: None,
+            added_at: cell(added_at).and_then(|at| chrono::DateTime::parse_from_rfc3339(at).ok()).map(|at| at.timestamp_millis()),
         };
         let liked = liked || (cell(playlist_at).is_none() && is_liked_name(fallback_name));
         let name = if liked { LIKED_NAME } else { cell(playlist_at).unwrap_or(fallback_name) };

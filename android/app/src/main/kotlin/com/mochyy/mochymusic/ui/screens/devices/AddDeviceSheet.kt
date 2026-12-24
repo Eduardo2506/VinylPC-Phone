@@ -61,6 +61,7 @@ import com.mochyy.mochymusic.link.LinkPeer
 import com.mochyy.mochymusic.link.LinkWire
 import com.mochyy.mochymusic.link.PairingCode
 import com.mochyy.mochymusic.link.discoverPeers
+import com.mochyy.mochymusic.link.phone.PhoneLinkHost
 import com.mochyy.mochymusic.ui.component.PopupSheetHandle
 import com.mochyy.mochymusic.ui.component.PopupSheetState
 import com.mochyy.mochymusic.ui.component.TopToaster
@@ -86,10 +87,11 @@ private fun ColumnScope.AddDeviceContent(link: DevicesLink, sheets: PopupSheetSt
     val context = LocalContext.current
     val code by link.pairing.code.collectAsState()
     val devices by link.host.devices.collectAsState()
+    val live by link.host.live.collectAsState()
     // devices only show up here while their own pairing screen is open, so the list is live
     val nearby by remember { discoverPeers(context, LinkWire.PairServiceType) }.collectAsState(initial = emptyList())
     val myId = remember { LinkIdentity.id(context) }
-    val detected = nearby.filter { peer -> peer.id != myId && devices.none { it.id == peer.id } }
+    val detected = nearby.filter { peer -> peer.id != myId && (devices.none { it.id == peer.id } || live[peer.id]?.takeIf { System.currentTimeMillis() - it.seenAt < PhoneLinkHost.LiveForMs } == null) }
     val attempt = remember { PairAttempt(link.host) }
     val scope = rememberCoroutineScope()
 

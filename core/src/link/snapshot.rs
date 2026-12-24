@@ -125,7 +125,7 @@ pub fn read(path: &Path, device_id: &str, events_since: i64) -> rusqlite::Result
             source: phone_only.then(|| format!("link:{}", device_id)),
         };
         if liked.unwrap_or(0) != 0 {
-            remote.liked.push((id.clone(), liked_date.unwrap_or(0)));
+            remote.liked.push((id.clone(), liked_date.filter(|at| *at > 0).map_or(0, phone_to_utc)));
         }
         remote.known.insert(id.clone());
         remote.songs.insert(id, song);
@@ -286,7 +286,7 @@ pub fn changes_body(entries: &[JournalEntry], songs: &[(SongItem, Option<i64>)],
             "albumName": song.album.as_ref().map(|a| a.name.clone()),
             "explicit": song.explicit as i64,
             "liked": liked_at.is_some() as i64,
-            "likedDate": liked_at,
+            "likedDate": liked_at.map(|at| if phone_clock { utc_to_phone(at) } else { at }),
             "totalPlayTime": 0,
         }));
         for (position, artist) in song.artists.iter().enumerate() {
@@ -461,7 +461,7 @@ mod tests {
         .unwrap();
         drop(db);
         let remote = read(&path, "dev", 0).unwrap();
-        assert_eq!(remote.liked, vec![("yt1".to_string(), 1000)]);
+        assert_eq!(remote.liked, vec![("yt1".to_string(), phone_to_utc(1000))]);
         assert_eq!(remote.songs["yt1"].artists[0].id.as_deref(), Some("UCa"));
         assert_eq!(remote.songs["LOCAL_9"].source.as_deref(), Some("link:dev"));
         assert_eq!(remote.songs["LOCAL_9"].thumbnail, "link-art:dev:LOCAL_9");

@@ -17,6 +17,7 @@ pub struct ImportTrack {
     pub isrc: Option<String>,
     pub song: Option<SongItem>,
     pub cover: Option<String>,
+    pub added_at: Option<i64>,
 }
 
 impl ImportTrack {

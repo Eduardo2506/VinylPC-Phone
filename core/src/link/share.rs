@@ -127,11 +127,12 @@ impl LinkHub {
 
     async fn share_side(&self, live: &LiveDevice, mut there: Side) -> Result<(), String> {
         let base = self.shared.lock().await.get(&live.id).cloned().unwrap_or_default();
-        if !base.begun {
+        if !base.begun && !self.shared.lock().await.contains_key(&live.id) {
             self.library.keep_copy("Library.antes-de-compartir.json").await?;
         }
         let mut here = self.library.shared_side().await;
         here.files &= self.store.read().await.devices.iter().any(|d| d.id == live.id && d.stream_local);
+        here.came = crate::import::later::found_in(&self.library.data_dir());
         there.files = live.stream != Some(false);
         let made = plan(base.clone(), &here, &there, now_ms());
         let mut next = made.next;
@@ -250,6 +251,26 @@ mod tests {
             assert_eq!(library.shared_side().await.lists.len(), before.lists.len());
             assert!(phone.one("SELECT name AS v FROM playlist WHERE id LIKE 'pc:%'").await.is_empty());
         }
+
+        let origins = crate::import::later::origin("Canción", "Uno, Dos", Some(200_000));
+        std::fs::write(folder.join("ImportLinks.json"), json!({ "links": { origins: song("pcv", "Canción") } }).to_string()).unwrap();
+        let answer: Value = phone.1.post(format!("{}/from", phone.0)).body(json!({ "celv": [{ "title": "Canción", "artist": "Uno, Dos", "ms": 200_000 }] }).to_string()).send().await.unwrap().json().await.unwrap();
+        assert!(answer.get("error").is_none());
+        phone.run("INSERT INTO song (id, title, duration, liked, likedDate, totalPlayTime) VALUES ('celv', 'Uno - Canción (Official Video)', 230, 1, 1700000000000, 0)").await;
+        library.like_all(vec![(song("pcv", "Canción"), None)]).await.unwrap();
+        let real = super::super::snapshot::phone_to_utc(1_700_000_000_000);
+        until("misma fecha para la misma canción", async || library.shared_side().await.likes.iter().any(|(id, at)| id == "pcv" && *at == real)).await;
+        tokio::time::sleep(Duration::from_secs(3)).await;
+        let ours: Vec<String> = library.shared_side().await.likes.into_iter().map(|(id, _)| id).collect();
+        let theirs = phone.one("SELECT id AS v FROM song WHERE liked = 1 ORDER BY likedDate DESC, id").await;
+        assert_eq!(ours.len(), theirs.len());
+        let dates: HashMap<String, i64> = library.shared_side().await.likes.into_iter().collect();
+        let near = |a: &str, b: &str| dates[a] >= dates[b];
+        let same = hub.shared.lock().await["android"].same.clone();
+        let theirs: Vec<String> = theirs.into_iter().map(|id| same.get(&id).cloned().unwrap_or(id)).collect();
+        assert!(theirs.windows(2).all(|w| near(&w[0], &w[1])));
+        assert!(phone.one("SELECT id AS v FROM song WHERE id = 'pcv' AND liked = 1").await.is_empty());
+        println!("mismo orden: {} Me gusta", ours.len());
 
         phone.run("INSERT INTO song (id, title, duration, liked, totalPlayTime, isLocal) VALUES ('LOCAL_suyo', 'Suyo', 9, 0, 0, 1);;INSERT INTO playlist (id, name, bookmarkedAt, isEditable) VALUES ('LParch', 'Archivos', 1, 1);;INSERT INTO playlist_song_map (playlistId, songId, position) VALUES ('LParch', 'LOCAL_suyo', 0)").await;
         let find = async |name: &str| library.shared_side().await.lists.into_iter().find(|l| l.name == name);

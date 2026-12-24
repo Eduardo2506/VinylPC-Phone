@@ -26,7 +26,7 @@ pub fn step(line: &str) -> Option<Step> {
         "list" => {
             let items = said.get("items")?;
             let mut tracks = Vec::new();
-            gather(items, None, &mut tracks);
+            gather(items, None, None, &mut tracks);
             if tracks.is_empty() && items.as_array().is_some_and(|all| !all.is_empty()) {
                 return Some(Step::Lost(name));
             }
@@ -63,10 +63,16 @@ fn cover(track: &Value) -> Option<String> {
     text(widest, "/url").filter(|url| url.starts_with("https://"))
 }
 
-fn gather(value: &Value, around: Option<&str>, out: &mut Vec<ImportTrack>) {
+fn added(value: &Value) -> Option<i64> {
+    let said = first_text(value, &["/addedAt/isoString", "/addedAt"])?;
+    chrono::DateTime::parse_from_rfc3339(&said).ok().map(|at| at.timestamp_millis()).filter(|at| *at > 0)
+}
+
+fn gather(value: &Value, around: Option<&str>, since: Option<i64>, out: &mut Vec<ImportTrack>) {
+    let since = added(value).or(since);
     match value {
-        Value::Array(all) => all.iter().for_each(|v| gather(v, None, out)),
-        Value::Object(fields) if fields.contains_key("itemV2") => gather(&fields["itemV2"], None, out),
+        Value::Array(all) => all.iter().for_each(|v| gather(v, None, since, out)),
+        Value::Object(fields) if fields.contains_key("itemV2") => gather(&fields["itemV2"], None, since, out),
         Value::Object(fields) => {
             let uri = fields.get("uri").and_then(Value::as_str).or(around).unwrap_or_default();
             let kind = fields.get("__typename").and_then(Value::as_str).unwrap_or_default();
@@ -82,13 +88,14 @@ fn gather(value: &Value, around: Option<&str>, out: &mut Vec<ImportTrack>) {
                     album: first_text(value, &["/albumOfTrack/name", "/album/name", "/albumName"]),
                     duration_ms: length.iter().find_map(|path| value.pointer(path)?.as_i64()),
                     cover: cover(value),
+                    added_at: since,
                     ..ImportTrack::default()
                 });
                 return;
             }
             let wrapped = fields.get("_uri").and_then(Value::as_str);
             for (key, inner) in fields {
-                gather(inner, wrapped.filter(|_| key == "data"), out);
+                gather(inner, wrapped.filter(|_| key == "data"), since, out);
             }
         }
         _ => {}
@@ -115,6 +122,7 @@ mod tests {
         let track = &list.tracks[0];
         assert_eq!((track.title.as_str(), track.artist.as_str(), track.duration_ms), ("Lagrimita", "Feid, Alvaro Diaz", Some(206_000)));
         assert_eq!((track.album.as_deref(), track.cover.as_deref()), (Some("Disco"), Some("https://i.scdn.co/image/big")));
+        assert_eq!(track.added_at, Some(1_767_323_045_000));
     }
 
     #[test]

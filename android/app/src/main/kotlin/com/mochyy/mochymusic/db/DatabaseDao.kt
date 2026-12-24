@@ -179,7 +179,7 @@ interface DatabaseDao {
     fun likedSongsByRowIdAsc(): Flow<List<Song>>
 
     @Transaction
-    @Query("SELECT * FROM song WHERE liked ORDER BY likedDate")
+    @Query("SELECT * FROM song WHERE liked ORDER BY likedDate, id DESC")
     fun likedSongsByCreateDateAsc(): Flow<List<Song>>
 
     // bounded one-shot liked queries so home and recommender never pull every liked row into memory
