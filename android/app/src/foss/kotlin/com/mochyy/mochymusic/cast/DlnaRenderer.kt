@@ -347,7 +347,7 @@ private fun didl(media: RemoteMedia): String = buildString {
     append("<upnp:artist>").append(escape(media.artist)).append("</upnp:artist>")
     append("<dc:creator>").append(escape(media.artist)).append("</dc:creator>")
     media.album?.let { append("<upnp:album>").append(escape(it)).append("</upnp:album>") }
-    media.artworkUrl?.let { append("<upnp:albumArtURI dlna:profileID=\"JPEG_TN\">").append(escape(it)).append("</upnp:albumArtURI>") }
+    media.artworkUrl?.let { append("<upnp:albumArtURI dlna:profileID=\"").append(if (it.startsWith("http://")) "JPEG_SM" else "JPEG_TN").append("\">").append(escape(it)).append("</upnp:albumArtURI>") }
     append("<upnp:class>object.item.audioItem.musicTrack</upnp:class>")
     val features = media.dlnaFeatures.ifBlank { "*" }
     append("<res protocolInfo=\"http-get:*:").append(escape(media.mimeType)).append(':').append(escape(features)).append('"')

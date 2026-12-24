@@ -248,6 +248,9 @@ class CastConnectionHandler(
             }
         }
 
+        val artwork = metadata.thumbnailUrl?.resize(1080, 1080)
+        val cover = if (target is DlnaRenderer && artwork != null) mediaProxy.prepareCover(target.host, artwork) else null
+
         if (renderer !== target || currentMediaId != metadata.id) return
         lastLoadedViaProxy = proxied
         lastLoadedAsWav = asWav
@@ -258,7 +261,7 @@ class CastConnectionHandler(
             title = metadata.title,
             artist = metadata.artists.joinToString(", ") { it.name },
             album = metadata.album?.title,
-            artworkUrl = metadata.thumbnailUrl?.resize(1080, 1080),
+            artworkUrl = cover ?: artwork,
             durationMs = durationMs,
             contentLength = contentLength,
             dlnaFeatures = dlnaFeatures,
