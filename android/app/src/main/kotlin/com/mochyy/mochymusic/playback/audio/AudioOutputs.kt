@@ -107,7 +107,10 @@ class AudioOutputs(private val context: Context) {
     private var mixedDevice: AudioDeviceInfo? = null
 
     private val callback = object : AudioDeviceCallback() {
-        override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) = routeChanged()
+        override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
+            if (addedDevices.any { it.isSink && it.id != chosenId && kindOf(it.type) in PluggedIn }) chosenId = null
+            routeChanged()
+        }
 
         override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) {
             if (removedDevices.any { it.id == chosenId }) chosenId = null
@@ -128,6 +131,8 @@ class AudioOutputs(private val context: Context) {
         runCatching { audioManager.unregisterAudioDeviceCallback(callback) }
         clearMixer()
     }
+
+    val chosen: Int? get() = chosenId
 
     /** null goes back to wherever android would send it */
     fun select(id: Int?) {
@@ -222,6 +227,7 @@ class AudioOutputs(private val context: Context) {
 
     companion object {
         private const val Tag = "AudioOutputs"
+        private val PluggedIn = setOf(Kind.WIRED, Kind.USB, Kind.BLUETOOTH)
 
         val MediaAttributes: AudioAttributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_MEDIA)
