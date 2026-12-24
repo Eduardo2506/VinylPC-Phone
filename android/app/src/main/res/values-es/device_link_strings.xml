@@ -127,4 +127,7 @@
     <string name="accounts_failed">No se pudieron pasar. Revisa que Vinyl esté abierto y actualizado en %1$s.</string>
     <string name="share_vinyl">Compartir Vinyl</string>
     <string name="share_vinyl_words">Escucho música con Vinyl. Descárgala para tu celular o tu PC: %1$s</string>
+    <string name="cast_screen">Pantalla de Vinyl en el televisor</string>
+    <string name="cast_screen_on">Disco, portada y letra. Toca para enviar solo la música</string>
+    <string name="cast_screen_off">Solo la música. Toca para mostrar disco, portada y letra</string>
 </resources>

@@ -89,6 +89,7 @@ class CastMediaProxy(
     }
 
     private class Cover(val token: String, val jpeg: ByteArray)
+    private class Ahead(val key: String, val token: String, val file: Deferred<File?>)
 
     @Volatile private var serverSocket: ServerSocket? = null
     private var workers: ExecutorService? = null
@@ -98,7 +99,8 @@ class CastMediaProxy(
     private val work = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile private var converting: Job? = null
     private val aheadLock = Any()
-    private var ahead: Pair<String, Deferred<File?>>? = null
+    private var ahead: Ahead? = null
+    private val busy = HashSet<String>()
     private val fileLock = Any()
 
     val port: Int get() = serverSocket?.localPort ?: -1
@@ -210,13 +212,8 @@ class CastMediaProxy(
     }
 
     suspend fun prepareCover(receiverHost: String, artworkUrl: String): String? = withContext(Dispatchers.IO) {
-        val link = artworkUrl.toHttpUrlOrNull()?.takeIf { it.isHttps } ?: return@withContext null
         val localIp = localAddressFor(receiverHost) ?: return@withContext null
-        val picture = runCatching {
-            httpClient.newCall(Request.Builder().url(link).build()).execute().use { resp ->
-                if (!resp.isSuccessful || resp.body.contentLength() > MaxCoverBytes) null else resp.body.byteStream().use { it.readNBytesUpTo(MaxCoverBytes) }
-            }
-        }.getOrNull() ?: return@withContext null
+        val picture = picture(artworkUrl) ?: return@withContext null
         currentCoroutineContext().ensureActive()
         val jpeg = runCatching { CastCover.jpeg(picture) }.getOrNull() ?: return@withContext null
         serveCover(localIp, jpeg)
@@ -276,32 +273,100 @@ class CastMediaProxy(
         return wav.takeIf { it.awaitBegin(ConvertStartMs) }
     }
 
-    fun fetchAhead(url: String, headers: Map<String, String>, contentLength: Long) {
+    fun fetchAhead(url: String, headers: Map<String, String>, contentLength: Long) =
+        startAhead(url) { fetch(url, headers, it, contentLength) }
+
+    internal fun makeVideoAhead(id: String, url: String, headers: Map<String, String>, contentLength: Long, show: suspend () -> TvShow?) =
+        startAhead(videoKey(id)) { makeVideo(url, headers, it, contentLength, show) }
+
+    private fun startAhead(key: String, make: suspend (token: String) -> File?) {
         synchronized(aheadLock) {
-            if (ahead?.first == url) return
+            if (ahead?.key == key) return
             dropAhead()
-            ahead = url to work.async { runCatching { fetch(url, headers, generateToken(), contentLength) }.getOrNull() }
+            val token = generateToken()
+            synchronized(fileLock) { busy += token }
+            ahead = Ahead(key, token, work.async { runCatching { make(token) }.onFailure { Timber.w(it, "CastMediaProxy couldn't get the next song ready") }.getOrNull() })
         }
     }
 
-    private suspend fun fetched(url: String, headers: Map<String, String>, token: String, knownLength: Long): File? {
-        val ready = synchronized(aheadLock) {
-            val mine = ahead?.takeIf { it.first == url }?.second
-            if (mine != null) ahead = null else dropAhead()
-            mine
-        }
-        return ready?.await()?.takeIf { it.length() > 0L } ?: fetch(url, headers, token, knownLength)
+    private suspend fun takeAhead(key: String): File? {
+        val mine = synchronized(aheadLock) { ahead?.takeIf { it.key == key }?.also { ahead = null } ?: null.also { dropAhead() } } ?: return null
+        return mine.file.await()?.takeIf { it.length() > 0L }
     }
 
     private fun dropAhead() {
-        val old = ahead?.second ?: return
+        val old = ahead ?: return
         ahead = null
-        old.cancel()
-        work.launch { runCatching { old.await() }.getOrNull()?.delete() }
+        old.file.cancel()
+        work.launch {
+            old.file.join()
+            synchronized(fileLock) {
+                busy -= old.token
+                ownedFiles.removeAll { file -> (old.token in file.name).also { if (it) file.delete() } }
+            }
+        }
     }
 
-    private suspend fun downloadAndRemux(url: String, headers: Map<String, String>, token: String, knownLength: Long): File? {
-        val raw = fetched(url, headers, token, knownLength) ?: return null
+    private suspend fun fetched(url: String, headers: Map<String, String>, token: String, knownLength: Long): File? =
+        takeAhead(url) ?: fetch(url, headers, token, knownLength)
+
+    private fun videoKey(id: String) = "video:$id"
+
+    private suspend fun makeVideo(url: String, headers: Map<String, String>, token: String, contentLength: Long, show: suspend () -> TvShow?): File? = coroutineScope {
+        val pictures = async { show() }
+        val song = remuxed(fetch(url, headers, token, contentLength), token)
+        val ready = pictures.await()
+        if (song == null || ready == null) return@coroutineScope null
+        val video = File(cacheDir, "cast_play_$token.mp4")
+        trackFile(video)
+        try {
+            TvMovie.write(song, ready.still, ready.pictures, TvScreen.Width, TvScreen.Height, video) { ensureActive() }
+            video
+        } catch (t: Throwable) {
+            video.delete()
+            throw t
+        } finally {
+            song.delete()
+        }
+    }
+
+    internal suspend fun prepareVideo(
+        receiverHost: String,
+        id: String,
+        upstreamUrl: String,
+        headers: Map<String, String>,
+        contentLength: Long,
+        show: suspend () -> TvShow?,
+    ): ServedTrack? = withContext(Dispatchers.IO) {
+        converting?.cancel()
+        if (upstreamUrl.toHttpUrlOrNull()?.isHttps != true) return@withContext null
+        val localIp = localAddressFor(receiverHost) ?: return@withContext null
+        val listeningPort = ensureStarted()
+        val token = generateToken()
+        val video = takeAhead(videoKey(id)) ?: runCatching { makeVideo(upstreamUrl, headers, token, contentLength, show) }
+            .onFailure {
+                if (it is kotlinx.coroutines.CancellationException) throw it
+                Timber.w(it, "CastMediaProxy couldn't make the video")
+            }
+            .getOrNull() ?: return@withContext null
+        replaceEntry(Entry.LocalFile(token, "video/mp4", DefaultDlnaFeatures, video), keep = video)
+        ServedTrack("http://$localIp:$listeningPort/media/$token.mp4", "video/mp4", video.length(), DefaultDlnaFeatures)
+    }
+
+    internal suspend fun picture(url: String): ByteArray? = withContext(Dispatchers.IO) {
+        val link = url.toHttpUrlOrNull()?.takeIf { it.isHttps } ?: return@withContext null
+        runCatching {
+            httpClient.newCall(Request.Builder().url(link).build()).execute().use { resp ->
+                if (!resp.isSuccessful || resp.body.contentLength() > MaxCoverBytes) null else resp.body.byteStream().use { it.readNBytesUpTo(MaxCoverBytes) }
+            }
+        }.getOrNull()
+    }
+
+    private suspend fun downloadAndRemux(url: String, headers: Map<String, String>, token: String, knownLength: Long): File? =
+        remuxed(fetched(url, headers, token, knownLength), token)
+
+    private fun remuxed(raw: File?, token: String): File? {
+        if (raw == null) return null
         val remuxed = File(cacheDir, "cast_play_$token.m4a")
         trackFile(remuxed)
         val didRemux = runCatching { Fmp4Remuxer.remuxIfFragmented(raw, remuxed) }
@@ -680,12 +745,13 @@ class CastMediaProxy(
 
     private fun replaceEntry(entry: Entry, keep: File?, also: File? = null) {
         currentEntry = entry
-        val waiting = synchronized(aheadLock) { ahead != null }
+        val waiting = synchronized(aheadLock) { ahead?.token }
         synchronized(fileLock) {
+            busy.retainAll { it == waiting }
             val iter = ownedFiles.iterator()
             while (iter.hasNext()) {
                 val f = iter.next()
-                if (f != keep && f != also && !(waiting && f.name.startsWith("cast_raw_"))) {
+                if (f != keep && f != also && busy.none { it in f.name }) {
                     runCatching { f.delete() }
                     iter.remove()
                 }

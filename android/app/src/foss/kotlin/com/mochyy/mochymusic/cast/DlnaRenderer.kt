@@ -38,6 +38,7 @@ class DlnaRenderer(
     // a stop we asked for isn't the song ending
     @Volatile private var sawPlaying = false
     @Volatile private var stopping = false
+    @Volatile private var rejectGraceMs = RejectGraceMs
     @Volatile private var seekTargetMs = -1L
     @Volatile private var seekGuardUntil = 0L
     @Volatile private var sinkProtocols: List<String> = emptyList()
@@ -77,11 +78,14 @@ class DlnaRenderer(
     fun negotiateProfile(mimeType: String): Pair<String, String> =
         negotiateDlnaProfile(mimeType, sinkProtocols)
 
+    fun showsVideo(): Boolean = sinkProtocols.any { it.startsWith("http-get:*:video/mp4:", ignoreCase = true) }
+
     fun wavProfile(): Pair<String, String> =
         (wavTypeIn(sinkProtocols) ?: "audio/wav") to CastMediaProxy.DefaultDlnaFeatures
 
     override suspend fun load(media: RemoteMedia, startMs: Long) = withContext(Dispatchers.IO) {
         stopping = true
+        rejectGraceMs = if (media.isVideo) VideoRejectGraceMs else RejectGraceMs
         seekTargetMs = -1L
         seekGuardUntil = 0L
         runCatching { soap(avTransportUrl, AvTransport, "Stop", listOf("InstanceID" to "0")) }
@@ -209,7 +213,7 @@ class DlnaRenderer(
             // samsung tizen often reports stopped with ok or stays transitioning forever when it rejects a track
             val stalled = !sawPlaying && loadStartedAt > 0L && (
                 (transitioning && loadAgeMs >= LoadTimeoutMs) ||
-                    ((transport == "STOPPED" || transport == "NO_MEDIA_PRESENT") && loadAgeMs >= RejectGraceMs)
+                    ((transport == "STOPPED" || transport == "NO_MEDIA_PRESENT") && loadAgeMs >= rejectGraceMs)
                 )
             val errored = status.equals("ERROR_OCCURRED", ignoreCase = true) || stalled
             if (playing) sawPlaying = true
@@ -286,6 +290,7 @@ class DlnaRenderer(
         const val SeekLandedToleranceMs = 2500L
         const val LoadTimeoutMs = 20_000L
         const val RejectGraceMs = 4_000L
+        const val VideoRejectGraceMs = 9_000L
     }
 }
 
@@ -348,9 +353,10 @@ private fun didl(media: RemoteMedia): String = buildString {
     append("<dc:creator>").append(escape(media.artist)).append("</dc:creator>")
     media.album?.let { append("<upnp:album>").append(escape(it)).append("</upnp:album>") }
     media.artworkUrl?.let { append("<upnp:albumArtURI dlna:profileID=\"").append(if (it.startsWith("http://")) "JPEG_SM" else "JPEG_TN").append("\">").append(escape(it)).append("</upnp:albumArtURI>") }
-    append("<upnp:class>object.item.audioItem.musicTrack</upnp:class>")
+    append("<upnp:class>").append(if (media.isVideo) "object.item.videoItem" else "object.item.audioItem.musicTrack").append("</upnp:class>")
     val features = media.dlnaFeatures.ifBlank { "*" }
-    append("<res protocolInfo=\"http-get:*:").append(escape(media.mimeType)).append(':').append(escape(features)).append('"')
+    val look = if (media.isVideo) " resolution=\"${TvScreen.Width}x${TvScreen.Height}\"" else ""
+    append("<res").append(look).append(" protocolInfo=\"http-get:*:").append(escape(media.mimeType)).append(':').append(escape(features)).append('"')
     if (media.durationMs > 0) append(" duration=\"").append(clock(media.durationMs)).append(".000\"")
     if (media.contentLength > 0) append(" size=\"").append(media.contentLength).append('"')
     append('>').append(escape(media.url)).append("</res>")

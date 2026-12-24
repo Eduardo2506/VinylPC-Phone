@@ -135,4 +135,7 @@
     <string name="accounts_failed">Envoi impossible. Vérifiez que Vinyl est ouvert et à jour sur %1$s.</string>
     <string name="share_vinyl">Partager Vinyl</string>
     <string name="share_vinyl_words">J\'écoute de la musique avec Vinyl. Téléchargez-le pour votre téléphone ou votre ordinateur : %1$s</string>
+    <string name="cast_screen">Écran Vinyl sur la télé</string>
+    <string name="cast_screen_on">Disque, pochette et paroles. Touchez pour n\'envoyer que la musique</string>
+    <string name="cast_screen_off">Musique seule. Touchez pour afficher disque, pochette et paroles</string>
 </resources>

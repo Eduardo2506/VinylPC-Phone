@@ -457,6 +457,7 @@ val DiscordButton2TargetKey = stringPreferencesKey("discordPresenceButton2Target
 // the status comes down the moment the music pauses, instead of staying up frozen for ten minutes
 val DiscordClearOnPauseKey = booleanPreferencesKey("discordPresenceHidePaused")
 
+val CastScreenKey = booleanPreferencesKey("castVinylScreen")
 val EnableGoogleCastKey = booleanPreferencesKey("enableGoogleCast")
 
 val LastFMSessionKey = stringPreferencesKey("lastfmSession")

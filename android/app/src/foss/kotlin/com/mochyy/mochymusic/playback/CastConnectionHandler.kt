@@ -6,6 +6,8 @@ import android.content.Context
 import androidx.compose.runtime.Stable
 import androidx.media3.common.Player
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.car.CarLyricsSource
+import com.mochyy.mochymusic.cast.CastCover
 import com.mochyy.mochymusic.cast.CastDiscovery
 import com.mochyy.mochymusic.cast.CastMediaProxy
 import com.mochyy.mochymusic.cast.ChromecastRenderer
@@ -14,20 +16,36 @@ import com.mochyy.mochymusic.cast.FoundReceiver
 import com.mochyy.mochymusic.cast.RemoteMedia
 import com.mochyy.mochymusic.cast.RemoteRenderer
 import com.mochyy.mochymusic.cast.RemoteState
+import com.mochyy.mochymusic.cast.TvEncoder
+import com.mochyy.mochymusic.cast.TvLyrics
+import com.mochyy.mochymusic.cast.TvMovie
+import com.mochyy.mochymusic.cast.TvScreen
+import com.mochyy.mochymusic.cast.TvShow
+import com.mochyy.mochymusic.cast.TvSong
+import com.mochyy.mochymusic.cast.TvTimeline
+import com.mochyy.mochymusic.constants.CastScreenKey
+import com.mochyy.mochymusic.extensions.metadata
 import com.mochyy.mochymusic.ui.component.TopToaster
 import com.mochyy.mochymusic.ui.utils.resize
+import com.mochyy.mochymusic.utils.dataStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import java.io.File
 import com.mochyy.mochymusic.models.MediaMetadata as AppMediaMetadata
@@ -92,6 +110,9 @@ class CastConnectionHandler(
     private var lastLoadedStream: MusicService.CastStream? = null
     private var lastLoadedViaProxy: Boolean = false
     private var lastLoadedAsWav: Boolean = false
+    private var lastLoadedAsVideo: Boolean = false
+    private var videoRefusedBy: String? = null
+    private val lyrics by lazy { CarLyricsSource(musicService.database, musicService.lyricsHelper) }
     private var lastLoadStartMs: Long = 0L
 
     fun initialize(): Boolean {
@@ -126,6 +147,7 @@ class CastConnectionHandler(
         val receiver = discovery.found.value.firstOrNull { it.id == id } ?: return
         scope.launch {
             if (renderer != null) endSession(stopReceiver = true)
+            videoRefusedBy = null
             _isConnecting.value = true
             val next: RemoteRenderer = when (receiver) {
                 is FoundReceiver.Chromecast -> ChromecastRenderer(receiver.host, receiver.port)
@@ -199,7 +221,9 @@ class CastConnectionHandler(
         startMs: Long,
         forceProxy: Boolean,
         forceWav: Boolean = false,
+        asVideo: Boolean = true,
     ) {
+        if (asVideo && !forceWav && target is DlnaRenderer && sendAsVideo(target, metadata, stream, startMs)) return
         val durationMs = metadata.duration.toLong().coerceAtLeast(0L) * 1000L
         val useProxy = forceProxy || target is DlnaRenderer || needsHeaderProxy(stream)
 
@@ -255,6 +279,7 @@ class CastConnectionHandler(
         if (renderer !== target || currentMediaId != metadata.id) return
         lastLoadedViaProxy = proxied
         lastLoadedAsWav = asWav
+        lastLoadedAsVideo = false
 
         val media = RemoteMedia(
             url = url,
@@ -278,8 +303,71 @@ class CastConnectionHandler(
             val player = musicService.player
             val index = player.nextMediaItemIndex
             if (renderer !== target || index < 0) return@launch
-            val next = musicService.getCastStream(player.getMediaItemAt(index).mediaId, preferMp4 = true) ?: return@launch
-            if (renderer === target) mediaProxy.fetchAhead(next.url, next.headers, next.contentLength)
+            val item = player.getMediaItemAt(index)
+            val next = musicService.getCastStream(item.mediaId, preferMp4 = true) ?: return@launch
+            if (renderer !== target) return@launch
+            val song = item.metadata
+            if (song != null && canShow(target, song, next)) {
+                mediaProxy.makeVideoAhead(song.id, next.url, next.headers, next.contentLength) { screenOf(song, LyricsAheadMs) }
+            } else {
+                mediaProxy.fetchAhead(next.url, next.headers, next.contentLength)
+            }
+        }
+    }
+
+    private suspend fun canShow(target: DlnaRenderer, song: AppMediaMetadata, stream: MusicService.CastStream): Boolean =
+        target.showsVideo() && target.host != videoRefusedBy && stream.mimeType == "audio/mp4" && song.duration in ShownSeconds &&
+            context.dataStore.data.first()[CastScreenKey] ?: true
+
+    private suspend fun sendAsVideo(target: DlnaRenderer, song: AppMediaMetadata, stream: MusicService.CastStream, startMs: Long): Boolean {
+        if (!canShow(target, song, stream)) return false
+        val served = mediaProxy.prepareVideo(target.host, song.id, stream.url, stream.headers, stream.contentLength) { screenOf(song, LyricsWaitMs) }
+        if (renderer !== target || currentMediaId != song.id) return true
+        if (served == null) return false
+        lastLoadedViaProxy = true
+        lastLoadedAsWav = false
+        lastLoadedAsVideo = true
+        val media = RemoteMedia(
+            url = served.url,
+            mimeType = served.mimeType,
+            title = song.title,
+            artist = song.artists.joinToString(", ") { it.name },
+            album = null,
+            artworkUrl = null,
+            durationMs = song.duration * 1000L,
+            contentLength = served.contentLength,
+            dlnaFeatures = served.dlnaFeatures,
+            isVideo = true,
+        )
+        getReadyForNext(target)
+        runCatching { target.load(media, startMs) }.onFailure { Timber.w(it, "Couldn't load the video on the receiver") }
+        return true
+    }
+
+    private suspend fun screenOf(song: AppMediaMetadata, waitMs: Long): TvShow? = coroutineScope {
+        val words = async { withTimeoutOrNull(waitMs) { runCatching { lyrics.load(song) }.getOrNull() }?.takeIf { it.synced } }
+        val cover = song.thumbnailUrl?.resize(1080, 1080)?.let { mediaProxy.picture(it) }
+        val sung = words.await()
+        val tv = TvSong(
+            title = song.title,
+            artist = song.artists.joinToString(", ") { it.name },
+            album = song.album?.title,
+            durationMs = song.duration * 1000L,
+            lyrics = sung?.let { found ->
+                TvLyrics(found.lines.map { it.text }) { at ->
+                    val line = found.lineAt(at)
+                    if (line >= 0 && found.lines[line].text.isNotBlank() && !found.isBreak(line, at)) {
+                        line
+                    } else {
+                        -1 - found.lines.indexOfFirst { it.time > at + found.offsetMs && it.text.isNotBlank() }.let { if (it < 0) found.lines.size else it }
+                    }
+                }
+            },
+        )
+        withContext(Dispatchers.Default) {
+            val screen = TvScreen(context, tv, cover?.let { CastCover.bitmap(it) })
+            val cues = TvTimeline.cues(tv.durationMs, BarEveryMs, tv.lyrics?.at ?: { 0 })
+            TvEncoder.encode(cues, { cue -> screen.draw(cue.line, cue.frame * 1000L / TvMovie.FramesPerSecond) }) { ensureActive() }
         }
     }
 
@@ -373,6 +461,14 @@ class CastConnectionHandler(
                         loadJob = scope.launch {
                             sendToRenderer(target, retryMeta, retryStream, lastLoadStartMs, forceProxy = true)
                         }
+                    } else if (lastLoadedAsVideo && target is DlnaRenderer && retryMeta != null && retryStream != null && retryMeta.id == currentMediaId) {
+                        Timber.i("The tv turned the video down, sending only the music")
+                        videoRefusedBy = target.host
+                        loadJob?.cancel()
+                        loadJob = scope.launch {
+                            _castIsBuffering.value = true
+                            sendToRenderer(target, retryMeta, retryStream, lastLoadStartMs, forceProxy = true, asVideo = false)
+                        }
                     } else if (!lastLoadedAsWav && target is DlnaRenderer && retryMeta != null && retryStream != null && retryMeta.id == currentMediaId) {
                         Timber.i("The tv turned the song down, retrying as wav")
                         loadJob?.cancel()
@@ -432,6 +528,10 @@ class CastConnectionHandler(
     private companion object {
         const val PositionTickMs = 500L
         const val AheadAfterMs = 6_000L
+        const val LyricsWaitMs = 4_000L
+        const val LyricsAheadMs = 15_000L
+        const val BarEveryMs = 5_000L
+        val ShownSeconds = 15..900
         val WavTypes = setOf("audio/wav", "audio/x-wav", "audio/wave")
     }
 }

@@ -30,6 +30,7 @@ data class RemoteMedia(
     val durationMs: Long,
     val contentLength: Long = -1L,
     val dlnaFeatures: String = CastMediaProxy.DefaultDlnaFeatures,
+    val isVideo: Boolean = false,
 )
 
 /** a cast receiver mochy drives itself, without google play services: a chromecast or a dlna renderer */

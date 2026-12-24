@@ -131,4 +131,7 @@
     <string name="accounts_failed">Não foi possível enviar. Verifique se o Vinyl está aberto e atualizado em %1$s.</string>
     <string name="share_vinyl">Compartilhar o Vinyl</string>
     <string name="share_vinyl_words">Eu ouço música com o Vinyl. Baixe para o seu celular ou computador: %1$s</string>
+    <string name="cast_screen">Tela do Vinyl na TV</string>
+    <string name="cast_screen_on">Disco, capa e letra. Toque para enviar só a música</string>
+    <string name="cast_screen_off">Só a música. Toque para mostrar disco, capa e letra</string>
 </resources>

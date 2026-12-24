@@ -126,4 +126,7 @@
     <string name="accounts_failed">보내지 못했어요. %1$s에서 Vinyl이 최신 버전으로 열려 있는지 확인하세요.</string>
     <string name="share_vinyl">Vinyl 공유</string>
     <string name="share_vinyl_words">저는 Vinyl로 음악을 들어요. 휴대폰이나 컴퓨터에 받아 보세요: %1$s</string>
+    <string name="cast_screen">TV에 Vinyl 화면 표시</string>
+    <string name="cast_screen_on">디스크, 커버, 가사. 음악만 보내려면 누르세요</string>
+    <string name="cast_screen_off">음악만 보내는 중. 디스크, 커버, 가사를 표시하려면 누르세요</string>
 </resources>
