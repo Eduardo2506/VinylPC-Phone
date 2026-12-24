@@ -1783,6 +1783,11 @@ class MainActivity : ComponentActivity() {
             openDevicesRequests++
             return
         }
+        if (intent.action == com.mochyy.mochymusic.recognition.PhoneSound.ActionOpen) {
+            intent.action = null
+            navController.navigate(com.mochyy.mochymusic.ui.screens.recognize.RecognizeRoute) { launchSingleTop = true }
+            return
+        }
         if (importSharedAudio(intent)) return
         val uri = intent.data ?: intent.extras?.getString(Intent.EXTRA_TEXT)?.toUri() ?: return
         intent.data = null

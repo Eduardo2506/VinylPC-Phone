@@ -13,6 +13,7 @@ import com.mochyy.mochymusic.R
 import com.music.shazamkit.Shazam
 import com.music.shazamkit.models.RecognitionStatus
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import java.io.ByteArrayOutputStream
 import kotlin.math.sqrt
@@ -33,6 +35,9 @@ object MusicRecognitionService {
     private val Rates = intArrayOf(VibraSignature.REQUIRED_SAMPLE_RATE, 44_100)
     private val Sources = intArrayOf(MediaRecorder.AudioSource.VOICE_RECOGNITION, MediaRecorder.AudioSource.MIC)
     private val Tries = longArrayOf(4_000, 7_000, 10_000, 13_000)
+
+    private const val LongestWaitMs = 60_000L
+    private const val Audible = 0.0008f
 
     private class MicrophoneUnavailable : Exception()
 
@@ -47,7 +52,7 @@ object MusicRecognitionService {
             return RecognitionStatus.Error(context.getString(R.string.s3_recognition_mic_permission), microphone = true)
         }
         return try {
-            listen(context)
+            listen(context, ::openMicrophone) ?: RecognitionStatus.NoMatch(context.getString(R.string.s3_recognition_no_match))
         } catch (e: CancellationException) {
             throw e
         } catch (e: MicrophoneUnavailable) {
@@ -61,9 +66,19 @@ object MusicRecognitionService {
         }
     }
 
-    private suspend fun listen(context: Context): RecognitionStatus = coroutineScope {
-        val microphone = withContext(Dispatchers.IO) { openMicrophone() }
+    suspend fun recognizePhone(context: Context, open: () -> AudioRecord, onHeard: () -> Unit): RecognitionStatus? = try {
+        listen(context, open, LongestWaitMs, onHeard)
+    } catch (e: MicrophoneUnavailable) {
+        null
+    } finally {
+        _level.value = 0f
+    }
+
+    private suspend fun listen(context: Context, open: () -> AudioRecord, waitMs: Long = 0L, onHeard: () -> Unit = {}): RecognitionStatus? = coroutineScope {
+        val microphone = withContext(Dispatchers.IO) { open() }
         val heard = ByteArrayOutputStream()
+        val sounding = CompletableDeferred<Unit>()
+        if (waitMs == 0L) sounding.complete(Unit)
         val recording = launch(Dispatchers.IO) {
             try {
                 val buffer = ByteArray(microphone.bufferSizeInFrames.coerceIn(1024, 8192) * 2)
@@ -76,13 +91,25 @@ object MusicRecognitionService {
                 while (isActive) {
                     val count = microphone.read(buffer, 0, buffer.size)
                     if (count < 0) throw MicrophoneUnavailable()
-                    _level.value = loudness(buffer, count)
+                    val loud = loudness(buffer, count)
+                    _level.value = loud
+                    if (!sounding.isCompleted) {
+                        if (loud < Audible) continue
+                        sounding.complete(Unit)
+                    }
                     synchronized(heard) { heard.write(buffer, 0, count) }
                 }
             } finally {
                 runCatching { microphone.stop() }
                 microphone.release()
             }
+        }
+        if (waitMs > 0L) {
+            if (withTimeoutOrNull(waitMs) { sounding.await() } == null) {
+                recording.cancel()
+                return@coroutineScope null
+            }
+            onHeard()
         }
         val begun = SystemClock.elapsedRealtime()
         var outcome: RecognitionStatus = RecognitionStatus.NoMatch(context.getString(R.string.s3_recognition_no_match))
