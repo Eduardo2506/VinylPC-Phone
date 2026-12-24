@@ -152,6 +152,8 @@ class YouTubeSyncManager @Inject constructor(
         context.getString(R.string.msg_yt_duplicates_checked)
     }
 
+    suspend fun removeYouTubeContent() = syncUtils.removeYouTubeContentSuspend()
+
     fun clearSyncedContent() = launchTask(context.getString(R.string.msg_yt_clearing_synced)) {
         syncUtils.clearAllSyncedContentSuspend()
         context.getString(R.string.msg_yt_cleared_synced_content)

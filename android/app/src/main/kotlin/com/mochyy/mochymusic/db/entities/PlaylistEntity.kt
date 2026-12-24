@@ -50,6 +50,7 @@ data class PlaylistEntity(
     companion object {
         const val LIKED_PLAYLIST_ID = "LP_LIKED"
         const val DOWNLOADED_PLAYLIST_ID = "LP_DOWNLOADED"
+        const val YOUTUBE_LIKES_PLAYLIST_ID = "LP_YTLIKES"
         private const val Letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 
         fun generatePlaylistId() = "LP" + CharArray(8) { Letters[Random.nextInt(Letters.length)] }.concatToString()

@@ -1,5 +1,3 @@
-// MusicRecognitionService.kt
-
 package com.mochyy.mochymusic.recognition
 
 import android.Manifest
@@ -9,154 +7,129 @@ import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import com.mochyy.mochymusic.App
 import com.mochyy.mochymusic.R
 import com.music.shazamkit.Shazam
 import com.music.shazamkit.models.RecognitionStatus
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 import java.io.ByteArrayOutputStream
-import java.nio.ByteOrder
+import kotlin.math.sqrt
 
 object MusicRecognitionService {
+    private const val Channels = AudioFormat.CHANNEL_IN_MONO
+    private const val Encoding = AudioFormat.ENCODING_PCM_16BIT
+    private const val LongestSeconds = 12
+    private val Rates = intArrayOf(VibraSignature.REQUIRED_SAMPLE_RATE, 44_100)
+    private val Tries = longArrayOf(4_000, 7_000, 10_000, 13_000)
 
-    private const val RECORDING_SAMPLE_RATE = 44100
-    private const val CHANNEL_CONFIG = AudioFormat.CHANNEL_IN_MONO
-    private const val AUDIO_FORMAT = AudioFormat.ENCODING_PCM_16BIT
+    private val _level = MutableStateFlow(0f)
+    val level: StateFlow<Float> = _level.asStateFlow()
 
-    private const val RECORDING_DURATION_MS = 10000L
+    fun hasRecordPermission(context: Context): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
-    private val _recognitionStatus = MutableStateFlow<RecognitionStatus>(RecognitionStatus.Ready)
-    val recognitionStatus: StateFlow<RecognitionStatus> = _recognitionStatus.asStateFlow()
-
-    fun hasRecordPermission(context: Context): Boolean {
-        return ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.RECORD_AUDIO
-        ) == PackageManager.PERMISSION_GRANTED
-    }
-
-    @SuppressLint("MissingPermission")
-    suspend fun recognize(context: Context): RecognitionStatus = withContext(Dispatchers.IO) {
+    suspend fun recognize(context: Context): RecognitionStatus {
         if (!hasRecordPermission(context)) {
-            return@withContext RecognitionStatus.Error(context.getString(R.string.s3_recognition_mic_permission))
+            return RecognitionStatus.Error(context.getString(R.string.s3_recognition_mic_permission))
         }
-
-        _recognitionStatus.value = RecognitionStatus.Listening
-
-        try {
-
-            val audioData = recordAudio()
-
-            _recognitionStatus.value = RecognitionStatus.Processing
-
-            val decodedAudio = DecodedAudio(
-                data = audioData,
-                channelCount = 1,
-                sampleRate = RECORDING_SAMPLE_RATE,
-                pcmEncoding = AUDIO_FORMAT
-            )
-
-            val resampledAudio = AudioResampler.resample(
-                decodedAudio,
-                VibraSignature.REQUIRED_SAMPLE_RATE
-            ).getOrElse { error ->
-                _recognitionStatus.value = RecognitionStatus.Error(
-                    context.getString(R.string.s3_recognition_resample_failed, error.message.orEmpty()),
-                )
-                return@withContext _recognitionStatus.value
-            }
-
-            require(
-                resampledAudio.channelCount == 1 &&
-                resampledAudio.sampleRate == VibraSignature.REQUIRED_SAMPLE_RATE &&
-                resampledAudio.pcmEncoding == AudioFormat.ENCODING_PCM_16BIT &&
-                ByteOrder.nativeOrder() == ByteOrder.LITTLE_ENDIAN &&
-                resampledAudio.data.isNotEmpty() &&
-                resampledAudio.data.size % 2 == 0
-            ) { "Invalid audio format for fingerprint generation" }
-
-            val signature = try {
-                VibraSignature.fromI16(resampledAudio.data)
-            } catch (e: Exception) {
-                _recognitionStatus.value = RecognitionStatus.Error(
-                    context.getString(R.string.s3_recognition_fingerprint_failed, e.message.orEmpty()),
-                )
-                return@withContext _recognitionStatus.value
-            }
-
-            val sampleDurationMs = (resampledAudio.data.size / 2) * 1000L / VibraSignature.REQUIRED_SAMPLE_RATE
-
-            val result = Shazam.recognize(signature, sampleDurationMs)
-
-            result.fold(
-                onSuccess = { recognitionResult ->
-                    _recognitionStatus.value = RecognitionStatus.Success(recognitionResult)
-                },
-                onFailure = { error ->
-                    val message = error.message ?: context.getString(R.string.s3_unknown_error)
-                    _recognitionStatus.value = if (message.contains("No match", ignoreCase = true)) {
-                        RecognitionStatus.NoMatch(context.getString(R.string.s3_recognition_no_match))
-                    } else {
-                        RecognitionStatus.Error(message)
-                    }
-                }
-            )
-
-            _recognitionStatus.value
+        return try {
+            listen(context)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            _recognitionStatus.value = RecognitionStatus.Error(e.message ?: context.getString(R.string.s3_recognition_failed))
-            _recognitionStatus.value
+            Timber.w(e, "Recognition failed")
+            RecognitionStatus.Error(e.message ?: context.getString(R.string.s3_recognition_failed))
+        } finally {
+            _level.value = 0f
         }
     }
 
-    @SuppressLint("MissingPermission")
-    private suspend fun recordAudio(): ByteArray = withContext(Dispatchers.IO) {
-        val bufferSize = AudioRecord.getMinBufferSize(
-            RECORDING_SAMPLE_RATE,
-            CHANNEL_CONFIG,
-            AUDIO_FORMAT
-        )
-
-        val audioRecord = AudioRecord(
-            MediaRecorder.AudioSource.MIC,
-            RECORDING_SAMPLE_RATE,
-            CHANNEL_CONFIG,
-            AUDIO_FORMAT,
-            bufferSize
-        )
-
-        val outputStream = ByteArrayOutputStream()
-        val buffer = ByteArray(bufferSize)
-        val startTime = System.currentTimeMillis()
-
-        try {
-            if (audioRecord.state != AudioRecord.STATE_INITIALIZED) {
-                error(App.string(R.string.s3_recognition_mic_unavailable))
-            }
-            audioRecord.startRecording()
-
-            while (System.currentTimeMillis() - startTime < RECORDING_DURATION_MS && isActive) {
-                val bytesRead = audioRecord.read(buffer, 0, bufferSize)
-                if (bytesRead < 0) break
-                if (bytesRead > 0) {
-                    outputStream.write(buffer, 0, bytesRead)
+    private suspend fun listen(context: Context): RecognitionStatus = coroutineScope {
+        val microphone = withContext(Dispatchers.IO) { openMicrophone() }
+        val heard = ByteArrayOutputStream()
+        val recording = launch(Dispatchers.IO) {
+            try {
+                val buffer = ByteArray(microphone.bufferSizeInFrames.coerceIn(1024, 8192) * 2)
+                microphone.startRecording()
+                while (isActive) {
+                    val count = microphone.read(buffer, 0, buffer.size)
+                    if (count <= 0) break
+                    _level.value = loudness(buffer, count)
+                    synchronized(heard) { heard.write(buffer, 0, count) }
                 }
+            } finally {
+                runCatching { microphone.stop() }
+                microphone.release()
+            }
+        }
+        val begun = SystemClock.elapsedRealtime()
+        var outcome: RecognitionStatus = RecognitionStatus.NoMatch(context.getString(R.string.s3_recognition_no_match))
+        try {
+            for (moment in Tries) {
+                delay((begun + moment - SystemClock.elapsedRealtime()).coerceAtLeast(0))
+                val sound = synchronized(heard) { heard.toByteArray() }
+                outcome = name(context, sound, microphone.sampleRate)
+                if (outcome is RecognitionStatus.Success) break
             }
         } finally {
-            runCatching { audioRecord.stop() }
-            audioRecord.release()
+            recording.cancel()
         }
-
-        outputStream.toByteArray()
+        outcome
     }
 
-    fun reset() {
-        _recognitionStatus.value = RecognitionStatus.Ready
+    @SuppressLint("MissingPermission")
+    private fun openMicrophone(): AudioRecord {
+        for (rate in Rates) {
+            val least = AudioRecord.getMinBufferSize(rate, Channels, Encoding)
+            if (least <= 0) continue
+            val record = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, rate, Channels, Encoding, maxOf(least, rate / 5))
+            if (record.state == AudioRecord.STATE_INITIALIZED) return record
+            record.release()
+        }
+        error(App.string(R.string.s3_recognition_mic_unavailable))
+    }
+
+    private suspend fun name(context: Context, sound: ByteArray, rate: Int): RecognitionStatus = withContext(Dispatchers.Default) {
+        val longest = rate * 2 * LongestSeconds
+        val recent = if (sound.size > longest) sound.copyOfRange(sound.size - longest, sound.size) else sound
+        val ready = AudioResampler.resample(DecodedAudio(recent, 1, rate, Encoding), VibraSignature.REQUIRED_SAMPLE_RATE).getOrThrow()
+        if (ready.data.size < VibraSignature.REQUIRED_SAMPLE_RATE) {
+            return@withContext RecognitionStatus.NoMatch(context.getString(R.string.s3_recognition_no_match))
+        }
+        val millis = ready.data.size / 2 * 1000L / VibraSignature.REQUIRED_SAMPLE_RATE
+        Shazam.recognize(VibraSignature.fromI16(ready.data), millis).fold(
+            onSuccess = { RecognitionStatus.Success(it) },
+            onFailure = { problem ->
+                if (problem is CancellationException) throw problem
+                if (problem.message.orEmpty().contains("No match", ignoreCase = true)) {
+                    RecognitionStatus.NoMatch(context.getString(R.string.s3_recognition_no_match))
+                } else {
+                    RecognitionStatus.Error(problem.message ?: context.getString(R.string.s3_recognition_failed))
+                }
+            },
+        )
+    }
+
+    internal fun loudness(sound: ByteArray, count: Int): Float {
+        val samples = count / 2
+        if (samples == 0) return 0f
+        var sum = 0.0
+        for (i in 0 until samples) {
+            val value = ((sound[i * 2 + 1].toInt() shl 8) or (sound[i * 2].toInt() and 0xFF)) / 32768.0
+            sum += value * value
+        }
+        return sqrt(sum / samples).toFloat()
     }
 }

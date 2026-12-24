@@ -3,9 +3,12 @@
 package com.mochyy.mochymusic.importer
 
 import android.content.Context
+import com.mochyy.mochymusic.constants.YtSendLikesKey
 import com.mochyy.mochymusic.db.MusicDatabase
 import com.mochyy.mochymusic.models.toMediaMetadata
 import com.mochyy.mochymusic.module.catalog.SongItem
+import com.mochyy.mochymusic.utils.dataStore
+import com.mochyy.mochymusic.utils.get
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -95,8 +98,9 @@ object ImportedVersions {
             }
         }
         if (likeMoved) {
+            val waiting = oldId in PendingYouTubeLikes.read(context)
             PendingYouTubeLikes.remove(context, listOf(oldId))
-            PendingYouTubeLikes.add(context, listOf(song.id))
+            if (waiting || context.dataStore.get(YtSendLikesKey, false)) PendingYouTubeLikes.add(context, listOf(song.id))
         }
     }
 }

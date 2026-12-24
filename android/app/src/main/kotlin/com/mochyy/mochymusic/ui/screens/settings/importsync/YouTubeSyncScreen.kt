@@ -58,6 +58,7 @@ import com.mochyy.mochymusic.constants.SelectedYtmPlaylistsKey
 import com.mochyy.mochymusic.constants.UseLoginForBrowse
 import com.mochyy.mochymusic.constants.YtAccountIsPremiumKey
 import com.mochyy.mochymusic.constants.YtExcludeImportsKey
+import com.mochyy.mochymusic.constants.YtSendLikesKey
 import com.mochyy.mochymusic.constants.YtPullHistoryKey
 import com.mochyy.mochymusic.constants.YtReportPlaysKey
 import com.mochyy.mochymusic.constants.YtSyncAlbumsKey
@@ -109,6 +110,7 @@ fun YouTubeSyncScreen(
 
     val (autoSync, onAutoSyncChange) = rememberPreference(YtmSyncKey, true)
     val (syncLikedSongs, onSyncLikedSongsChange) = rememberPreference(YtSyncLikedSongsKey, true)
+    val (sendLikes, onSendLikesChange) = rememberPreference(YtSendLikesKey, false)
     val (syncPlaylists, onSyncPlaylistsChange) = rememberPreference(YtSyncPlaylistsKey, true)
     val (syncNewPlaylists, onSyncNewPlaylistsChange) = rememberPreference(YtSyncNewPlaylistsKey, false)
     val (syncLibrary, onSyncLibraryChange) = rememberPreference(YtSyncLibraryKey, true)
@@ -293,10 +295,17 @@ fun YouTubeSyncScreen(
             )
             DiscordSwitchCard(
                 title = stringResource(R.string.yt_integration_liked_songs_title),
-                description = stringResource(R.string.yt_integration_liked_songs_desc),
+                description = stringResource(R.string.yt_likes_apart_desc),
                 checked = syncLikedSongs,
                 enabled = signedIn,
                 onCheckedChange = onSyncLikedSongsChange,
+            )
+            DiscordSwitchCard(
+                title = stringResource(R.string.yt_send_likes_title),
+                description = stringResource(R.string.yt_send_likes_desc),
+                checked = sendLikes,
+                enabled = signedIn,
+                onCheckedChange = onSendLikesChange,
             )
             DiscordSwitchCard(
                 title = stringResource(R.string.yt_integration_playlists_title),
@@ -394,7 +403,7 @@ fun YouTubeSyncScreen(
             )
             ActionRowCard(
                 title = stringResource(R.string.yt_integration_clear_synced_title),
-                description = stringResource(R.string.yt_integration_clear_synced_desc),
+                description = stringResource(R.string.yt_clear_synced_note),
                 icon = R.drawable.delete,
                 enabled = !isBusy,
                 destructive = true,
@@ -403,7 +412,7 @@ fun YouTubeSyncScreen(
             if (signedIn) {
                 ActionRowCard(
                     title = stringResource(R.string.yt_sync_sign_out),
-                    description = stringResource(R.string.yt_sync_dialog_sign_out_body),
+                    description = stringResource(R.string.yt_sign_out_note),
                     icon = R.drawable.logout,
                     enabled = !isBusy,
                     destructive = true,
@@ -429,7 +438,7 @@ fun YouTubeSyncScreen(
             },
         ) {
             Text(
-                stringResource(R.string.yt_sync_dialog_sign_out_body),
+                stringResource(R.string.yt_sign_out_note),
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
@@ -513,7 +522,7 @@ fun YouTubeSyncScreen(
             },
         ) {
             Text(
-                stringResource(R.string.yt_integration_clear_dialog_body),
+                stringResource(R.string.yt_clear_synced_body),
                 style = MaterialTheme.typography.bodyMedium,
             )
         }

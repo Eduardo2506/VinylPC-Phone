@@ -149,6 +149,7 @@ val YtPullHistoryKey = booleanPreferencesKey("ytPullHistory")
 val YtHistoryLastSeenKey = stringPreferencesKey("ytHistoryLastSeen")
 /** Whether YouTube sync keeps Liked music in step (onboarding's "What to sync" can leave it out). */
 val YtSyncLikedSongsKey = booleanPreferencesKey("ytSyncLikedSongs")
+val YtSendLikesKey = booleanPreferencesKey("ytSendLikes")
 /** Whether YouTube sync keeps Library songs & uploads in step. */
 val YtSyncLibraryKey = booleanPreferencesKey("ytSyncLibrary")
 /** Whether YouTube sync keeps saved/created playlists in step. */

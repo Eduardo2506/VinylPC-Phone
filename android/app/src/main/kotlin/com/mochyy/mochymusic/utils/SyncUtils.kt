@@ -14,6 +14,7 @@ import com.mochyy.mochymusic.constants.SelectedYtmPlaylistsKey
 import com.mochyy.mochymusic.constants.YtExcludeImportsKey
 import com.mochyy.mochymusic.constants.YtHistoryLastSeenKey
 import com.mochyy.mochymusic.constants.YtPullHistoryKey
+import com.mochyy.mochymusic.constants.YtSendLikesKey
 import com.mochyy.mochymusic.constants.YtSyncAlbumsKey
 import com.mochyy.mochymusic.constants.YtSyncArtistsKey
 import com.mochyy.mochymusic.constants.YtSyncHoldKey
@@ -38,6 +39,7 @@ import com.mochyy.mochymusic.importer.PendingYouTubePlaylists
 import com.mochyy.mochymusic.importer.PlaylistAddedHere
 import com.mochyy.mochymusic.importer.ServiceSyncEngine
 import com.mochyy.mochymusic.importer.SyncUndo
+import com.mochyy.mochymusic.importer.YouTubeBrought
 import com.mochyy.mochymusic.importer.YouTubeLikesMemory
 import com.mochyy.mochymusic.importer.YouTubePlaylistMirror
 import com.mochyy.mochymusic.models.toMediaMetadata
@@ -160,6 +162,7 @@ class SyncUtils @Inject constructor(
     val syncState: StateFlow<SyncState> = _syncState.asStateFlow()
 
     companion object {
+        private const val YouTubeLikesList = "LM"
         private const val MAX_RETRIES = 3
         private const val INITIAL_RETRY_DELAY_MS = 1000L
         private const val DB_OPERATION_DELAY_MS = 35L
@@ -754,6 +757,7 @@ class SyncUtils @Inject constructor(
         if (artist != null) scrobbler.love(artist, s.title, s.liked)
 
         if (s.isLocal) return@withContext
+        if (!context.dataStore.get(YtSendLikesKey, false)) return@withContext
         if (s.id in excludedFromYouTube()) return@withContext
 
         if (!isLoggedIn()) {
@@ -789,164 +793,78 @@ class SyncUtils @Inject constructor(
         }
 
         updateState { copy(likedSongs = SyncStatus.Syncing, currentOperation = context.getString(R.string.final_sync_liked_songs)) }
-        YouTubeLikesMemory.exclusive { pullLikedSongs() }
+        flushPendingLikes()
+        val outcome = executeSyncPlaylist(YouTubeLikesList, youTubeLikesPlaylist())
+        if (outcome.isSuccess) {
+            markFresh("liked")
+            updateState { copy(likedSongs = SyncStatus.Completed) }
+        } else {
+            val reason = outcome.exceptionOrNull()?.message ?: context.getString(R.string.error_unknown)
+            updateState { copy(likedSongs = SyncStatus.Error(reason)) }
+        }
     }
 
-    private suspend fun pullLikedSongs() {
-        withRetryResult {
-            CatalogBackend.playlist("LM").completed()
-        }.onSuccess { page ->
-            try {
-                val rawRemoteSongs = page.songs
-                val rawRemoteIds = rawRemoteSongs.map { it.id }.toSet()
-                val localSongs = database.likedSongsByNameAsc().first()
-                val localIds = localSongs.map { it.id }.toSet()
-                val excluded = excludedFromYouTube()
-
-                val pendingStates = PendingYouTubeLikes.readStates(context)
-                val pushedLikes = mutableSetOf<String>()
-                val keptLikes = mutableSetOf<String>()
-                val pushedUnlikes = mutableSetOf<String>()
-                val keptUnlikes = mutableSetOf<String>()
-
-                if (pendingStates.isNotEmpty()) {
-                    val donePending = mutableSetOf<String>()
-                    for ((id, wantedLiked) in pendingStates) {
-                        val isLikedLocally = id in localIds
-                        if (wantedLiked) {
-                            when {
-                                !isLikedLocally || id in rawRemoteIds -> donePending += id
-                                id in excluded -> {
-                                    keptLikes += id
-                                    donePending += id
-                                }
-                                else -> {
-                                    if (CatalogBackend.likeVideo(id, true).isSuccess) {
-                                        pushedLikes += id
-                                        donePending += id
-                                    } else {
-                                        keptLikes += id
-                                    }
-                                    delay(120)
-                                }
-                            }
-                        } else {
-                            when {
-                                isLikedLocally || id !in rawRemoteIds -> donePending += id
-                                id in excluded -> {
-                                    keptUnlikes += id
-                                    donePending += id
-                                }
-                                else -> {
-                                    if (CatalogBackend.likeVideo(id, false).isSuccess) {
-                                        pushedUnlikes += id
-                                        donePending += id
-                                    } else {
-                                        keptUnlikes += id
-                                    }
-                                    delay(120)
-                                }
-                            }
-                        }
-                    }
-                    PendingYouTubeLikes.remove(context, donePending)
-                    SyncUndo.recordPushedLikes(context, pushedLikes)
-                }
-
-                val suppressedUnlikes = pushedUnlikes + keptUnlikes
-                val remoteSongs = rawRemoteSongs.filterNot { it.id in suppressedUnlikes }
-                val remoteIds = remoteSongs.map { it.id }.toSet()
-                val effectiveRemoteIds = remoteIds + pushedLikes
-
-                unlikeDroppedOnYouTube(
-                    localSongs = localSongs,
-                    remoteIds = effectiveRemoteIds,
-                    wholeList = page.songsContinuation == null,
-                    keep = pushedLikes + keptLikes,
+    private suspend fun youTubeLikesPlaylist(): String {
+        val id = PlaylistEntity.YOUTUBE_LIKES_PLAYLIST_ID
+        if (database.playlist(id).first() == null) {
+            val now = LocalDateTime.now()
+            database.withTransaction {
+                insert(
+                    PlaylistEntity(
+                        id = id,
+                        name = context.getString(R.string.yt_likes_playlist_name),
+                        isEditable = false,
+                        bookmarkedAt = now,
+                    ),
                 )
-
-                val now = LocalDateTime.now()
-                val tagAll = !sourcesTagged()
-                val existingById = HashMap<String, Song>(remoteSongs.size)
-                localSongs.forEach { existingById[it.id] = it }
-                val missingIds = remoteSongs.map { it.id }.filter { it !in existingById }
-                missingIds.chunked(500).forEach { chunk ->
-                    database.getSongsByIds(chunk).forEach { existingById[it.id] = it }
-                }
-
-                val localOrder = localSongs
-                    .filter { it.id in remoteIds }
-                    .sortedByDescending { it.song.likedDate ?: LocalDateTime.MIN }
-                    .map { it.id }
-                val remoteOrder = remoteSongs.map { it.id }.filter { it in existingById && existingById[it]?.song?.liked == true }
-                val orderChanged = localOrder != remoteOrder
-
-                remoteSongs.withIndex().chunked(100).forEach { batch ->
-                    val work = batch.filter { (_, song) ->
-                        val dbSong = existingById[song.id]
-                        tagAll ||
-                            dbSong == null ||
-                            !dbSong.song.liked ||
-                            dbSong.song.likedDate == null ||
-                            orderChanged ||
-                            dbSong.song.isVideo != song.isVideoSong
-                    }
-                    if (work.isEmpty()) return@forEach
-                    database.withTransaction {
-                        work.forEach { (index, song) ->
-                            val dbSong = existingById[song.id]
-                            val isVideoSong = song.isVideoSong
-                            val timestamp = now.minusSeconds(index.toLong())
-                            if (tagAll || dbSong == null || !dbSong.song.liked) tagFromYouTube(song.id, now)
-                            if (dbSong == null) {
-                                insert(song.toMediaMetadata()) {
-                                    it.copy(liked = true, likedDate = timestamp, isVideo = isVideoSong)
-                                }
-                            } else {
-                                val nextLikedDate = if (!dbSong.song.liked || dbSong.song.likedDate == null || orderChanged) {
-                                    timestamp
-                                } else {
-                                    dbSong.song.likedDate
-                                }
-                                if (!dbSong.song.liked || dbSong.song.likedDate != nextLikedDate || dbSong.song.isVideo != isVideoSong) {
-                                    update(dbSong.song.copy(liked = true, likedDate = nextLikedDate, isVideo = isVideoSong))
-                                }
-                            }
-                        }
-                    }
-                }
-
-                markFresh("liked")
-                updateState { copy(likedSongs = SyncStatus.Completed) }
-                Timber.d("Synced ${remoteSongs.size} liked songs (pushed +${pushedLikes.size}/-${pushedUnlikes.size})")
-            } catch (e: Exception) {
-                Timber.e(e, "Error processing liked songs")
-                updateState { copy(likedSongs = SyncStatus.Error(e.message ?: context.getString(R.string.error_unknown))) }
+                insert(ImportedPlaylist(playlistId = id, source = ImportSource.YOUTUBE_MUSIC.key, sessionId = null, importedAt = now))
             }
-        }.onFailure { e ->
-            Timber.e(e, "Failed to sync liked songs after retries")
-            updateState { copy(likedSongs = SyncStatus.Error(e.message ?: context.getString(R.string.error_unknown))) }
         }
+        return id
     }
 
-    private suspend fun unlikeDroppedOnYouTube(localSongs: List<Song>, remoteIds: Set<String>, wholeList: Boolean, keep: Set<String>) {
-        val seen = YouTubeLikesMemory.seen(context)
-        val droppedIds = YouTubeLikesMemory.droppedOnYouTube(localSongs.map { it.id }, seen, remoteIds, wholeList, keep)
-        if (droppedIds == null) {
-            Timber.w("Liked songs list can't be trusted (${remoteIds.size} songs, whole list: $wholeList), keeping every like")
-            YouTubeLikesMemory.rememberSeen(context, seen.orEmpty() + remoteIds)
-            return
+    suspend fun removeYouTubeContentSuspend() = syncMutex.withLock { removeYouTubeContent(tagged = false) }
+
+    private suspend fun removeYouTubeContent(tagged: Boolean) = withContext(Dispatchers.IO) {
+        removeYouTubePlaylists(tagged)
+
+        val imported = (database.importedSongIdsExcept(ImportSource.YOUTUBE_MUSIC.key) + database.importSessionSongIds()).toSet()
+        val songs = YouTubeBrought.of(context, YouTubeBrought.Kind.Song).filterNot { it in imported }
+            .chunked(500).flatMap { database.getSongsByIds(it) }
+            .filter { it.song.inLibrary != null && !it.song.liked && !it.song.isLocal }
+        val albums = YouTubeBrought.of(context, YouTubeBrought.Kind.Album).mapNotNull { database.album(it).firstOrNull()?.album }
+        val artists = YouTubeBrought.of(context, YouTubeBrought.Kind.Artist).mapNotNull { database.artist(it).firstOrNull()?.artist }
+        val uploadedSongs = database.uploadedSongsByNameAsc().first()
+        val uploadedAlbums = database.albumsUploadedByCreateDateAsc().first()
+        database.withTransaction {
+            songs.forEach { update(it.song.copy(inLibrary = null)) }
+            albums.forEach { update(it.copy(bookmarkedAt = null)) }
+            artists.forEach { update(it.copy(bookmarkedAt = null)) }
+            uploadedSongs.forEach { update(it.song.copy(isUploaded = false)) }
+            uploadedAlbums.forEach { update(it.album.copy(isUploaded = false)) }
         }
-        val dropped = localSongs.filter { it.id in droppedIds }
-        if (dropped.isNotEmpty()) {
-            YouTubeLikesMemory.recordRemoved(context, dropped.associate { it.id to it.song.likedDate })
-            dropped.chunked(100).forEach { chunk ->
-                database.withTransaction {
-                    chunk.forEach { song -> update(song.song.localToggleLike()) }
-                }
+        YouTubeBrought.clear(context)
+    }
+
+    private suspend fun removeYouTubePlaylists(tagged: Boolean) {
+        val brought = YouTubeBrought.of(context, YouTubeBrought.Kind.Playlist) + PlaylistEntity.YOUTUBE_LIKES_PLAYLIST_ID
+        val leaving = database.playlistsByNameAsc().first().filter { playlist ->
+            val ours = playlist.id in brought ||
+                (tagged && database.getImportedPlaylist(playlist.id)?.source == ImportSource.YOUTUBE_MUSIC.key)
+            val seen = PlaylistAddedHere.remoteSeen(context, playlist.id).orEmpty()
+            ours && database.playlistSongs(playlist.id).first().all { it.song.id in seen }
+        }
+        database.withTransaction {
+            leaving.forEach { playlist ->
+                clearPlaylist(playlist.id)
+                deleteImportedPlaylist(playlist.id)
+                delete(playlist.playlist)
             }
         }
-        YouTubeLikesMemory.rememberSeen(context, remoteIds)
+        leaving.forEach { playlist ->
+            PlaylistAddedHere.clearPlaylist(context, playlist.id)
+            PlaylistCoverStore.deleteStale(context.applicationContext, playlist.id, null)
+        }
     }
 
     private suspend fun executeSyncLibrarySongs() = withContext(Dispatchers.IO) {
@@ -971,7 +889,7 @@ class SyncUtils @Inject constructor(
 
                 val wholeList = page.continuation == null
                 if (!wholeList) Timber.w("Library songs came back short (${remoteIds.size}), keeping every song")
-                val leaving = if (wholeList) localSongs.filterNot { it.song.isLocal || it.id in remoteIds || it.id in importedIds } else emptyList()
+                val leaving = if (wholeList) localSongs.filterNot { it.song.isLocal || it.song.liked || it.id in remoteIds || it.id in importedIds } else emptyList()
                 if (leaving.isNotEmpty()) {
                     leaving.chunked(100).forEach { chunk ->
                         database.withTransaction {
@@ -988,6 +906,9 @@ class SyncUtils @Inject constructor(
                 missingIds.chunked(500).forEach { chunk ->
                     database.getSongsByIds(chunk).forEach { existingById[it.id] = it }
                 }
+
+                val brought = remoteSongs.map { it.id }.filter { existingById[it]?.song?.inLibrary == null }
+                YouTubeBrought.add(context, YouTubeBrought.Kind.Song, brought)
 
                 remoteSongs.chunked(100).forEach { batch ->
                     val work = batch.filter { song ->
@@ -1106,6 +1027,7 @@ class SyncUtils @Inject constructor(
                 remoteAlbums.forEach { album ->
                     try {
                         if (localAlbumsById[album.id]?.album?.bookmarkedAt != null) return@forEach
+                        YouTubeBrought.add(context, YouTubeBrought.Kind.Album, listOf(album.id))
                         val dbAlbum = database.album(album.id).firstOrNull()
                         if (dbAlbum != null) {
                             if (dbAlbum.album.bookmarkedAt == null) {
@@ -1237,6 +1159,11 @@ class SyncUtils @Inject constructor(
                         Timber.e(e, "Failed to process artist: ${artist.id}")
                     }
                 }
+                YouTubeBrought.add(
+                    context,
+                    YouTubeBrought.Kind.Artist,
+                    pendingArtists.filter { it.second.first?.bookmarkedAt == null }.map { it.first.id },
+                )
                 if (pendingArtists.isNotEmpty()) {
                     database.withTransaction {
                         val now = LocalDateTime.now()
@@ -1376,6 +1303,7 @@ class SyncUtils @Inject constructor(
                                 radioEndpointParams = effectiveItem.radioEndpoint?.params
                             )
                             database.insert(playlistEntity)
+                            YouTubeBrought.add(context, YouTubeBrought.Kind.Playlist, listOf(playlistEntity.id))
                         } else {
                             database.update(playlistEntity, effectiveItem)
                         }
@@ -1466,7 +1394,7 @@ class SyncUtils @Inject constructor(
                         return@onSuccess
                     }
 
-                    val loggedIn = isLoggedIn() && context.isInternetConnected()
+                    val loggedIn = browseId != YouTubeLikesList && isLoggedIn() && context.isInternetConnected()
                     val localEntries = database.playlistSongs(playlistId).first()
                         .sortedBy { it.map.position }
                     val localIds = localEntries.map { it.song.id }
@@ -1813,36 +1741,7 @@ class SyncUtils @Inject constructor(
         updateState { copy(overallStatus = SyncStatus.Syncing, currentOperation = context.getString(R.string.final_sync_clearing)) }
 
         try {
-            database.withTransaction {
-                database.likedSongsByNameAsc().first().forEach {
-                    update(it.song.copy(liked = false, likedDate = null))
-                }
-                database.songsByNameAsc().first().forEach {
-                    if (it.song.inLibrary != null && !it.song.isLocal) {
-                        update(it.song.copy(inLibrary = null))
-                    }
-                }
-                database.albumsLikedByNameAsc().first().forEach {
-                    update(it.album.copy(bookmarkedAt = null))
-                }
-                database.artistsBookmarkedByNameAsc().first().forEach {
-                    update(it.artist.copy(bookmarkedAt = null))
-                }
-                database.playlistsByNameAsc().first().forEach {
-                    if (it.playlist.browseId != null) {
-                        clearPlaylist(it.playlist.id)
-                        deleteImportedPlaylist(it.playlist.id)
-                        delete(it.playlist)
-                    }
-                }
-                database.uploadedSongsByNameAsc().first().forEach {
-                    update(it.song.copy(isUploaded = false))
-                }
-                database.albumsUploadedByCreateDateAsc().first().forEach {
-                    update(it.album.copy(isUploaded = false))
-                }
-            }
-
+            removeYouTubeContent(tagged = true)
             PendingYouTubePlaylists.clear(context)
             lastSectionSyncAt.clear()
             updateState { copy(overallStatus = SyncStatus.Completed, currentOperation = "") }
