@@ -456,13 +456,21 @@ class PhoneLinkHost @Inject constructor(
         }
     }
 
+    private fun reasonFor(request: LinkRequest, reason: String?): String {
+        if (reason != null && reason != "unknown") return reason
+        val id = request.header(LinkAuth.Header)?.split(' ')?.getOrNull(1) ?: return "unknown"
+        if (!PairedDeviceStore.isLocked(prefs, id)) return "unknown"
+        synchronized(lock) { _devices.value = PairedDeviceStore.read(prefs) }
+        return "locked"
+    }
+
     private fun route(request: LinkRequest): LinkResponse {
         // a device still on the old protocol sends its key in a header; told to update rather than turned away as unpaired, which made it forget this phone
         if (request.header(LinkWire.OldKeyHeader) != null) return LinkResponse.status(426, "update mochy on that device")
         // the call must be signed by a paired device's key; the key itself is never in the call
         val verdict = verifier.check(request) { id -> _devices.value.firstOrNull { it.id == id }?.key }
         val device = verdict.id?.let { id -> _devices.value.firstOrNull { it.id == id } }
-            ?: return LinkResponse.refused(LinkIdentity.id(context), verdict.reason ?: "unknown")
+            ?: return LinkResponse.refused(LinkIdentity.id(context), reasonFor(request, verdict.reason))
         seen(device)
         return when {
             request.path == "/hello" -> hello(request, device)

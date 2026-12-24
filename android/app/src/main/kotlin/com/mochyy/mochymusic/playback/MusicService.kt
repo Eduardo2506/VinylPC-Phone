@@ -1487,6 +1487,8 @@ class MusicService :
             )
         }.distinctUntilChanged().collect(scope) { audioPass.update(it.enabled, it.mode, it.blocked, it.fixedVolume, it.driver, it.everyRate) }
 
+        currentMediaMetadata.distinctUntilChangedBy { it?.id }.collectLatest(scope) { it?.let { metadata -> savedSong(metadata) } }
+
         currentSong.debounce(1000).collect(scope) { song ->
             updateNotification()
             updateWidgetUI(player.isPlaying)
@@ -2515,7 +2517,11 @@ class MusicService :
         val song = database.song(mediaId).first()
         val mediaMetadata = withContext(Dispatchers.Main) {
             player.findNextMediaItemById(mediaId)?.metadata
-        } ?: return
+        }
+        if (mediaMetadata == null) {
+            recoveredSongs.remove(mediaId)
+            return
+        }
         val duration = song?.song?.duration?.takeIf { it != -1 }
             ?: mediaMetadata.duration.takeIf { it != -1 }
             ?: playbackData?.durationSec
@@ -3470,10 +3476,16 @@ class MusicService :
         }
     }
 
+    private suspend fun savedSong(metadata: com.mochyy.mochymusic.models.MediaMetadata): com.mochyy.mochymusic.db.entities.Song? = withContext(Dispatchers.IO) {
+        database.getSongByIdBlocking(metadata.id) ?: runCatching { database.insert(metadata) }
+            .onFailure { Timber.tag(TAG).w(it, "couldn't save ${metadata.id}") }
+            .let { database.getSongByIdBlocking(metadata.id) }
+    }
+
     fun toggleLike() {
+        val metadata = player.currentMetadata ?: return
         scope.launch {
-            val songToToggle = currentSong.first()
-            songToToggle?.let {
+            savedSong(metadata)?.let {
                 val song = it.song.toggleLike()
                 database.query {
                     update(song)
@@ -3503,7 +3515,8 @@ class MusicService :
     // a heart that says which way it wants the song (vivo's music card) only flips it when it isn't that way yet
     fun setLiked(liked: Boolean) {
         scope.launch {
-            if (currentSong.first()?.song?.let { it.liked != liked } == true) toggleLike()
+            val metadata = player.currentMetadata ?: return@launch
+            if (savedSong(metadata)?.song?.let { it.liked != liked } == true) toggleLike()
         }
     }
 
@@ -5246,6 +5259,7 @@ class MusicService :
             !dataStore.get(PauseListenHistoryKey, false)
         ) {
             database.query {
+                if (getSongByIdBlocking(mediaItem.mediaId) == null) mediaItem.metadata?.let { runCatching { insert(it) } }
                 incrementTotalPlayTime(mediaItem.mediaId, playTimeMs)
                 try {
                     insert(

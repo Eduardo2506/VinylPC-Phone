@@ -103,12 +103,25 @@ internal object PairedDeviceStore {
         return devices
     }
 
+    private fun opens(json: JSONObject): Boolean {
+        val key = json.optString("key")
+        return !SecretVault.open(key, SecretVault.LinkDomain).isNullOrBlank() || !SecretVault.open(key, SecretVault.DefaultDomain).isNullOrBlank()
+    }
+
+    private fun locked(prefs: SharedPreferences): List<JSONObject> {
+        val array = runCatching { JSONArray(prefs.getString(ListKey, null) ?: return emptyList()) }.getOrNull() ?: return emptyList()
+        return (0 until array.length()).mapNotNull(array::optJSONObject).filter { it.optString("id").isNotBlank() && !opens(it) }
+    }
+
+    fun isLocked(prefs: SharedPreferences, id: String): Boolean = locked(prefs).any { it.optString("id") == id }
+
     // cache paired status in memory so volume key presses and ui reads skip shared preferences lookups
     @Volatile
     private var cachedHasAny: Boolean? = null
 
     fun write(prefs: SharedPreferences, list: List<PairedDevice>) {
-        cachedHasAny = list.isNotEmpty()
+        val kept = locked(prefs).filter { held -> list.none { it.id == held.optString("id") } }
+        cachedHasAny = list.isNotEmpty() || kept.isNotEmpty()
         SecretGuard.register("link_devices", *list.map { it.key }.toTypedArray())
         val array = JSONArray(
             list.map {
@@ -128,6 +141,7 @@ internal object PairedDeviceStore {
                     .put("mirrorLibrary", it.mirrorLibrary)
             },
         )
+        kept.forEach(array::put)
         prefs.edit { putString(ListKey, array.toString()) }
     }
 

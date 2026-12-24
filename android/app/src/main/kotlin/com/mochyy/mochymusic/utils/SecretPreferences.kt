@@ -41,7 +41,7 @@ class SecretPreferences(private val raw: DataStore<Preferences>) : DataStore<Pre
             val secondHit = cachedUnsealed
             if (secondHit != null && secondHit.first === stored) return@synchronized secondHit.second
             val plain = unseal(stored)
-            cachedUnsealed = stored to plain
+            if (!isLocked(stored, plain)) cachedUnsealed = stored to plain
             plain
         }
     }
@@ -59,14 +59,15 @@ class SecretPreferences(private val raw: DataStore<Preferences>) : DataStore<Pre
                 nextPlain = plainBefore
                 return@updateData currentStored
             }
-            val (sealed, changedSecret) = sealDiff(plainAfter, plainBefore, currentStored)
+            val (diff, changedSecret) = sealDiff(plainAfter, plainBefore, currentStored)
+            val sealed = keepLocked(diff, plainBefore, currentStored)
             nextPlain = plainAfter
             secretChanged = changedSecret
             sealed
         }
         val plain = nextPlain ?: unsealMemoized(stored)
         // store the fresh sealed-to-plain pair so readers don't decrypt every secret again after a write
-        cachedUnsealed = stored to plain
+        if (!isLocked(stored, plain)) cachedUnsealed = stored to plain
         if (secretChanged) registerGuard(plain)
         return plain
     }
@@ -77,7 +78,7 @@ class SecretPreferences(private val raw: DataStore<Preferences>) : DataStore<Pre
         if (SecretKeys.none { key -> stored[key]?.let { SecretVault.needsUpgrade(it) } == true }) return
         raw.updateData { currentStored ->
             val plain = unsealMemoized(currentStored)
-            sealDiff(plain, plain, currentStored).first
+            keepLocked(sealDiff(plain, plain, currentStored).first, plain, currentStored)
         }
     }
 
@@ -103,6 +104,16 @@ class SecretPreferences(private val raw: DataStore<Preferences>) : DataStore<Pre
             TurnstileBypassTokenKey,
             ProxyPasswordKey,
         )
+
+        fun isLocked(stored: Preferences, plain: Preferences): Boolean = SecretKeys.any { stored[it] != null && plain[it] == null }
+
+        fun keepLocked(sealed: Preferences, plainBefore: Preferences, stored: Preferences): Preferences {
+            val locked = SecretKeys.filter { stored[it] != null && plainBefore[it] == null && sealed[it] == null }
+            if (locked.isEmpty()) return sealed
+            val out = sealed.toMutablePreferences()
+            locked.forEach { key -> stored[key]?.let { out[key] = it } }
+            return out.toPreferences()
+        }
 
         private fun registerGuard(plain: Preferences) {
             val active = ArrayList<String>(SecretKeys.size)
