@@ -25,6 +25,9 @@ mod smtc;
 mod thumb_bar;
 #[cfg(windows)]
 mod spotify_window;
+mod youtube_desk;
+#[cfg(windows)]
+mod youtube_window;
 mod system;
 mod theme;
 mod transport;
@@ -139,6 +142,14 @@ pub fn run() {
     #[cfg(windows)]
     if args.iter().any(|a| a == spotify_window::FLAG) {
         if let Err(e) = spotify_window::run() {
+            eprintln!("{e}");
+            std::process::exit(1);
+        }
+        return;
+    }
+    #[cfg(windows)]
+    if args.iter().any(|a| a == youtube_window::FLAG) {
+        if let Err(e) = youtube_window::run() {
             eprintln!("{e}");
             std::process::exit(1);
         }

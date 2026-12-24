@@ -181,7 +181,17 @@ pub struct WallClock {
 pub fn wall_clock() -> WallClock {
     use chrono::{Datelike, Timelike};
     let now = chrono::Local::now();
-    let (hour, language) = (now.hour(), current_language());
+    WallClock {
+        second: now.second(),
+        weekday: now.weekday().num_days_from_monday() as usize,
+        day: now.day(),
+        month: now.month(),
+        ..clock_at(now.hour(), now.minute())
+    }
+}
+
+fn clock_at(hour: u32, minute: u32) -> WallClock {
+    let language = current_language();
     let whole = matches!(language, Language::French | Language::PortugueseBrazilian);
     let half = match (language, hour < 12) {
         (Language::Spanish, true) => "a. m.",
@@ -194,12 +204,21 @@ pub fn wall_clock() -> WallClock {
     WallClock {
         hour,
         shown_hour: if whole { hour } else { (hour + 11) % 12 + 1 },
-        minute: now.minute(),
-        second: now.second(),
+        minute,
+        second: 0,
         half: (!whole).then_some(half),
-        weekday: now.weekday().num_days_from_monday() as usize,
-        day: now.day(),
-        month: now.month(),
+        weekday: 0,
+        day: 1,
+        month: 1,
+    }
+}
+
+pub fn clock_words(hour: u32, minute: u32) -> String {
+    let now = clock_at(hour, minute);
+    match now.half {
+        Some(half) if current_language() == Language::Korean => format!("{half} {}:{:02}", now.shown_hour, minute),
+        Some(half) => format!("{}:{:02} {half}", now.shown_hour, minute),
+        None => format!("{:02}:{:02}", hour, minute),
     }
 }
 
@@ -765,6 +784,24 @@ const PT_BR_PATTERNS: &[(&str, &str)] = &[
 // ==================== TRANSLATION TABLES ====================
 
 const KO: &[(&str, &str)] = &[
+    ("Everything was already up to date", "이미 최신 상태예요"),
+    ("New: {likes} likes, {lists} playlists, {songs} songs in playlists", "새로 추가: 좋아요 {likes}곡, 재생목록 {lists}개, 재생목록 노래 {songs}곡"),
+    ("Waiting for you to sign in", "로그인을 기다리는 중"),
+    ("Sign in again to keep syncing", "계속 동기화하려면 다시 로그인하세요"),
+    ("Sign in to bring your likes and playlists from YouTube Music. You sign in on Google's own page: Vinyl never sees your password.", "로그인하면 YouTube Music의 좋아요와 재생목록을 가져와요. Google 페이지에서 로그인하며 Vinyl은 비밀번호를 볼 수 없어요."),
+    ("Sign in", "로그인"),
+    ("Finish signing in in the window that opened.", "열린 창에서 로그인을 마치세요."),
+    ("Couldn't sign in. Try again in a moment.", "로그인하지 못했어요. 잠시 후 다시 시도하세요."),
+    ("Syncing…", "동기화 중…"),
+    ("Couldn't sync. It'll try again next time.", "동기화하지 못했어요. 다음에 다시 시도해요."),
+    ("Last synced: {time}", "마지막 동기화: {time}"),
+    ("Not synced yet", "아직 동기화 안 됨"),
+    ("Sync now", "지금 동기화"),
+    ("Sign out", "로그아웃"),
+    ("Sync when Vinyl opens", "Vinyl을 열 때 동기화"),
+    ("Send my likes to YouTube Music", "내 좋아요를 YouTube Music에 보내기"),
+    ("Syncing", "동기화"),
+    ("Vinyl only adds what's new: it never deletes songs or playlists, here or in your account. With the second switch on, a like you give or take away in Vinyl from now on also changes in YouTube Music.", "Vinyl은 새 항목만 추가하며 여기서나 계정에서 노래나 재생목록을 지우지 않아요. 두 번째 옵션을 켜면 앞으로 Vinyl에서 누르거나 취소한 좋아요가 YouTube Music에도 반영돼요."),
     ("These lyrics have no timing", "이 가사에는 시간 정보가 없어요"),
     ("They can't follow the music, but the voice is turned down.", "음악을 따라갈 수 없지만 목소리는 줄여 두었어요."),
     ("Looking for the lyrics…", "가사를 찾는 중…"),
@@ -1943,6 +1980,23 @@ const KO: &[(&str, &str)] = &[
 ];
 
 const ES: &[(&str, &str)] = &[
+    ("Everything was already up to date", "Ya estaba todo al día"),
+    ("New: {likes} likes, {lists} playlists, {songs} songs in playlists", "Nuevo: {likes} Me gusta, {lists} listas y {songs} canciones en listas"),
+    ("Waiting for you to sign in", "Esperando que inicies sesión"),
+    ("Sign in again to keep syncing", "Inicia sesión otra vez para seguir sincronizando"),
+    ("Sign in to bring your likes and playlists from YouTube Music. You sign in on Google's own page: Vinyl never sees your password.", "Inicia sesión para traer tus Me gusta y tus listas de YouTube Music. Entras en la página de Google: Vinyl nunca ve tu contraseña."),
+    ("Sign in", "Iniciar sesión"),
+    ("Finish signing in in the window that opened.", "Termina de iniciar sesión en la ventana que se abrió."),
+    ("Couldn't sign in. Try again in a moment.", "No se pudo iniciar sesión. Inténtalo en un momento."),
+    ("Syncing…", "Sincronizando…"),
+    ("Couldn't sync. It'll try again next time.", "No se pudo sincronizar. Lo intentará la próxima vez."),
+    ("Last synced: {time}", "Última sincronización: {time}"),
+    ("Not synced yet", "Aún sin sincronizar"),
+    ("Sign out", "Cerrar sesión"),
+    ("Sync when Vinyl opens", "Sincronizar al abrir Vinyl"),
+    ("Send my likes to YouTube Music", "Enviar mis Me gusta a YouTube Music"),
+    ("Syncing", "Sincronización"),
+    ("Vinyl only adds what's new: it never deletes songs or playlists, here or in your account. With the second switch on, a like you give or take away in Vinyl from now on also changes in YouTube Music.", "Vinyl solo agrega lo nuevo: nunca borra canciones ni listas, ni aquí ni en tu cuenta. Con la segunda opción activada, los Me gusta que des o quites en Vinyl desde ahora también cambian en YouTube Music."),
     ("These lyrics have no timing", "Esta letra no tiene tiempos"),
     ("They can't follow the music, but the voice is turned down.", "No puede seguir la música, pero la voz ya está baja."),
     ("Looking for the lyrics…", "Buscando la letra…"),
@@ -3442,6 +3496,24 @@ const ES: &[(&str, &str)] = &[
 ];
 
 const FR: &[(&str, &str)] = &[
+    ("Everything was already up to date", "Tout était déjà à jour"),
+    ("New: {likes} likes, {lists} playlists, {songs} songs in playlists", "Nouveau : {likes} titres likés, {lists} playlists, {songs} titres en playlists"),
+    ("Waiting for you to sign in", "En attente de votre connexion"),
+    ("Sign in again to keep syncing", "Reconnectez-vous pour continuer la synchronisation"),
+    ("Sign in to bring your likes and playlists from YouTube Music. You sign in on Google's own page: Vinyl never sees your password.", "Connectez-vous pour importer vos titres likés et vos playlists YouTube Music. La connexion se fait sur la page de Google : Vinyl ne voit jamais votre mot de passe."),
+    ("Sign in", "Se connecter"),
+    ("Finish signing in in the window that opened.", "Terminez la connexion dans la fenêtre ouverte."),
+    ("Couldn't sign in. Try again in a moment.", "Connexion impossible. Réessayez dans un instant."),
+    ("Syncing…", "Synchronisation…"),
+    ("Couldn't sync. It'll try again next time.", "Synchronisation impossible. Nouvel essai la prochaine fois."),
+    ("Last synced: {time}", "Dernière synchronisation : {time}"),
+    ("Not synced yet", "Pas encore synchronisé"),
+    ("Sync now", "Synchroniser"),
+    ("Sign out", "Se déconnecter"),
+    ("Sync when Vinyl opens", "Synchroniser à l'ouverture de Vinyl"),
+    ("Send my likes to YouTube Music", "Envoyer mes likes à YouTube Music"),
+    ("Syncing", "Synchronisation"),
+    ("Vinyl only adds what's new: it never deletes songs or playlists, here or in your account. With the second switch on, a like you give or take away in Vinyl from now on also changes in YouTube Music.", "Vinyl ajoute seulement les nouveautés : il ne supprime jamais de titres ni de playlists, ici ou dans votre compte. Avec la seconde option, les likes ajoutés ou retirés dans Vinyl changent aussi dans YouTube Music."),
     ("These lyrics have no timing", "Ces paroles ne sont pas synchronisées"),
     ("They can't follow the music, but the voice is turned down.", "Elles ne peuvent pas suivre la musique, mais la voix est baissée."),
     ("Looking for the lyrics…", "Recherche des paroles…"),
@@ -4605,6 +4677,24 @@ const FR: &[(&str, &str)] = &[
 ];
 
 const PT_BR: &[(&str, &str)] = &[
+    ("Everything was already up to date", "Já estava tudo em dia"),
+    ("New: {likes} likes, {lists} playlists, {songs} songs in playlists", "Novo: {likes} curtidas, {lists} playlists e {songs} músicas em playlists"),
+    ("Waiting for you to sign in", "Esperando você entrar"),
+    ("Sign in again to keep syncing", "Entre de novo para continuar sincronizando"),
+    ("Sign in to bring your likes and playlists from YouTube Music. You sign in on Google's own page: Vinyl never sees your password.", "Entre para trazer suas curtidas e playlists do YouTube Music. O login é na página do Google: o Vinyl nunca vê sua senha."),
+    ("Sign in", "Entrar"),
+    ("Finish signing in in the window that opened.", "Termine de entrar na janela que abriu."),
+    ("Couldn't sign in. Try again in a moment.", "Não foi possível entrar. Tente de novo em instantes."),
+    ("Syncing…", "Sincronizando…"),
+    ("Couldn't sync. It'll try again next time.", "Não foi possível sincronizar. Vai tentar na próxima."),
+    ("Last synced: {time}", "Última sincronização: {time}"),
+    ("Not synced yet", "Ainda não sincronizado"),
+    ("Sync now", "Sincronizar agora"),
+    ("Sign out", "Sair"),
+    ("Sync when Vinyl opens", "Sincronizar ao abrir o Vinyl"),
+    ("Send my likes to YouTube Music", "Enviar minhas curtidas ao YouTube Music"),
+    ("Syncing", "Sincronização"),
+    ("Vinyl only adds what's new: it never deletes songs or playlists, here or in your account. With the second switch on, a like you give or take away in Vinyl from now on also changes in YouTube Music.", "O Vinyl só adiciona o que é novo: nunca apaga músicas nem playlists, aqui ou na sua conta. Com a segunda opção, as curtidas que você der ou tirar no Vinyl também mudam no YouTube Music."),
     ("These lyrics have no timing", "Esta letra não tem tempos"),
     ("They can't follow the music, but the voice is turned down.", "Ela não acompanha a música, mas a voz já está baixa."),
     ("Looking for the lyrics…", "Procurando a letra…"),

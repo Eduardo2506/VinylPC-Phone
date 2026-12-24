@@ -31,7 +31,7 @@ fn from_player(uri: &wry::http::Uri) -> bool {
 
 impl Page {
     fn open(&mut self, event_loop: &ActiveEventLoop) -> Result<(), String> {
-        let looks = Window::default_attributes().with_title("Vinyl · Spotify").with_inner_size(LogicalSize::new(1040.0, 760.0));
+        let looks = Window::default_attributes().with_title("Vinyl · Spotify").with_inner_size(LogicalSize::new(1040.0, 760.0)).with_window_icon(crate::window_icon());
         let window = event_loop.create_window(looks).map_err(|e| e.to_string())?;
         let proxy = self.proxy.clone();
         let view = WebViewBuilder::new()
