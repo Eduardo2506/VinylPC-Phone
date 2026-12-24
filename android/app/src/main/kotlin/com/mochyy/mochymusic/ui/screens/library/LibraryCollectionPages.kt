@@ -5,6 +5,7 @@ package com.mochyy.mochymusic.ui.screens.library
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -128,7 +129,8 @@ internal fun LibraryArtistsPage(navController: NavController) {
 @Composable
 internal fun LibraryPlaylistsPage(navController: NavController) {
     val viewModel: LibraryHomeViewModel = hiltViewModel()
-    val playlists by viewModel.playlists.collectAsState()
+    val all by viewModel.playlists.collectAsState()
+    val playlists = remember(all) { all.withoutYouTubeLikes() }
     val resources = LocalContext.current.resources
     val database = LocalDatabase.current
     val player = LocalPlayerConnection.current

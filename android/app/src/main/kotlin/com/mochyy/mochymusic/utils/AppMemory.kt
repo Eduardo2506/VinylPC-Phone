@@ -76,7 +76,6 @@ object AppMemory {
         com.mochyy.mochymusic.playback.YouTubePlayReporter.trimMemory()
         com.mochyy.mochymusic.ui.player.CanvasLookupStore.trimMemory()
         PlaybackLogManager.trimMemory()
-        com.music.shazamkit.Shazam.clearCache()
         scope.launch(Dispatchers.Main) {
             CatalogBackend.releaseWebViews()
             com.mochyy.mochymusic.modules.pack.MochyPackManager.releaseOfficialPackWebViews()

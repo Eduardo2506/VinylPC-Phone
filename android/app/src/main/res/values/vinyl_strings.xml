@@ -15,7 +15,9 @@
     <string name="recognize_unknown">I don\'t know this one</string>
     <string name="recognize_unknown_note">Try again during a part with more music.</string>
     <string name="recognize_failed">Couldn\'t listen</string>
-    <string name="recognize_failed_note">Check your connection and that no other app is using the microphone.</string>
+    <string name="recognize_failed_note">Check that no other app is using the microphone.</string>
+    <string name="recognize_offline">Couldn\'t look it up</string>
+    <string name="recognize_offline_note">Check your connection and try again.</string>
     <string name="recognize_no_mic">Vinyl needs the microphone</string>
     <string name="recognize_no_mic_note">It\'s only used while this screen is listening. If the question no longer shows, allow it in the phone\'s settings.</string>
     <string name="recognize_again">Listen again</string>
