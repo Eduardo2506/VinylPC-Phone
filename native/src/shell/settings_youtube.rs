@@ -37,7 +37,7 @@ pub(crate) fn sends_likes(settings: &vinyl_core::library::AppSettings) -> bool {
     pref_bool(settings, PUSH, false)
 }
 
-fn when(at: i64) -> String {
+pub(super) fn when(at: i64) -> String {
     let Some(at) = Local.timestamp_millis_opt(at).single() else { return String::new() };
     let time = crate::i18n::clock_words(at.hour(), at.minute());
     if at.date_naive() == Local::now().date_naive() {

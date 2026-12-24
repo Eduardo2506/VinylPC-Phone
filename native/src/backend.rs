@@ -12,6 +12,7 @@ use crate::audio::ear::{Ear, Source};
 use vinyl_core::import::later::Links;
 use vinyl_core::import::{self, ImportList};
 use vinyl_core::recognize::Heard;
+use vinyl_core::backup::{Keeper, Place};
 use vinyl_core::youtube::account::{Session, SIGNED_OUT};
 use crate::youtube_desk::{self, Desk};
 use vinyl_core::updater::{self, Prepared, Release};
@@ -136,6 +137,7 @@ pub enum Reply {
     // every speaker this computer has, for the device output page
     Outputs(Vec<crate::audio::OutputChoice>),
     Integration(IntegrationNews),
+    Backup(BackupNews),
     Update(UpdateNews),
     Search { query: String, filter: Option<String>, result: Result<SearchOutcome, String> },
     SearchMore { query: String, filter: String, result: Result<(Vec<YTItem>, Option<String>), String> },
@@ -206,6 +208,21 @@ pub enum UpdateNews {
     Progress(f32),
     Ready(Prepared),
     Failed(String),
+}
+
+pub enum BackupAsk {
+    Look,
+    Choose(Option<Place>),
+    PickFolder,
+    Auto(bool),
+    Now,
+    Due,
+    Restore(PathBuf),
+}
+
+pub struct BackupNews {
+    pub view: vinyl_core::backup::View,
+    pub said: Option<(String, bool)>,
 }
 
 // what came back from the scrobble sites and their sign-ins
@@ -325,6 +342,7 @@ enum Request {
     ClearCache,
     ExportUserData,
     ImportUserData,
+    Backup(BackupAsk),
     PickMusicFolder,
     PickLocalFiles,
     ScanOsLocal,
@@ -473,6 +491,14 @@ impl Backend {
                     let local = LocalMusic::new(&library.data_dir());
                     let mods = Arc::new(tokio::sync::RwLock::new(modules::load(&library.data_dir())));
                     let link = LinkHub::new(library.clone(), local.clone());
+                    let keeper = Arc::new(Keeper::open(&library.data_dir(), &link.name().await));
+                    let due = req_loop.clone();
+                    tokio::spawn(async move {
+                        tokio::time::sleep(BACKUP_AFTER).await;
+                        while due.send(Request::Backup(BackupAsk::Due)).is_ok() {
+                            tokio::time::sleep(BACKUP_LOOK).await;
+                        }
+                    });
                     // caps concurrent cover decodes so startup shelves never pile up dozens of decoded bitmaps in ram
                     let image_gate = Arc::new(tokio::sync::Semaphore::new(4));
                     // caps concurrent mood category cover prefetches to avoid YouTube rate-limiting
@@ -636,6 +662,7 @@ impl Backend {
                         let import_now = import_now.clone();
                         let ear = ear_now.clone();
                         let desk = desk_now.clone();
+                        let keeper = keeper.clone();
                         let tv_desk = tv_now.clone();
                         let mods = mods.clone();
                         let recommender = recommender.clone();
@@ -1131,6 +1158,7 @@ impl Backend {
                                     import_user_data(&library, &outgoing, &lib_outgoing, &wake).await;
                                     None
                                 }
+                                Request::Backup(ask) => back_up(ask, &keeper, &library, &link, &outgoing, &lib_outgoing).await.map(Reply::Backup),
                                 Request::LocalTracks => Some(Reply::LocalTracks { tracks: local.all().await, scanning: false }),
                                 Request::PickMusicFolder => {
                                     if let Some(folder) = crate::system::pick_folder("Add a music folder").await {
@@ -2054,6 +2082,10 @@ impl Backend {
         let _ = self.requests.send(Request::ExportUserData);
     }
 
+    pub fn backup(&self, ask: BackupAsk) {
+        let _ = self.requests.send(Request::Backup(ask));
+    }
+
     pub fn import_user_data(&self) {
         let _ = self.requests.send(Request::ImportUserData);
     }
@@ -2856,6 +2888,65 @@ async fn keep_picture(name: String, width: u32, height: u32, rgba: Vec<u8>) -> O
     let Some(file) = crate::system::save_file("Save picture", &name, "PNG", &["png"]).await else { return None };
     let kept = tokio::task::spawn_blocking(move || image::save_buffer_with_format(&file, &rgba, width, height, image::ColorType::Rgba8, image::ImageFormat::Png)).await;
     Some(if matches!(kept, Ok(Ok(()))) { "Picture saved.".into() } else { "Couldn't save the picture.".into() })
+}
+
+const BACKUP_AFTER: Duration = Duration::from_secs(90);
+const BACKUP_LOOK: Duration = Duration::from_secs(30 * 60);
+
+async fn back_up(ask: BackupAsk, keeper: &Arc<Keeper>, library: &Library, link: &LinkHub, out: &mpsc::Sender<Reply>, lib_out: &mpsc::Sender<LibraryReply>) -> Option<BackupNews> {
+    let kept = |done: Result<bool, String>| match done {
+        Ok(_) => ("Copy saved.".to_string(), true),
+        Err(why) => {
+            crate::diag::log(&format!("[backup] {why}"));
+            ("Couldn't save the copy. Check that your cloud's folder is there.".to_string(), false)
+        }
+    };
+    let said = match ask {
+        BackupAsk::Look => None,
+        BackupAsk::Auto(on) => {
+            keeper.set_auto(on);
+            None
+        }
+        BackupAsk::Choose(None) => {
+            keeper.choose(None);
+            None
+        }
+        BackupAsk::Choose(Some(place)) => {
+            keeper.choose(Some(place));
+            Some(kept(keeper.save(library, true).await))
+        }
+        BackupAsk::PickFolder => match crate::system::pick_folder("Folder for Vinyl's copies").await {
+            Some(folder) => {
+                keeper.choose(Some(Place { name: String::new(), folder: folder.join("Vinyl") }));
+                Some(kept(keeper.save(library, true).await))
+            }
+            None => None,
+        },
+        BackupAsk::Now => Some(kept(keeper.save(library, true).await)),
+        BackupAsk::Due => {
+            if !keeper.is_due() {
+                return None;
+            }
+            if let Err(why) = keeper.save(library, false).await {
+                crate::diag::log(&format!("[backup] {why}"));
+            }
+            None
+        }
+        BackupAsk::Restore(file) => Some(match keeper.restore(library, link, &file).await {
+            Ok(snapshot) => {
+                let _ = lib_out.send(LibraryReply::Snapshot(snapshot));
+                let _ = out.send(Reply::Settings(library.get_settings().await));
+                ("Your copy is back.".into(), true)
+            }
+            Err(why) => {
+                crate::diag::log(&format!("[backup] {why}"));
+                ("Couldn't restore that copy. Nothing was changed.".into(), false)
+            }
+        }),
+    };
+    let keeper = keeper.clone();
+    let view = tokio::task::spawn_blocking(move || keeper.view()).await.ok()?;
+    Some(BackupNews { view, said })
 }
 
 async fn export_user_data(library: &Library, out: &mpsc::Sender<Reply>, wake: &Wake) {

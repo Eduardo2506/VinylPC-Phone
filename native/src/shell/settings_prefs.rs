@@ -19,10 +19,11 @@ pub(crate) enum Category {
     Local,
     Advanced,
     Experimental,
+    About,
 }
 
 impl Category {
-    pub(crate) const ALL: [Category; 13] = [
+    pub(crate) const ALL: [Category; 14] = [
         Category::AudioLab,
         Category::Playback,
         Category::NowPlaying,
@@ -36,6 +37,7 @@ impl Category {
         Category::Local,
         Category::Advanced,
         Category::Experimental,
+        Category::About,
     ];
 
     pub(crate) fn label(self) -> &'static str {
@@ -53,6 +55,7 @@ impl Category {
             Self::Local => "Local music",
             Self::Advanced => "Advanced",
             Self::Experimental => "Experimental",
+            Self::About => "About Vinyl",
         }
     }
 
@@ -71,6 +74,7 @@ impl Category {
             Self::Local => "music",
             Self::Advanced => "settings",
             Self::Experimental => "flask",
+            Self::About => "vinyl",
         }
     }
 
@@ -89,6 +93,7 @@ impl Category {
             "local" => Some(Self::Local),
             "advanced" => Some(Self::Advanced),
             "experimental" | "exp" | "labs" => Some(Self::Experimental),
+            "about" => Some(Self::About),
             _ => None,
         }
     }
@@ -149,6 +154,8 @@ pub(crate) const SEARCH_INDEX: &[SearchEntry] = &[
     SearchEntry { title: "Animations", keywords: "motion springs", cat: Category::Appearance, sub: None },
     SearchEntry { title: "Download liked songs automatically", keywords: "offline auto download favorites", cat: Category::Storage, sub: None },
     SearchEntry { title: "Floating lyrics over other windows", keywords: "mini player overlay always on top", cat: Category::NowPlaying, sub: None },
+    SearchEntry { title: "Automatic backup", keywords: "cloud google drive onedrive dropbox restore copy nube copia", cat: Category::Storage, sub: None },
+    SearchEntry { title: "Share Vinyl", keywords: "about invite friends whatsapp discord link version license compartir", cat: Category::About, sub: None },
     SearchEntry { title: "Storage & backups", keywords: "cache export import json", cat: Category::Storage, sub: None },
     SearchEntry { title: "Device integration", keywords: "phone pair remote sync", cat: Category::Devices, sub: None },
     SearchEntry { title: "Local music folders", keywords: "flac mp3 m4a local", cat: Category::Local, sub: None },

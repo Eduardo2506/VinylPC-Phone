@@ -26,6 +26,7 @@ pub enum WindowRequest {
     Close,
     // quits even when closing only hides to the tray, for the tray's quit, profile switches and updates
     Quit,
+    ShareVinyl,
     // the tray icon shows or hides the window
     #[cfg(any(target_os = "linux", windows))]
     Show,
