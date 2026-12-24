@@ -124,6 +124,7 @@ class CastMediaProxy(
         contentLength: Long,
         dlnaFeatures: String,
         remuxMp4: Boolean,
+        toWav: Boolean = false,
     ): ServedTrack? = withContext(Dispatchers.IO) {
         val parsedUpstream = upstreamUrl.toHttpUrlOrNull()
         if (parsedUpstream == null || !parsedUpstream.isHttps) {
@@ -135,6 +136,17 @@ class CastMediaProxy(
         val token = generateToken()
         val cleanMime = mimeType.substringBefore(';').trim().ifBlank { "audio/mp4" }
         val ext = extensionFor(cleanMime)
+
+        if (toWav) {
+            val song = runCatching { downloadAsWav(upstreamUrl, headers, token, contentLength) }
+                .onFailure {
+                    if (it is kotlinx.coroutines.CancellationException) throw it
+                    Timber.w(it, "CastMediaProxy couldn't turn the song into wav")
+                }
+                .getOrNull() ?: return@withContext null
+            replaceEntry(Entry.LocalFile(token, cleanMime, dlnaFeatures, song), keep = song)
+            return@withContext ServedTrack("http://$localIp:$listeningPort/media/$token.$ext", cleanMime, song.length(), dlnaFeatures)
+        }
 
         val isMp4 = cleanMime.equals("audio/mp4", ignoreCase = true) ||
             cleanMime.equals("audio/m4a", ignoreCase = true) ||
@@ -186,6 +198,22 @@ class CastMediaProxy(
             contentLength = file.length(),
             dlnaFeatures = dlnaFeatures,
         )
+    }
+
+    private suspend fun downloadAsWav(url: String, headers: Map<String, String>, token: String, knownLength: Long): File? {
+        val song = downloadAndRemux(url, headers, token, knownLength) ?: return null
+        val wav = File(cacheDir, "cast_play_$token.wav")
+        trackFile(wav)
+        val job = currentCoroutineContext()
+        try {
+            AudioToWav.convert(song, wav, MaxWavBytes) { job.ensureActive() }
+            return wav
+        } catch (t: Throwable) {
+            wav.delete()
+            throw t
+        } finally {
+            song.delete()
+        }
     }
 
     private suspend fun downloadAndRemux(
@@ -592,6 +620,7 @@ class CastMediaProxy(
         private const val MaxHeaderCount = 64
         private const val ChunkBytes = 1024L * 1024L
         private const val MaxBufferBytes = 32L * 1024L * 1024L
+        private const val MaxWavBytes = 320L * 1024L * 1024L
         private val tokenRandom = SecureRandom()
 
         private fun generateToken(): String =
@@ -613,7 +642,7 @@ class CastMediaProxy(
             "audio/flac" -> "flac"
             "audio/ogg" -> "ogg"
             "audio/webm" -> "webm"
-            "audio/wav", "audio/x-wav" -> "wav"
+            "audio/wav", "audio/x-wav", "audio/wave" -> "wav"
             else -> "m4a"
         }
 

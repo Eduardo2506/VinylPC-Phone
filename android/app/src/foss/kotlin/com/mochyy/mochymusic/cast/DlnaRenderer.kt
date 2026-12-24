@@ -77,6 +77,9 @@ class DlnaRenderer(
     fun negotiateProfile(mimeType: String): Pair<String, String> =
         negotiateDlnaProfile(mimeType, sinkProtocols)
 
+    fun wavProfile(): Pair<String, String> =
+        (wavTypeIn(sinkProtocols) ?: "audio/wav") to CastMediaProxy.DefaultDlnaFeatures
+
     override suspend fun load(media: RemoteMedia, startMs: Long) = withContext(Dispatchers.IO) {
         stopping = true
         seekTargetMs = -1L
@@ -286,6 +289,11 @@ class DlnaRenderer(
     }
 }
 
+internal fun wavTypeIn(sinkProtocols: List<String>): String? {
+    val taken = sinkProtocols.mapNotNull { entry -> entry.split(':').takeIf { it.size >= 4 && it[0].trim().equals("http-get", ignoreCase = true) }?.get(2)?.trim()?.lowercase() }
+    return listOf("audio/wav", "audio/x-wav", "audio/wave").firstOrNull { it in taken }
+}
+
 // matches a stream's mime type against a dlna renderer's advertised sink protocol info list, samsung tvs advertise their own aac profile names for audio mp4 and matching the exact profile name the tv advertised avoids format not supported rejections
 internal fun negotiateDlnaProfile(mimeType: String, sinkProtocols: List<String>): Pair<String, String> {
     val clean = mimeType.substringBefore(';').trim().lowercase().ifBlank { "audio/mp4" }
@@ -321,14 +329,14 @@ internal fun negotiateDlnaProfile(mimeType: String, sinkProtocols: List<String>)
         if (findProfile("audio/m4a") != null) {
             return "audio/m4a" to baseFlags
         }
-        return "audio/mp4" to baseFlags
+        return (wavTypeIn(sinkProtocols) ?: "audio/mp4") to baseFlags
     }
 
     if (clean == "audio/mpeg" && findProfile("audio/mpeg", "MP3") != null) {
         return "audio/mpeg" to "DLNA.ORG_PN=MP3;$baseFlags"
     }
 
-    return clean to baseFlags
+    return (if (findProfile(clean) != null) clean else wavTypeIn(sinkProtocols) ?: clean) to baseFlags
 }
 
 // what the renderer shows for the song, as a didl-lite item the way upnp describes media
