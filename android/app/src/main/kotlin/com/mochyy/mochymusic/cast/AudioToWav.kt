@@ -15,7 +15,7 @@ internal object AudioToWav {
     private const val WaitUs = 10_000L
     private const val StuckAfter = 1_000
 
-    fun convert(from: File, into: File, maxBytes: Long, keepGoing: () -> Unit) {
+    fun convert(from: File, into: GrowingWav, maxBytes: Long, keepGoing: () -> Unit) {
         val extractor = MediaExtractor()
         var codec: MediaCodec? = null
         try {
@@ -27,8 +27,13 @@ internal object AudioToWav {
             val decoder = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!).also { codec = it }
             decoder.configure(format, null, null, 0)
             decoder.start()
-            WavWriter(into, maxBytes).use { wav -> pump(extractor, decoder, format, wav, keepGoing) }
+            val lengthUs = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) else 0L
+            WavWriter(into, maxBytes, lengthUs).use { wav ->
+                pump(extractor, decoder, format, wav, keepGoing)
+                wav.finish()
+            }
         } finally {
+            into.end()
             runCatching { codec?.stop() }
             runCatching { codec?.release() }
             extractor.release()
@@ -80,21 +85,19 @@ internal object AudioToWav {
     }
 }
 
-internal class WavWriter(file: File, private val maxBytes: Long) : Closeable {
-    private val out = RandomAccessFile(file, "rw").apply {
+internal class WavWriter(private val wav: GrowingWav, private val maxBytes: Long, private val lengthUs: Long) : Closeable {
+    private val out = RandomAccessFile(wav.file, "rw").apply {
         setLength(0L)
         write(ByteArray(HeadBytes))
     }
     private var rate = 0
     private var sides = 0
     private var written = 0L
+    private var planned = -1L
 
     fun write(samples: ByteBuffer, rate: Int, channels: Int, float: Boolean) {
         if (rate <= 0 || channels <= 0) throw IOException("no sample rate")
-        if (this.rate == 0) {
-            this.rate = rate
-            sides = channels.coerceAtMost(2)
-        }
+        if (this.rate == 0) start(rate, channels.coerceAtMost(2))
         if (rate != this.rate || channels.coerceAtMost(2) != sides) throw IOException("the song changes its format halfway")
         val input = samples.order(ByteOrder.nativeOrder())
         val frames = input.remaining() / ((if (float) 4 else 2) * channels)
@@ -105,21 +108,50 @@ internal class WavWriter(file: File, private val maxBytes: Long) : Closeable {
                 if (channel < sides) chunk.putShort(value)
             }
         }
-        written += chunk.position()
-        if (written > maxBytes) throw IOException("the song is too long to convert")
-        out.write(chunk.array(), 0, chunk.position())
+        val room = if (planned >= 0L) planned - written else Long.MAX_VALUE
+        val size = minOf(chunk.position().toLong(), room).toInt()
+        if (written + size > maxBytes) throw IOException("the song is too long to convert")
+        out.write(chunk.array(), 0, size)
+        written += size
+        if (planned >= 0L) wav.grownTo(HeadBytes + written)
+    }
+
+    fun finish() {
+        if (written == 0L) throw IOException("the song came out empty")
+        if (planned < 0L) {
+            head(written)
+            wav.begin(HeadBytes + written)
+            wav.grownTo(HeadBytes + written)
+        } else if (written < planned) {
+            out.setLength(HeadBytes + planned)
+            wav.grownTo(HeadBytes + planned)
+        }
+    }
+
+    private fun start(rate: Int, sides: Int) {
+        this.rate = rate
+        this.sides = sides
+        if (lengthUs <= 0L) return
+        planned = lengthUs * rate / 1_000_000L * sides * 2
+        if (planned > maxBytes) throw IOException("the song is too long to convert")
+        head(planned)
+        wav.begin(HeadBytes + planned)
+    }
+
+    private fun head(bytes: Long) {
+        val head = ByteBuffer.allocate(HeadBytes).order(ByteOrder.LITTLE_ENDIAN)
+        head.put("RIFF".toByteArray()).putInt((bytes + HeadBytes - 8).toInt()).put("WAVEfmt ".toByteArray())
+        head.putInt(16).putShort(1).putShort(sides.toShort()).putInt(rate).putInt(rate * sides * 2).putShort((sides * 2).toShort()).putShort(16)
+        head.put("data".toByteArray()).putInt(bytes.toInt())
+        val at = out.filePointer
+        out.seek(0L)
+        out.write(head.array())
+        out.seek(maxOf(at, HeadBytes.toLong()))
     }
 
     override fun close() {
-        out.use {
-            if (written == 0L) return
-            val head = ByteBuffer.allocate(HeadBytes).order(ByteOrder.LITTLE_ENDIAN)
-            head.put("RIFF".toByteArray()).putInt((written + HeadBytes - 8).toInt()).put("WAVEfmt ".toByteArray())
-            head.putInt(16).putShort(1).putShort(sides.toShort()).putInt(rate).putInt(rate * sides * 2).putShort((sides * 2).toShort()).putShort(16)
-            head.put("data".toByteArray()).putInt(written.toInt())
-            out.seek(0L)
-            out.write(head.array())
-        }
+        out.close()
+        wav.end()
     }
 
     private companion object {

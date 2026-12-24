@@ -86,6 +86,7 @@ class CastConnectionHandler(
     private var watchJob: Job? = null
     private var positionJob: Job? = null
     private var loadJob: Job? = null
+    private var aheadJob: Job? = null
     private var currentMediaId: String? = null
     private var lastLoadedMetadata: AppMediaMetadata? = null
     private var lastLoadedStream: MusicService.CastStream? = null
@@ -266,7 +267,20 @@ class CastConnectionHandler(
             contentLength = contentLength,
             dlnaFeatures = dlnaFeatures,
         )
+        if (target is DlnaRenderer) getReadyForNext(target)
         runCatching { target.load(media, startMs) }.onFailure { Timber.w(it, "Couldn't load the song on the receiver") }
+    }
+
+    private fun getReadyForNext(target: DlnaRenderer) {
+        aheadJob?.cancel()
+        aheadJob = scope.launch {
+            delay(AheadAfterMs)
+            val player = musicService.player
+            val index = player.nextMediaItemIndex
+            if (renderer !== target || index < 0) return@launch
+            val next = musicService.getCastStream(player.getMediaItemAt(index).mediaId, preferMp4 = true) ?: return@launch
+            if (renderer === target) mediaProxy.fetchAhead(next.url, next.headers, next.contentLength)
+        }
     }
 
     private fun needsHeaderProxy(stream: MusicService.CastStream): Boolean {
@@ -315,6 +329,7 @@ class CastConnectionHandler(
     fun release() {
         discovery.release()
         loadJob?.cancel()
+        aheadJob?.cancel()
         watchJob?.cancel()
         positionJob?.cancel()
         if (mediaProxyInit) mediaProxy.stop()
@@ -397,6 +412,7 @@ class CastConnectionHandler(
         val last = renderer ?: return
         renderer = null
         loadJob?.cancel()
+        aheadJob?.cancel()
         watchJob?.cancel()
         positionJob?.cancel()
         val position = last.positionNow()
@@ -415,6 +431,7 @@ class CastConnectionHandler(
 
     private companion object {
         const val PositionTickMs = 500L
+        const val AheadAfterMs = 6_000L
         val WavTypes = setOf("audio/wav", "audio/x-wav", "audio/wave")
     }
 }
