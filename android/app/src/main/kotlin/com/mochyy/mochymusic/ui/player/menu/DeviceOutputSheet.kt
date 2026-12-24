@@ -93,6 +93,7 @@ fun DeviceOutputSheet(onDismiss: () -> Unit) {
 
     val devices by remember { service?.audioOutputs?.devices ?: MutableStateFlow(emptyList()) }.collectAsState()
     val cast = service?.castConnectionHandler
+    val (castScreen, setCastScreen) = rememberPreference(com.mochyy.mochymusic.constants.CastScreenKey, defaultValue = true)
     val castTargets by remember { cast?.targets ?: MutableStateFlow(emptyList()) }.collectAsState()
     val castingTo by remember { cast?.castDeviceName ?: MutableStateFlow(null) }.collectAsState()
     val isCasting by remember { cast?.isCasting ?: MutableStateFlow(false) }.collectAsState()
@@ -252,6 +253,15 @@ fun DeviceOutputSheet(onDismiss: () -> Unit) {
                                 tappedTarget = target.id
                                 cast?.connectTo(target.id)
                             },
+                        )
+                    }
+                    if (castTargets.isNotEmpty() || isCasting) {
+                        DeviceRow(
+                            label = stringResource(R.string.cast_screen),
+                            detail = stringResource(if (castScreen) R.string.cast_screen_on else R.string.cast_screen_off),
+                            icon = Icons.Rounded.Tv,
+                            selected = castScreen,
+                            onClick = { setCastScreen(!castScreen) },
                         )
                     }
                 }

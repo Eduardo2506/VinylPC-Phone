@@ -135,4 +135,7 @@
     <string name="accounts_failed">Couldn\'t send them. Make sure Vinyl is open and up to date on %1$s.</string>
     <string name="share_vinyl">Share Vinyl</string>
     <string name="share_vinyl_words">I listen to music with Vinyl. Get it for your phone or your computer: %1$s</string>
+    <string name="cast_screen">Vinyl screen on the TV</string>
+    <string name="cast_screen_on">Disc, cover and lyrics. Tap to send only the music</string>
+    <string name="cast_screen_off">Only the music. Tap to show disc, cover and lyrics</string>
 </resources>
