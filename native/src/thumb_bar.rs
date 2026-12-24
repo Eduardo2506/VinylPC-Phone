@@ -100,11 +100,15 @@ fn picture(name: &str) -> Option<HICON> {
 const IDENTITY: GUID = GUID::from_u128(0x9F4C2855_9F79_4B39_A8D0_E1D42DE1D5F3);
 
 pub fn introduce(hwnd: *mut c_void) {
+    introduce_as(hwnd, "", "Vinyl", "Eduardo2506.Vinyl");
+}
+
+pub fn introduce_as(hwnd: *mut c_void, with: &str, name: &str, identity: &str) {
     let Ok(program) = std::env::current_exe() else { return };
     let program = program.display().to_string();
     let told = || -> windows::core::Result<()> {
         let store: IPropertyStore = unsafe { SHGetPropertyStoreForWindow(HWND(hwnd)) }?;
-        let words = [(2, format!("\"{program}\"")), (3, format!("{program},-{FACE}")), (4, "Vinyl".to_string()), (5, "Eduardo2506.Vinyl".to_string())];
+        let words = [(2, format!("\"{program}\" {with}").trim().to_string()), (3, format!("{program},-{FACE}")), (4, name.to_string()), (5, identity.to_string())];
         for (pid, value) in words {
             unsafe { store.SetValue(&PROPERTYKEY { fmtid: IDENTITY, pid }, &PROPVARIANT::from(value.as_str())) }?;
         }
