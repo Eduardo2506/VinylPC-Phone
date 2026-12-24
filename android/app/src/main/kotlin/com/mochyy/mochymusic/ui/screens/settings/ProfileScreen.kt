@@ -184,7 +184,7 @@ import com.mochyy.mochymusic.ui.screens.setup.onboarding.ProfileIdCard
 import com.mochyy.mochymusic.ui.screens.social.SocialRoutes
 import com.mochyy.mochymusic.ui.screens.update.rememberUpdateState
 import com.mochyy.mochymusic.ui.screens.update.showAboutSheet
-import com.mochyy.mochymusic.ui.screens.update.showUpdateSheet
+import com.mochyy.mochymusic.ui.screens.update.showUpdateDetailSheet
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
@@ -925,7 +925,10 @@ fun ProfileScreen(navController: NavController) {
                         }
                         VersionCard(
                             hasUpdate = hasUpdate,
-                            onCardClick = { zoomOutState.showAboutSheet() },
+                            onCardClick = {
+                                val news = updateState as? com.mochyy.mochymusic.core.updater.UpdateState.Available
+                                if (news != null) zoomOutState.showUpdateDetailSheet(news.release) else zoomOutState.showAboutSheet()
+                            },
                         )
                         Spacer(Modifier.height(12.dp))
                         DeveloperCard(onClick = { zoomOutState.showAboutSheet() })

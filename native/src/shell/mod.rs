@@ -57,7 +57,7 @@ mod toast;
 mod transition_picture;
 #[cfg(any(target_os = "linux", windows))]
 mod tray_bridge;
-mod update;
+pub(crate) mod update;
 mod volume;
 mod window_controls;
 mod karaoke;

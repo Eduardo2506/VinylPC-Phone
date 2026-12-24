@@ -108,14 +108,13 @@ fun UpdateNotificationOpener(requests: Int, onOpenDevSpace: (Int) -> Unit = {}) 
     LaunchedEffect(requests) {
         if (requests == 0) return@LaunchedEffect
         val release = getLatestRelease(updateChannel(context)).getOrNull()
-        val state = if (release != null && isNewerThanInstalled(release.version)) {
-            UpdateState.Available(release)
+        if (release != null && isNewerThanInstalled(release.version)) {
+            popup.showUpdateDetailSheet(release)
         } else {
-            UpdateState.UpToDate
+            popup.showAboutSheet(onOpenDevSpace = { index ->
+                popup.dismissAll()
+                onOpenDevSpace(index)
+            })
         }
-        popup.showUpdateSheet(state, onOpenDevSpace = { index ->
-            popup.dismissAll()
-            onOpenDevSpace(index)
-        })
     }
 }

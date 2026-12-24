@@ -99,7 +99,7 @@ object ApkVerifier {
                 connectTimeout = connectTimeoutMs
                 readTimeout = readTimeoutMs
                 instanceFollowRedirects = false
-                setRequestProperty("User-Agent", "mochy-android")
+                setRequestProperty("User-Agent", "Vinyl-Android")
             }
             val code = conn.responseCode
             if (code in listOf(301, 302, 303, 307, 308)) {

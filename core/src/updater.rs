@@ -100,8 +100,66 @@ fn compare_versions(a: &str, b: &str) -> Option<Ordering> {
 
 // the newest release later than the running one, or none when this is already the latest
 pub async fn check(http: &reqwest::Client, current: &str, previews: bool) -> Result<Option<Release>, String> {
+    let list = match from_api(http, previews).await {
+        Ok(list) => list,
+        Err(why) => from_feed(http).await.map_err(|_| why)?,
+    };
+    Ok(list
+        .into_iter()
+        .filter(|r| newer(&r.version, current))
+        .max_by(|a, b| compare_versions(&a.version, &b.version).unwrap_or(Ordering::Equal)))
+}
+
+async fn from_feed(http: &reqwest::Client) -> Result<Vec<Release>, reqwest::Error> {
+    let feed = http
+        .get(format!("https://github.com/{REPO}/releases.atom"))
+        .header("User-Agent", "Vinyl-Desktop")
+        .timeout(Duration::from_secs(15))
+        .send()
+        .await?
+        .error_for_status()?
+        .text()
+        .await?;
+    Ok(read_feed(&feed))
+}
+
+fn read_feed(feed: &str) -> Vec<Release> {
+    let plain = |s: &str| s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&");
+    feed.split("<entry>")
+        .skip(1)
+        .filter_map(|entry| {
+            let tag = entry.split_once("/releases/tag/")?.1.split('"').next()?;
+            let version = tag.strip_prefix('v')?;
+            if version_parts(version)?.1.is_some() {
+                return None;
+            }
+            let content = entry.split_once("<content").and_then(|(_, c)| c.split_once('>')).and_then(|(_, c)| c.split_once("</content>")).map_or("", |(c, _)| c);
+            let mut notes = String::new();
+            let mut inside = false;
+            for c in plain(content).replace("<li>", "- ").chars() {
+                match c {
+                    '<' => inside = true,
+                    '>' if inside => inside = false,
+                    c if !inside => notes.push(c),
+                    _ => {}
+                }
+            }
+            let name = platform_words().first().filter(|w| w.starts_with("windows")).map(|word| format!("Vinyl-{version}-{word}.zip"));
+            Some(Release {
+                version: version.to_string(),
+                notes: plain(&notes).lines().map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n"),
+                page: format!("https://github.com/{REPO}/releases/tag/{tag}"),
+                asset_url: name.as_ref().map(|n| format!("https://github.com/{REPO}/releases/download/{tag}/{n}")),
+                asset_name: name,
+                size: 0,
+            })
+        })
+        .collect()
+}
+
+async fn from_api(http: &reqwest::Client, previews: bool) -> Result<Vec<Release>, String> {
     let response = http
-        .get(format!("https://api.github.com/repos/{REPO}/releases?per_page=15"))
+        .get(format!("https://api.github.com/repos/{REPO}/releases?per_page=100"))
         .header("User-Agent", "Vinyl-Desktop")
         .header("Accept", "application/vnd.github+json")
         .timeout(Duration::from_secs(15))
@@ -113,7 +171,7 @@ pub async fn check(http: &reqwest::Client, current: &str, previews: bool) -> Res
     }
     let list: Value = response.json().await.map_err(|_| "GitHub sent something unexpected.".to_string())?;
     let words = platform_words();
-    let best = list
+    Ok(list
         .as_array()
         .into_iter()
         .flatten()
@@ -137,9 +195,7 @@ pub async fn check(http: &reqwest::Client, current: &str, previews: bool) -> Res
                 size: asset.and_then(|a| a.get("size")).and_then(Value::as_u64).unwrap_or(0),
             })
         })
-        .filter(|r| newer(&r.version, current))
-        .max_by(|a, b| compare_versions(&a.version, &b.version).unwrap_or(Ordering::Equal));
-    Ok(best)
+        .collect())
 }
 
 // downloads the release's file for this computer and unpacks it, telling progress 0 to 1 as it goes
@@ -344,6 +400,21 @@ mod tests {
         assert!(newer("1.2.0-rc.10", "1.2.0-rc.2"));
         assert!(!newer("1.2.0+5", "1.2.0"));
         assert!(!newer("unknown", "0.1.0"));
+    }
+
+    #[test]
+    fn the_feed_gives_only_the_computer_releases() {
+        let entry = |tag: &str, notes: &str| {
+            format!("<entry><id>x</id><link rel=\"alternate\" href=\"https://github.com/{REPO}/releases/tag/{tag}\"/><title>t</title><content type=\"html\">{notes}</content></entry>")
+        };
+        let feed = format!("<feed>{}{}</feed>", entry("android-10.5.0-14", "no"), entry("v1.1.3", "&lt;ul&gt;\n&lt;li&gt;Uno &amp;amp; dos&lt;/li&gt;\n&lt;li&gt;Tres&lt;/li&gt;\n&lt;/ul&gt;"));
+        let list = read_feed(&feed);
+        assert_eq!(list.len(), 1);
+        assert_eq!((list[0].version.as_str(), list[0].notes.as_str()), ("1.1.3", "- Uno & dos\n- Tres"));
+        #[cfg(all(windows, target_arch = "x86_64"))]
+        assert_eq!(list[0].asset_url.as_deref(), Some("https://github.com/Eduardo2506/VinylPC-Phone/releases/download/v1.1.3/Vinyl-1.1.3-windows-x64.zip"));
+        assert!(newer(&list[0].version, "1.1.2"));
+        assert!(!newer("android-10.5.0-14", "1.1.2"));
     }
 
     #[tokio::test]

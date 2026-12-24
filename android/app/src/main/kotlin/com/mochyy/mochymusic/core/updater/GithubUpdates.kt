@@ -26,7 +26,7 @@ const val ThreadsUrl = "https://www.threads.net/@furfurrfoxx"
 const val DiscordUrl = "https://discord.gg/NTmqVphbRY"
 
 private const val ReleasesApi =
-    "https://api.github.com/repos/$GithubOwner/$GithubRepo/releases?per_page=20"
+    "https://api.github.com/repos/$GithubOwner/$GithubRepo/releases?per_page=100"
 
 data class GithubRelease(
     val title: String,
@@ -102,7 +102,53 @@ private val updateScope = kotlinx.coroutines.CoroutineScope(
 )
 
 /** Every published release, asked for once and shared for [CacheTtlMillis] unless [force]d. */
-private suspend fun getReleases(force: Boolean): Result<List<ParsedRelease>> = Result.success(emptyList())
+private suspend fun getReleases(force: Boolean): Result<List<ParsedRelease>> {
+    val deferred = synchronized(cacheLock) {
+        if (!force) {
+            val cached = cachedResult
+            if (cached != null && System.currentTimeMillis() - cachedAt < CacheTtlMillis) {
+                return cached
+            }
+        }
+        inFlight ?: updateScope.async { fetchReleases().recoverCatching { releasesFromFeed() } }.also { inFlight = it }
+    }
+
+    val result = deferred.await()
+    synchronized(cacheLock) {
+        if (inFlight === deferred) inFlight = null
+        if (result.isSuccess) {
+            cachedResult = result
+            cachedAt = System.currentTimeMillis()
+        }
+    }
+    return result
+}
+
+private fun releasesFromFeed(): List<ParsedRelease> {
+    val connection = (URL("$GithubRepoUrl/releases.atom").openConnection() as HttpURLConnection).apply {
+        connectTimeout = 12_000
+        readTimeout = 12_000
+        setRequestProperty("User-Agent", "Vinyl-Android")
+    }
+    val feed = connection.inputStream.bufferedReader().use { it.readText() }
+    return ReleaseFeed.read(feed).map { entry ->
+        val version = parseFullVersion("${entry.title} ${entry.tag}")
+        ParsedRelease(
+            version = version,
+            release = GithubRelease(
+                title = entry.title,
+                tag = entry.tag,
+                version = "${version.name} (${version.buildNumber})",
+                body = entry.notes,
+                htmlUrl = "$GithubRepoUrl/releases/tag/${entry.tag}",
+                apkUrl = "$GithubRepoUrl/releases/download/${entry.tag}/${entry.apkName}",
+                apkName = entry.apkName,
+                apkSizeBytes = 0L,
+                publishedAt = entry.publishedAt,
+            ),
+        )
+    }
+}
 
 // release only sees releases; nightly sees the prereleases and the releases, and takes the newest of all
 private fun ParsedRelease.inChannel(channel: UpdateChannel) = channel == UpdateChannel.Nightly || !release.isNightly
@@ -132,7 +178,7 @@ private suspend fun fetchReleases(): Result<List<ParsedRelease>> = withContext(D
             connectTimeout = 12_000
             readTimeout = 12_000
             setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("User-Agent", "mochy-android")
+            setRequestProperty("User-Agent", "Vinyl-Android")
         }
         val json = connection.inputStream.bufferedReader().use { it.readText() }
         val releases = JSONArray(json)
@@ -144,6 +190,7 @@ private suspend fun fetchReleases(): Result<List<ParsedRelease>> = withContext(D
                 if (release.optBoolean("draft", false)) continue
 
                 val tag = release.optString("tag_name").orEmpty()
+                if (!tag.startsWith(ReleaseFeed.TagStart)) continue
                 val title = release.optString("name").orEmpty().ifBlank { tag }
                 val fullVer = parseFullVersion("$title $tag")
 
