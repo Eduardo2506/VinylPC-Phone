@@ -15,6 +15,7 @@ pub const REST: i64 = 30 * 60 * 1000;
 pub struct Card {
     pub person: Person,
     pub synced_at: i64,
+    pub likes: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -54,7 +55,7 @@ impl Desk {
     }
 
     pub fn card(&self) -> Option<Card> {
-        self.account().map(|a| Card { person: a.person, synced_at: a.synced_at })
+        self.account().map(|a| Card { likes: a.lists.get(LIKES).map(|k| k.local.clone()).filter(|id| !id.is_empty()), person: a.person, synced_at: a.synced_at })
     }
 
     pub fn change(&self, edit: impl FnOnce(&mut Account)) {
@@ -310,7 +311,12 @@ mod tests {
         let folder = PathBuf::from(std::env::var("VINYL_FOLDER").unwrap());
         let desk = Desk::open(&folder);
         desk.sign(Session { cookie: "SAPISID=none".into(), ..Session::default() }, Person { name: "Eduardo".into(), handle: Some("@eduardo".into()), photo: None });
-        desk.change(|a| a.synced_at = now_ms() - 60_000);
+        desk.change(|a| {
+            a.synced_at = now_ms() - 60_000;
+            if let Ok(local) = std::env::var("VINYL_LIKES") {
+                a.lists.insert(LIKES.into(), Kept { local, ..Kept::default() });
+            }
+        });
     }
 
     #[test]
@@ -327,6 +333,11 @@ mod tests {
         desk.change(|a| {
             a.lists.insert(LIKES.into(), Kept::default());
         });
+        assert_eq!(desk.card().unwrap().likes, None);
+        desk.change(|a| {
+            a.lists.insert(LIKES.into(), Kept { local: "here".into(), ..Kept::default() });
+        });
+        assert_eq!(desk.card().unwrap().likes.as_deref(), Some("here"));
         desk.sign(session.clone(), person);
         assert_eq!(Desk::open(&folder).account().unwrap().lists.len(), 1);
         desk.sign(session, Person { name: "Other".into(), ..Person::default() });
