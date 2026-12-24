@@ -160,7 +160,7 @@ fn hub_card<'a>(ui: &mut Ui, me: &'static str, glyph: &'static str, title: &'sta
 fn discord_page<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'a> {
     let s = &shell.settings;
     let on = pref_bool(s, &["integrations", "discord", "enabled"], true);
-    let hide = pref_bool(s, &["integrations", "discord", "clearOnPause"], false);
+    let hide = pref_bool(s, &["integrations", "discord", "clearOnPause"], true);
     let buttons = pref_bool(s, &["integrations", "discord", "buttons"], true);
     let listening = pref_str(s, &["integrations", "discord", "kind"], "listening") != "playing";
     let (r_on, f_on) = toggle_row(ui, id("dc-on"), Some("share"), "Show on my profile", on);
