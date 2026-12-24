@@ -2,6 +2,7 @@ package com.mochyy.mochymusic.core.updater
 
 internal object ReleaseFeed {
     const val TagStart = "android-"
+    const val LastBeforePhone = "v1.1.1"
 
     data class Entry(val tag: String, val title: String, val notes: String, val publishedAt: String) {
         fun apkName(arch: String): String = "Vinyl-${tag.removePrefix(TagStart)}-${if (arch == "armeabi") arch else "arm64"}.apk"

@@ -126,8 +126,11 @@ private suspend fun getReleases(force: Boolean): Result<List<ParsedRelease>> {
     return result
 }
 
-private fun releasesFromFeed(): List<ParsedRelease> {
-    val connection = (URL("$GithubRepoUrl/releases.atom").openConnection() as HttpURLConnection).apply {
+private fun releasesFromFeed(): List<ParsedRelease> =
+    releasesFromFeed("?after=${ReleaseFeed.LastBeforePhone}").ifEmpty { releasesFromFeed("") }
+
+private fun releasesFromFeed(from: String): List<ParsedRelease> {
+    val connection = (URL("$GithubRepoUrl/releases.atom$from").openConnection() as HttpURLConnection).apply {
         connectTimeout = 12_000
         readTimeout = 12_000
         setRequestProperty("User-Agent", "Vinyl-Android")
