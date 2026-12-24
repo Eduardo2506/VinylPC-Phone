@@ -1835,6 +1835,7 @@ fn headless(args: &[String], gpu_prefs: &gfx::GpuPrefs) -> Result<(), String> {
         Some("library") => shell::Tab::Library,
         Some("local") => shell::Tab::Local,
         Some("downloads") => shell::Tab::Downloads,
+        Some("stats") => shell::Tab::Stats,
         Some("search") => shell::Tab::Search,
         _ => shell::Tab::Home,
     };
