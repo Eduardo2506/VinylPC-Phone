@@ -23,6 +23,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -193,7 +194,9 @@ class DiscordAuth @Inject constructor(
     }
 
     // discord turned the token down so renew it once, and if discord says the login itself is gone because the user removed mochy from their authorised apps then sign out so the page says so
-    suspend fun renew(rejected: String): String? = refreshing.withLock {
+    suspend fun renew(rejected: String): String? = scope.async { renewHere(rejected) }.await()
+
+    private suspend fun renewHere(rejected: String): String? = refreshing.withLock {
         val prefs = context.dataStore.data.first()
         val current = prefs[DiscordAccessTokenKey] ?: return@withLock null
         // someone else renewed it while this waited
@@ -216,7 +219,7 @@ class DiscordAuth @Inject constructor(
         }
         when {
             reply.ok -> saveTokens(reply.body)
-            reply.code in 400..401 -> null.also { signOutHere() }
+            reply.code in 400..401 && loginIsGone(reply.body) -> null.also { signOutHere() }
             else -> current
         }
     }
@@ -295,6 +298,10 @@ class DiscordAuth @Inject constructor(
         /** renew a little before Discord's deadline, so a long song never meets an expired token */
         private const val RenewEarlyMs = 10 * 60_000L
         private const val OAuthStateTtlMs = 15 * 60_000L
+
+        internal fun loginIsGone(body: String): Boolean = runCatching {
+            Json.parseToJsonElement(body).jsonObject["error"]?.jsonPrimitive?.contentOrNull == "invalid_grant"
+        }.getOrDefault(false)
 
         private fun parsePendingState(raw: String?): Pair<Long, String?> {
             if (raw.isNullOrBlank()) return 0L to null
