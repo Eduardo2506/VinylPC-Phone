@@ -15,5 +15,6 @@ pub mod recognize;
 pub mod recommend;
 pub mod song_about;
 mod storage;
+pub mod tv;
 pub mod updater;
 pub mod youtube;

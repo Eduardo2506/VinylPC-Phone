@@ -115,5 +115,6 @@ jobs:
           if gh release view "$tag" > /dev/null 2>&1; then
             gh release upload "$tag" "${files[@]}" --clobber
           else
-            gh release create "$tag" "${files[@]}" --target "$GITHUB_SHA" --title "Vinyl $VINYL_VERSION para Windows" --notes-file notes.md
+            publish() { gh release create "$tag" "${files[@]}" --title "Vinyl $VINYL_VERSION para Windows" --notes-file notes.md "$@"; }
+            publish --target "$GITHUB_SHA" || publish
           fi

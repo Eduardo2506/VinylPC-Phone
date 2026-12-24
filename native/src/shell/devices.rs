@@ -11,14 +11,15 @@ use vinyl_core::link::DeviceView;
 use serde_json::json;
 use std::collections::HashMap;
 
-const FIELD_BG: Color = Color::rgba(1.0, 1.0, 1.0, 0.08);
-const GREEN: Color = Color::hex(0x4ade80);
-const RED: Color = Color::hex(0xff8a80);
+pub(super) const FIELD_BG: Color = Color::rgba(1.0, 1.0, 1.0, 0.08);
+pub(super) const GREEN: Color = Color::hex(0x4ade80);
+pub(super) const RED: Color = Color::hex(0xff8a80);
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub(crate) enum DevicesSub {
     Main,
     Add,
+    Tv,
     Detail(String),
 }
 
@@ -32,6 +33,7 @@ pub(crate) struct DevicesUi {
     pub manual_code: String,
     pub pair_note: Option<(String, bool)>,
     pub confirm_unlink: Option<String>,
+    pub tv_address: String,
 }
 
 impl Default for DevicesUi {
@@ -46,6 +48,7 @@ impl Default for DevicesUi {
             manual_code: String::new(),
             pair_note: None,
             confirm_unlink: None,
+            tv_address: String::new(),
         }
     }
 }
@@ -86,6 +89,7 @@ pub(super) fn render<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El
     match shell.settings_ui.devices.sub.clone() {
         DevicesSub::Main => render_main(shell, ui, dirty),
         DevicesSub::Add => render_add(shell, ui),
+        DevicesSub::Tv => super::devices_tv::page(shell, ui),
         DevicesSub::Detail(dev_id) => render_detail(shell, ui, &dev_id),
     }
 }
@@ -95,6 +99,10 @@ fn render_main<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'a> {
         shell.settings_ui.devices.sub = DevicesSub::Add;
         shell.settings_ui.devices.pair_note = None;
         shell.backend.link_open_pairing();
+    }
+
+    if ui.clicked(id("dev-open-tv")) {
+        shell.settings_ui.devices.sub = DevicesSub::Tv;
     }
 
     let state = shell.link_state.clone();
@@ -222,6 +230,22 @@ fn render_main<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'a> {
         .child(icon("plus", 16.0, TEXT))
         .child(text("Add more devices here", bold(14.0, TEXT)));
 
+    let tv_id = id("dev-open-tv");
+    let th = hover(ui, tv_id);
+    let tv_btn = row()
+        .id(tv_id)
+        .w_full()
+        .px(16.0)
+        .py(13.0)
+        .gap(13.0)
+        .radius(22.0)
+        .align_center()
+        .margin(10.0, 0.0, 0.0, 0.0)
+        .bg(Color::WHITE.with_alpha(0.04 + 0.05 * th))
+        .child(light_badge("tv"))
+        .child(col().grow(1.0).min_w(0.0).gap(3.0).child(text("Send Vinyl to my TV", bold(14.0, TEXT))).child(text("Installs the app on an Android TV over the Wi-Fi", font(12.0, TEXT_SECONDARY))))
+        .child(icon("chevron", 14.0, TEXT_SECONDARY));
+
     // the device's name and whether it shares local files
     let (name_field, _, name_submitted) = text_field(
         ui,
@@ -268,6 +292,7 @@ fn render_main<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'a> {
         .child(hero)
         .child(list_section)
         .child(add_btn)
+        .child(tv_btn)
         .child_opt(note_el)
         .child(section_title("Options"))
         .child(card_group().child(name_row).child(row_divider()).child(share_row))

@@ -282,6 +282,7 @@ pub enum LinkReply {
 }
 
 enum Request {
+    TvSend { name: String, host: String },
     Home,
     Recommend { hide_explicit: bool },
     Image { key: String, url: String, width: u32, height: u32, blur: f32, fit: bool },
@@ -401,6 +402,7 @@ pub struct Backend {
     import_run: Arc<std::sync::atomic::AtomicU64>,
     ear: Arc<Ear>,
     desk: Arc<Desk>,
+    pub(crate) tv: Arc<vinyl_core::tv::Desk>,
     discord: Discord,
     replies: mpsc::Receiver<Reply>,
     library_replies: mpsc::Receiver<LibraryReply>,
@@ -431,6 +433,8 @@ impl Backend {
         let profile_dir = profiles::active_data_dir();
         let desk = Arc::new(Desk::open(&profile_dir));
         let desk_now = desk.clone();
+        let tv = vinyl_core::tv::Desk::new(profile_dir.clone(), wake.clone());
+        let tv_now = tv.clone();
         // Read once before the first frame. A standalone build has no installer seed.
         let path = profile_dir.join("Library.json");
         let library = Library::open(path.clone());
@@ -624,6 +628,7 @@ impl Backend {
                         let import_now = import_now.clone();
                         let ear = ear_now.clone();
                         let desk = desk_now.clone();
+                        let tv_desk = tv_now.clone();
                         let mods = mods.clone();
                         let recommender = recommender.clone();
                         let image_gate = image_gate.clone();
@@ -1272,6 +1277,10 @@ impl Backend {
                                     }
                                     None
                                 }
+                                Request::TvSend { name, host } => {
+                                    tv_desk.send(innertube.http.clone(), name, host).await;
+                                    None
+                                }
                                 Request::LinkSync(id) => {
                                     let result = link.sync(&id).await;
                                     let _ = link_outgoing.send(LinkReply::SyncResult { id, result });
@@ -1793,7 +1802,7 @@ impl Backend {
             })
             .map_err(|e| format!("Couldn't start the background worker ({e})."))?;
         let discord = Discord::start(crate::shell::DISCORD_APP.to_string());
-        Ok(Self { downloads, requests, import_run, ear, desk, discord, replies, library_replies, link_replies, mcp_commands })
+        Ok(Self { downloads, requests, import_run, ear, desk, tv, discord, replies, library_replies, link_replies, mcp_commands })
     }
 
     pub fn home(&self) {
@@ -2071,6 +2080,10 @@ impl Backend {
 
     pub fn link_unlink(&self, id: String) {
         let _ = self.requests.send(Request::LinkUnlink(id));
+    }
+
+    pub fn tv_send(&self, name: String, host: String) {
+        let _ = self.requests.send(Request::TvSend { name, host });
     }
 
     pub fn link_sync(&self, id: String) {

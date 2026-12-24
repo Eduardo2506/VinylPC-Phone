@@ -3,6 +3,7 @@
 mod alert;
 mod cover_fade;
 mod devices;
+mod devices_tv;
 mod integrations;
 mod lyrics;
 mod lyrics_anim;
