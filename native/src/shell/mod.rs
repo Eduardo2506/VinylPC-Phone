@@ -640,6 +640,7 @@ impl Shell {
         self.poll_mpris();
         #[cfg(any(target_os = "linux", windows))]
         self.poll_tray();
+        self.poll_update();
         #[cfg(target_os = "windows")]
         self.poll_smtc();
         // compile the full player's warp and lyrics bloom shaders only once they're actually needed
@@ -1052,6 +1053,7 @@ impl Shell {
         self.poll_mpris();
         #[cfg(any(target_os = "linux", windows))]
         self.poll_tray();
+        self.poll_update();
         #[cfg(target_os = "windows")]
         self.poll_smtc();
         let replies: Vec<Reply> = self.backend.replies().collect();
