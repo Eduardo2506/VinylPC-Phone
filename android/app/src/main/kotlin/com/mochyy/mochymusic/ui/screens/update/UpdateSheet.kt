@@ -139,7 +139,7 @@ fun PopupSheetState.showUpdateSheet(updateState: UpdateState, onOpenDevSpace: (I
     }
 }
 
-private fun PopupSheetState.showUpdateDetailSheet(release: GithubRelease) {
+internal fun PopupSheetState.showUpdateDetailSheet(release: GithubRelease) {
     val popup = this
     popup.show {
         UpdateDetailContent(
@@ -627,7 +627,7 @@ private fun ColumnScope.UpdateDetailContent(
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = release.apkName ?: "mochy.apk",
+                text = release.apkName ?: "Vinyl.apk",
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,

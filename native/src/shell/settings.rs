@@ -1629,7 +1629,7 @@ fn render_advanced<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool, reset_d
     if ui.clicked(id("adv-reset")) {
         *reset_defaults = true;
     }
-    let updates = super::update::section();
+    let updates = super::update::section(shell, ui, dirty);
 
     col()
         .w_full()

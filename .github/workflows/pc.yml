@@ -1,0 +1,96 @@
+name: Vinyl PC
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "native/**"
+      - "core/**"
+      - ".github/workflows/pc.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pc
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      VINYL_VERSION: 1.1.${{ github.run_number }}
+      TARGET: x86_64-pc-windows-msvc
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native
+
+      - name: Build Vinyl
+        working-directory: native
+        run: cargo build --release --locked --bin vinyl --target $env:TARGET
+
+      - name: Check that it opens on its own
+        shell: pwsh
+        run: |
+          $exe = "native/target/$env:TARGET/release/vinyl.exe"
+          $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($exe))
+          if ($text -match '(?i)vcruntime140(_1)?\.dll\x00') {
+            Write-Output "::error::El programa todavía necesita Visual C++ instalado"
+            exit 1
+          }
+          $run = Start-Process $exe -PassThru
+          Start-Sleep -Seconds 10
+          if ($run.HasExited) {
+            Write-Output "Se cerró con el código $($run.ExitCode)"
+            if ($run.ExitCode -in -1073741515, -1073741511) {
+              Write-Output "::error::Al programa le falta un archivo para abrir"
+              exit 1
+            }
+          } else {
+            Stop-Process -Id $run.Id -Force
+          }
+          exit 0
+
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item "native/target/$env:TARGET/release/vinyl.exe" dist/Vinyl.exe
+          Compress-Archive -Path dist/Vinyl.exe -DestinationPath "dist/Vinyl-$env:VINYL_VERSION-windows-x64.zip" -Force
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc "/DVersion=$env:VINYL_VERSION" native\installer\vinyl.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Publish the update
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$VINYL_VERSION"
+          before=$(git describe --tags --abbrev=0 --match 'v1.*' 2>/dev/null || true)
+          if [ -n "$before" ]; then
+            git log --format='- %s' "$before..HEAD" -- native core > notes.md
+          else
+            git log -3 --format='- %s' -- native core > notes.md
+          fi
+          [ -s notes.md ] || echo '- Mejoras y correcciones' > notes.md
+          files=("dist/Instalar-Vinyl-$VINYL_VERSION.exe" "dist/Vinyl-$VINYL_VERSION-windows-x64.zip")
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release upload "$tag" "${files[@]}" --clobber
+          else
+            gh release create "$tag" "${files[@]}" --target "$GITHUB_SHA" --title "Vinyl $VINYL_VERSION para Windows" --notes-file notes.md
+          fi

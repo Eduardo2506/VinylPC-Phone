@@ -9,6 +9,17 @@ fn main() {
         res.set_icon_with_id("assets/app-icons/icon.ico", "21");
         res.set("ProductName", "Vinyl");
         res.set("FileDescription", "Vinyl");
+        println!("cargo:rerun-if-env-changed=VINYL_VERSION");
+        if let Ok(version) = std::env::var("VINYL_VERSION") {
+            let parts: Vec<u64> = version.split('.').filter_map(|p| p.parse().ok()).collect();
+            if let [major, minor, patch] = parts[..] {
+                let whole = major << 48 | minor << 32 | patch << 16;
+                res.set_version_info(winresource::VersionInfo::FILEVERSION, whole);
+                res.set_version_info(winresource::VersionInfo::PRODUCTVERSION, whole);
+                res.set("FileVersion", &version);
+                res.set("ProductVersion", &version);
+            }
+        }
         let _ = res.compile();
     }
     #[cfg(not(windows))]

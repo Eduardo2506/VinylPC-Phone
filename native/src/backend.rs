@@ -481,7 +481,7 @@ impl Backend {
                     let ev_req = req_loop.clone();
                     let ev_lib = lib_outgoing.clone();
                     let lib_for_ev = library.clone();
-                    link.start(env!("CARGO_PKG_VERSION"), move |event, payload| {
+                    link.start(crate::shell::update::VERSION, move |event, payload| {
                         match event {
                             "link://changed" | "link://remote" | "link://controller" => {
                                 let _ = ev_req.send(Request::LinkState);
@@ -1740,7 +1740,7 @@ impl Backend {
                                     Some(Reply::Profiles(news))
                                 }
                                 Request::CheckUpdate { previews, manual } => {
-                                    let news = match updater::check(&innertube.http, env!("CARGO_PKG_VERSION"), previews).await {
+                                    let news = match updater::check(&innertube.http, crate::shell::update::VERSION, previews).await {
                                         Ok(Some(release)) => UpdateNews::Available(release),
                                         Ok(None) => UpdateNews::UpToDate { manual },
                                         Err(message) => UpdateNews::CheckFailed { message, manual },
