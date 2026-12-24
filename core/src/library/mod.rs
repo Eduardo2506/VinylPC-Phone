@@ -1,3 +1,4 @@
+pub mod stats;
 pub mod yearly;
 
 use crate::link::shared::{List, Side, Work};
@@ -758,15 +759,11 @@ impl Library {
     // a play that's over, how long it was really heard, which is what the other devices count towards their stats
     pub async fn record_listen(&self, song: SongItem, started_at: i64, listened_ms: i64) -> Result<(), String> {
         let skipped = is_skip(&song, listened_ms);
-        if listened_ms < 5_000 && !skipped {
-            self.clear_pending_listen(&song.id, started_at);
-            return Ok(());
-        }
         let mut current = self.data.write().await;
         let mut store = current.clone();
         // the play it started with; one that already has its time was counted by an earlier call (a checkpoint racing the song's end)
         let event = store.events.iter().rposition(|e| e.song_id == song.id && e.played_at == started_at);
-        if event.is_some_and(|i| store.events[i].play_time > 0) {
+        if event.is_some_and(|i| store.events[i].play_time > 0) || (listened_ms < 5_000 && !skipped && event.is_none()) {
             self.clear_pending_listen(&song.id, started_at);
             return Ok(());
         }
@@ -776,6 +773,14 @@ impl Library {
             if store.skips.len() > MAX_SKIPS {
                 let drop = store.skips.len() - MAX_SKIPS;
                 store.skips.drain(..drop);
+            }
+        }
+        if listened_ms < 5_000 {
+            if let Some(i) = event {
+                store.events.remove(i);
+                if let Some(entry) = store.songs.get_mut(&song.id) {
+                    entry.play_count = entry.play_count.saturating_sub(1);
+                }
             }
         }
         if listened_ms >= 5_000 {
@@ -984,6 +989,21 @@ impl Library {
             .filter_map(|e| store.songs.get(&e.song_id).map(|s| (s.item.clone(), s.liked_at)))
             .collect();
         (entries, songs, store.journal_seq)
+    }
+
+    pub async fn all_plays(&self) -> (Vec<JournalEntry>, Vec<(SongItem, Option<i64>)>) {
+        let store = self.data.read().await;
+        let settled = Self::now_ms() - STILL_PLAYING_MS;
+        let entries: Vec<JournalEntry> = store
+            .events
+            .iter()
+            .filter(|e| e.play_time > 0 || e.played_at < settled)
+            .filter(|e| store.songs.get(&e.song_id).is_some_and(|s| s.item.source.is_none() && Self::journaled(&s.item)))
+            .map(|e| JournalEntry { seq: 0, kind: "play".into(), song_id: e.song_id.clone(), at: e.played_at, play_time: stats::heard_ms(e, &store.songs) })
+            .collect();
+        let mut seen = HashSet::new();
+        let songs = entries.iter().filter(|e| seen.insert(e.song_id.clone())).filter_map(|e| store.songs.get(&e.song_id).map(|s| (s.item.clone(), s.liked_at))).collect();
+        (entries, songs)
     }
 
     // every like here, for a device synced for the first time so nothing liked before pairing is lost
@@ -1702,6 +1722,11 @@ impl Library {
         }
     }
 
+    pub async fn stats(&self, period: stats::Period) -> stats::Stats {
+        let store = self.data.read().await;
+        stats::stats(period, &store.events, &store.songs, Local::now().date_naive())
+    }
+
     pub async fn year_recap(&self) -> Option<yearly::YearRecap> {
         let store = self.data.read().await;
         yearly::latest(&store.events, &store.songs)
@@ -1797,6 +1822,7 @@ pub fn new_playlist_id() -> String {
 
 // the newest skips kept across launches, the same as the phone
 const MAX_SKIPS: usize = 200;
+const STILL_PLAYING_MS: i64 = 30 * 60_000;
 
 // a song left in its first 30 seconds and before its halfway point, not counting one never heard or a short intro (ListeningSignals.onTrackLeft)
 fn is_skip(song: &SongItem, listened_ms: i64) -> bool {
@@ -2027,6 +2053,21 @@ mod tests {
             music_video_type: None,
             source: None,
         }
+    }
+
+    #[tokio::test]
+    async fn a_song_left_at_once_is_not_a_listen() {
+        let dir = temp_dir("left");
+        let lib = Library::open(dir.join("Library.json"));
+        let at = Library::now_ms() - 120_000;
+        for (k, heard) in [(0, 2_000), (1, 100)] {
+            lib.record_play(yt_song("a", 200), at + k).await.unwrap();
+            lib.record_listen(yt_song("a", 200), at + k, heard).await.unwrap();
+        }
+        let store = lib.data.read().await;
+        assert_eq!((store.events.len(), store.songs["a"].play_count), (0, 0));
+        drop(store);
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[tokio::test]

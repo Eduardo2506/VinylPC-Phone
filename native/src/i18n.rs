@@ -159,6 +159,41 @@ fn month_short(month: u32) -> &'static str {
     names[(month.clamp(1, 12) - 1) as usize]
 }
 
+pub fn month_letter(month: u32) -> String {
+    match current_language() {
+        Language::Korean => month.to_string(),
+        _ => month_short(month).chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_default(),
+    }
+}
+
+pub fn month_year(month: u32, year: i32) -> String {
+    const EN: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const FR: [&str; 12] = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
+    const PT: [&str; 12] = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+    let k = (month.clamp(1, 12) - 1) as usize;
+    match current_language() {
+        Language::Spanish => {
+            let (first, rest) = MONTH_ES[k].split_at(1);
+            format!("{}{rest} de {year}", first.to_uppercase())
+        }
+        Language::French => format!("{} {year}", FR[k]),
+        Language::PortugueseBrazilian => format!("{} de {year}", PT[k]),
+        Language::Korean => format!("{year}년 {}", month_short(month)),
+        _ => format!("{} {year}", EN[k]),
+    }
+}
+
+pub fn weekday_short(day: usize) -> &'static str {
+    let names = match current_language() {
+        Language::Spanish => ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"],
+        Language::French => ["lun", "mar", "mer", "jeu", "ven", "sam", "dim"],
+        Language::PortugueseBrazilian => ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"],
+        Language::Korean => ["월", "화", "수", "목", "금", "토", "일"],
+        _ => ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+    };
+    names[day.min(6)]
+}
+
 pub fn day_label(month: u32, day: u32) -> String {
     match current_language() {
         Language::Korean => format!("{} {day}일", month_short(month)),
@@ -788,6 +823,27 @@ const PT_BR_PATTERNS: &[(&str, &str)] = &[
 // ==================== TRANSLATION TABLES ====================
 
 const KO: &[(&str, &str)] = &[
+    ("Stats", "통계"),
+    ("Your stats", "내 통계"),
+    ("Month", "월"),
+    ("Year", "연도"),
+    ("Plays", "재생"),
+    ("Time listening", "들은 시간"),
+    ("Days with music", "음악을 들은 날"),
+    ("Days in a row", "연속 일수"),
+    ("Day you listened the most", "가장 많이 들은 날"),
+    ("By day of the week", "요일별"),
+    ("By time of day", "시간대별"),
+    ("Most played songs", "가장 많이 재생한 노래"),
+    ("Artists you listened to the most", "가장 많이 들은 아티스트"),
+    ("Nothing played in this period.", "이 기간에 재생한 음악이 없어요."),
+    ("What you play here and on your linked phone counts together.", "여기와 연결된 휴대폰에서 재생한 음악이 함께 집계돼요."),
+    ("1 time", "1회"),
+    ("{n} times", "{n}회"),
+    ("{time} more than the month before by this day", "지난달 이맘때보다 {time} 더 들었어요"),
+    ("{time} less than the month before by this day", "지난달 이맘때보다 {time} 덜 들었어요"),
+    ("{time} more than the year before by this day", "작년 이맘때보다 {time} 더 들었어요"),
+    ("{time} less than the year before by this day", "작년 이맘때보다 {time} 덜 들었어요"),
     ("On the TV, open Settings, then About, and press the Build line 7 times.", "TV에서 설정 > 정보로 가서 '빌드' 줄을 7번 누르세요."),
     ("Go back to Settings, open Developer options and turn on USB or network debugging.", "설정으로 돌아가 개발자 옵션에서 USB 또는 네트워크 디버깅을 켜세요."),
     ("Pick your TV here and accept the notice on its screen.", "여기에서 TV를 고르고 TV 화면의 알림을 허용하세요."),
@@ -2044,6 +2100,27 @@ const KO: &[(&str, &str)] = &[
 ];
 
 const ES: &[(&str, &str)] = &[
+    ("Stats", "Estadísticas"),
+    ("Your stats", "Tus estadísticas"),
+    ("Month", "Mes"),
+    ("Year", "Año"),
+    ("Plays", "Reproducciones"),
+    ("Time listening", "Tiempo escuchando"),
+    ("Days with music", "Días con música"),
+    ("Days in a row", "Días seguidos"),
+    ("Day you listened the most", "Día que más escuchaste"),
+    ("By day of the week", "Por día de la semana"),
+    ("By time of day", "Por hora del día"),
+    ("Most played songs", "Canciones más escuchadas"),
+    ("Artists you listened to the most", "Artistas que más escuchaste"),
+    ("Nothing played in this period.", "No escuchaste nada en este periodo."),
+    ("What you play here and on your linked phone counts together.", "Lo que escuchas aquí y en tu celular vinculado se cuenta junto."),
+    ("1 time", "1 vez"),
+    ("{n} times", "{n} veces"),
+    ("{time} more than the month before by this day", "{time} más que el mes anterior a estas alturas"),
+    ("{time} less than the month before by this day", "{time} menos que el mes anterior a estas alturas"),
+    ("{time} more than the year before by this day", "{time} más que el año anterior a estas alturas"),
+    ("{time} less than the year before by this day", "{time} menos que el año anterior a estas alturas"),
     ("On the TV, open Settings, then About, and press the Build line 7 times.", "En el televisor, abre Ajustes, luego Información, y pulsa 7 veces la línea «Compilación»."),
     ("Go back to Settings, open Developer options and turn on USB or network debugging.", "Vuelve a Ajustes, entra a Opciones para desarrolladores y activa la depuración por USB o por red."),
     ("Pick your TV here and accept the notice on its screen.", "Elige aquí tu televisor y acepta el aviso que salga en su pantalla."),
@@ -3620,6 +3697,27 @@ const ES: &[(&str, &str)] = &[
 ];
 
 const FR: &[(&str, &str)] = &[
+    ("Stats", "Statistiques"),
+    ("Your stats", "Tes statistiques"),
+    ("Month", "Mois"),
+    ("Year", "Année"),
+    ("Plays", "Écoutes"),
+    ("Time listening", "Temps d’écoute"),
+    ("Days with music", "Jours avec musique"),
+    ("Days in a row", "Jours d’affilée"),
+    ("Day you listened the most", "Jour où tu as le plus écouté"),
+    ("By day of the week", "Par jour de la semaine"),
+    ("By time of day", "Par heure de la journée"),
+    ("Most played songs", "Titres les plus écoutés"),
+    ("Artists you listened to the most", "Artistes les plus écoutés"),
+    ("Nothing played in this period.", "Rien écouté sur cette période."),
+    ("What you play here and on your linked phone counts together.", "Ce que tu écoutes ici et sur ton téléphone associé est compté ensemble."),
+    ("1 time", "1 fois"),
+    ("{n} times", "{n} fois"),
+    ("{time} more than the month before by this day", "{time} de plus que le mois précédent à la même date"),
+    ("{time} less than the month before by this day", "{time} de moins que le mois précédent à la même date"),
+    ("{time} more than the year before by this day", "{time} de plus que l’année précédente à la même date"),
+    ("{time} less than the year before by this day", "{time} de moins que l’année précédente à la même date"),
     ("On the TV, open Settings, then About, and press the Build line 7 times.", "Sur la TV, ouvrez Paramètres, puis À propos, et appuyez 7 fois sur la ligne Build."),
     ("Go back to Settings, open Developer options and turn on USB or network debugging.", "Revenez aux Paramètres, ouvrez Options pour les développeurs et activez le débogage USB ou réseau."),
     ("Pick your TV here and accept the notice on its screen.", "Choisissez votre TV ici et acceptez le message affiché à l'écran."),
@@ -4861,6 +4959,27 @@ const FR: &[(&str, &str)] = &[
 ];
 
 const PT_BR: &[(&str, &str)] = &[
+    ("Stats", "Estatísticas"),
+    ("Your stats", "Suas estatísticas"),
+    ("Month", "Mês"),
+    ("Year", "Ano"),
+    ("Plays", "Reproduções"),
+    ("Time listening", "Tempo ouvindo"),
+    ("Days with music", "Dias com música"),
+    ("Days in a row", "Dias seguidos"),
+    ("Day you listened the most", "Dia em que você mais ouviu"),
+    ("By day of the week", "Por dia da semana"),
+    ("By time of day", "Por hora do dia"),
+    ("Most played songs", "Músicas mais ouvidas"),
+    ("Artists you listened to the most", "Artistas que você mais ouviu"),
+    ("Nothing played in this period.", "Nada foi ouvido neste período."),
+    ("What you play here and on your linked phone counts together.", "O que você ouve aqui e no celular vinculado conta junto."),
+    ("1 time", "1 vez"),
+    ("{n} times", "{n} vezes"),
+    ("{time} more than the month before by this day", "{time} a mais que no mês anterior até este dia"),
+    ("{time} less than the month before by this day", "{time} a menos que no mês anterior até este dia"),
+    ("{time} more than the year before by this day", "{time} a mais que no ano anterior até este dia"),
+    ("{time} less than the year before by this day", "{time} a menos que no ano anterior até este dia"),
     ("On the TV, open Settings, then About, and press the Build line 7 times.", "Na TV, abra Configurações, depois Sobre, e pressione 7 vezes a linha Versão."),
     ("Go back to Settings, open Developer options and turn on USB or network debugging.", "Volte às Configurações, abra Opções do desenvolvedor e ative a depuração USB ou de rede."),
     ("Pick your TV here and accept the notice on its screen.", "Escolha sua TV aqui e aceite o aviso na tela dela."),

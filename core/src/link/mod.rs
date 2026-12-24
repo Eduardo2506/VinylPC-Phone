@@ -2202,11 +2202,18 @@ impl LinkHub {
 
         if device.mirror_library {
             // push first, so what was liked here is already there when its library comes back
-            let (mut entries, songs, head) = self.library.journal_since(device.pushed_seq).await;
+            let (mut entries, mut songs, head) = self.library.journal_since(device.pushed_seq).await;
             let first = device.last_sync_at == 0;
             let shares = live.lists || self.shares_lists_with(id).await;
             if shares {
                 entries.retain(|e| e.kind == "play");
+            }
+            if first {
+                let (plays, played) = self.library.all_plays().await;
+                entries.retain(|e| e.kind != "play");
+                entries.extend(plays);
+                let known: HashSet<String> = songs.iter().map(|(s, _)| s.id.clone()).collect();
+                songs.extend(played.into_iter().filter(|(s, _)| !known.contains(&s.id)));
             }
             let extra = if first && !shares { self.library.all_liked().await } else { Vec::new() };
             let playlists = if shares { Vec::new() } else { self.library.own_playlists().await };
@@ -3326,6 +3333,49 @@ mod tests {
         mirror.playing = false;
         hub.update_player(mirror).await;
         assert_eq!(hub.now_json(None).await["playing"], false);
+    }
+
+    #[tokio::test]
+    async fn a_new_phone_gets_every_play_once() {
+        let folder = std::env::temp_dir().join(format!("vinyl-plays-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let library = Library::open(folder.join("Library.json"));
+        let song = song_from_wire(&json!({ "id": "old", "title": "Old" })).unwrap();
+        let at = now_ms() - 86_400_000;
+        for k in 0..3 {
+            library.record_play(song.clone(), at + k * 300_000).await.unwrap();
+            library.record_listen(song.clone(), at + k * 300_000, 90_000).await.unwrap();
+        }
+        library.prune_journal(u64::MAX).await.unwrap();
+        let bodies = Arc::new(Mutex::new(Vec::new()));
+        let kept = bodies.clone();
+        let handler: http::Handler = Arc::new(move |req| {
+            let kept = kept.clone();
+            Box::pin(async move {
+                match req.path.as_str() {
+                    "/changes" => {
+                        kept.lock().await.push(req.json());
+                        Response::ok()
+                    }
+                    "/library" => Response::status(403, ""),
+                    _ => Response::status(404, ""),
+                }
+            })
+        });
+        let server = http::Server::start(0, handler).await.unwrap();
+        let hub = LinkHub::new(library, LocalMusic::new(&folder));
+        let device: PairedDevice = serde_json::from_value(json!({ "id": "android", "name": "Phone", "key": "secret", "kind": "phone", "pairedAt": 0, "lastSeenAt": 0, "port": server.port })).unwrap();
+        hub.store.write().await.devices.push(device);
+        for _ in 0..2 {
+            hub.mark_live("android", "127.0.0.1", server.port, Some(&json!({ "lists": 1, "mirror": true, "rev": 1 }))).await;
+            hub.sync("android").await.unwrap();
+        }
+        let sent = bodies.lock().await;
+        assert_eq!(sent.len(), 1);
+        let plays = sent[0]["plays"].as_array().unwrap();
+        assert_eq!((plays.len(), plays[0]["playTime"].as_i64(), sent[0]["rows"]["song"][0]["id"].as_str()), (3, Some(90_000), Some("old")));
+        assert_eq!(plays[0]["timestamp"].as_i64(), Some(snapshot::utc_to_phone(at)));
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 
     #[test]

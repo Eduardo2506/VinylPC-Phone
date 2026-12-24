@@ -11,6 +11,7 @@ pub mod local;
 pub mod search;
 pub mod sections;
 pub mod shelves;
+pub mod stats;
 
 use crate::backend::{Backend, CollectionId};
 use crate::gfx::ImageId;

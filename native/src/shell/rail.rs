@@ -66,7 +66,8 @@ pub(super) fn sidebar(shell: &mut Shell, ui: &mut Ui, scene: &mut Scene, text_sy
         .child(nav_row(shell, ui, id("nav-search"), "Search", if shell.tab == Tab::Search { "searchFilled" } else { "search" }, shell.tab == Tab::Search, expanded, label_alpha))
         .child(nav_row(shell, ui, id("nav-library"), "Library", if shell.tab == Tab::Library { "libraryFilled" } else { "library" }, shell.tab == Tab::Library, expanded, label_alpha))
         .child(nav_row(shell, ui, id("nav-local"), "Local", if shell.tab == Tab::Local { "folderFilled" } else { "folder" }, shell.tab == Tab::Local, expanded, label_alpha))
-        .child(nav_row(shell, ui, id("nav-downloads"), "Downloads", "download", shell.tab == Tab::Downloads, expanded, label_alpha));
+        .child(nav_row(shell, ui, id("nav-downloads"), "Downloads", "download", shell.tab == Tab::Downloads, expanded, label_alpha))
+        .child(nav_row(shell, ui, id("nav-stats"), "Stats", "chart", shell.tab == Tab::Stats, expanded, label_alpha));
 
     let mut playlists = col()
         .scroll_y(id("rail-scroll"))
@@ -173,7 +174,7 @@ pub(super) fn sidebar(shell: &mut Shell, ui: &mut Ui, scene: &mut Scene, text_sy
     if let Some(glass) = glass {
         rail = rail.child(paint(move |p, rect| glass(p.scene, rect)).absolute(Some(0.0), Some(0.0), Some(0.0), Some(0.0)));
     }
-    let selected = [Tab::Home, Tab::Search, Tab::Library, Tab::Local, Tab::Downloads].iter().position(|tab| *tab == shell.tab);
+    let selected = [Tab::Home, Tab::Search, Tab::Library, Tab::Local, Tab::Downloads, Tab::Stats].iter().position(|tab| *tab == shell.tab);
     let nav_top = top_pad + if expanded { 32.0 } else { 70.0 } + 21.0;
     if let Some(bar) = selected.and_then(|index| shell.theme.bar(index, nav_top)) {
         rail = rail.child(bar);

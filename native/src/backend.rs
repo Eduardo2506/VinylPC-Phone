@@ -154,6 +154,7 @@ pub enum Reply {
     ArtistClip { id: String, clip: Option<PathBuf> },
     SongAbout { song_id: String, about: vinyl_core::song_about::SongAbout },
     Year(Option<vinyl_core::library::yearly::YearRecap>),
+    Stats(Box<vinyl_core::library::stats::Stats>),
     YearFace { name: String, url: String },
     YearGenres(Vec<(String, usize)>),
     Ear { run: u64, news: EarNews },
@@ -382,6 +383,7 @@ enum Request {
     ArtistClip { id: String, url: String, high_quality: bool },
     SongAbout(SongItem),
     Year,
+    Stats(vinyl_core::library::stats::Period),
     Ear { run: u64, source: Source },
     IpodList(String),
     YouTubeSignIn,
@@ -1492,6 +1494,7 @@ impl Backend {
                                     let clip = crate::canvas::save_clip(&innertube.http, format!("{tier}_artist_{id}"), url, side, 28).await;
                                     Some(Reply::ArtistClip { id, clip })
                                 }
+                                Request::Stats(period) => Some(Reply::Stats(Box::new(library.stats(period).await))),
                                 Request::Year => {
                                     year(&recommender, &library, &outgoing, &wake).await;
                                     None
@@ -2191,6 +2194,10 @@ impl Backend {
 
     pub fn artist_clip(&self, id: &str, url: &str, high_quality: bool) {
         let _ = self.requests.send(Request::ArtistClip { id: id.to_string(), url: url.to_string(), high_quality });
+    }
+
+    pub fn stats(&self, period: vinyl_core::library::stats::Period) {
+        let _ = self.requests.send(Request::Stats(period));
     }
 
     pub fn year(&self) {

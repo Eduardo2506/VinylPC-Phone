@@ -169,7 +169,8 @@ internal class PhoneLibraryRoutes(
         for (i in 0 until plays.length()) {
             val play = plays.optJSONObject(i) ?: continue
             val known = db.query("SELECT 1 FROM event WHERE songId = ? AND timestamp = ? LIMIT 1", arrayOf<Any?>(play.optString("songId"), play.optLong("timestamp"))).use { it.moveToFirst() }
-            if (!known) out.put(play)
+            val hasSong = db.query("SELECT 1 FROM song WHERE id = ? LIMIT 1", arrayOf<Any?>(play.optString("songId"))).use { it.moveToFirst() }
+            if (!known && hasSong) out.put(play)
         }
         return out
     }

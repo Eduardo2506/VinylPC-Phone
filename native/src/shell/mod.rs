@@ -108,6 +108,7 @@ pub enum Tab {
     Library,
     Local,
     Downloads,
+    Stats,
     Search,
 }
 
@@ -269,6 +270,7 @@ pub struct Shell {
     #[cfg(target_os = "windows")]
     smtc: smtc_bridge::SmtcState,
     pub(crate) yearly: yearly::YearlyUi,
+    stats: crate::pages::stats::StatsPage,
     pub(crate) listen: listen::ListenUi,
     pub(crate) visual: visualizer::Visual,
     pub(crate) karaoke: karaoke::KaraokeUi,
@@ -457,6 +459,7 @@ impl Shell {
             #[cfg(target_os = "windows")]
             smtc: smtc_bridge::SmtcState::default(),
             yearly: yearly::YearlyUi::default(),
+            stats: Default::default(),
             listen: listen::ListenUi::default(),
             visual: visualizer::Visual::default(),
             karaoke: karaoke::KaraokeUi::default(),
@@ -962,6 +965,7 @@ impl Shell {
                 }
             }
             Reply::Year(data) => self.yearly.accept(data),
+            Reply::Stats(data) => self.stats.accept(data),
             Reply::YouTube(news) => {
                 if let crate::youtube_desk::News::Card(card) = &news {
                     self.library.set_youtube_likes(card.as_ref().and_then(|c| c.likes.clone()));
@@ -993,6 +997,7 @@ impl Shell {
                     self.lyrics_offsets = snapshot.lyrics_offsets.clone();
                     self.home.set_library(snapshot.clone());
                     self.library.accept(snapshot);
+                    self.stats.forget();
                 }
                 LibraryReply::CoverError(message) => self.toast(message),
             }
@@ -1708,7 +1713,7 @@ impl Shell {
         } else if self.search.category.is_some() && self.tab == Tab::Search {
             self.search.category = None;
         } else if self.tab == Tab::Local && self.local.step_back() {
-        } else if self.tab == Tab::Downloads {
+        } else if matches!(self.tab, Tab::Downloads | Tab::Stats) {
             self.tab = Tab::Library;
         } else if self.library.picker_open() {
             self.library.close_picker();
@@ -1761,6 +1766,11 @@ impl Shell {
         }
         if nav(ui, "nav-downloads") || ui.clicked(id("library-downloads")) || ui.clicked(id("home-offline-downloads")) {
             self.show_downloads();
+        }
+        if nav(ui, "nav-stats") {
+            self.tab = Tab::Stats;
+            self.close_route();
+            self.close_artist();
         }
         if ui.clicked(id("rail-liked")) {
             self.tab = Tab::Library;
@@ -2176,6 +2186,15 @@ impl Shell {
                     LocalAction::RemoveFolder(folder) => self.backend.remove_local_folder(folder),
                     LocalAction::RemoveFile(file) => self.backend.remove_local_file(file),
                 }
+                self.follow(picks, ui, clicked_rect);
+            }
+            Tab::Stats => {
+                let picks = {
+                    let mut covers = Covers::new(&mut self.images, &self.backend, scale);
+                    let view = self.stats.view(ui, &mut covers, content_x, m.gutter, m.width);
+                    ui.render(scene, text, view, main);
+                    covers.take()
+                };
                 self.follow(picks, ui, clicked_rect);
             }
             Tab::Downloads => {
