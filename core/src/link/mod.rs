@@ -1,5 +1,6 @@
 // vinyl link speaks the android app's wi-fi protocol, so a phone and this computer can pair, steer each other, sync libraries and stream each other's song files
 
+mod accounts;
 pub mod auth;
 pub mod cloud;
 pub mod follow;
@@ -1119,6 +1120,7 @@ impl LinkHub {
                 }
                 Response::ok()
             }
+            "/accounts" if req.method == "POST" => self.take_accounts(&req.json(), &device).await,
             "/unlink" if req.method == "POST" => {
                 self.forget(&device.id).await;
                 Response::ok()

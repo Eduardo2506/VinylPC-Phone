@@ -119,4 +119,10 @@
     <string name="remote_menu_song_details">Detalles de la canción</string>
     <string name="remote_menu_youtube_video">Video de YouTube</string>
     <string name="remote_menu_high_quality_covers">Portadas de alta calidad</string>
+    <string name="accounts_send">Pasar mis cuentas</string>
+    <string name="accounts_send_now">Pasar</string>
+    <string name="accounts_question">¿Iniciar sesión en %1$s con estas cuentas?\n\n%2$s\n\nHazlo solo en una PC tuya.</string>
+    <string name="accounts_none">No tienes ninguna cuenta iniciada en este celular.</string>
+    <string name="accounts_sent">Cuentas enviadas. Revisa %1$s.</string>
+    <string name="accounts_failed">No se pudieron pasar. Revisa que Vinyl esté abierto y actualizado en %1$s.</string>
 </resources>

@@ -127,4 +127,10 @@
     <string name="remote_menu_song_details">Song details</string>
     <string name="remote_menu_youtube_video">YouTube video</string>
     <string name="remote_menu_high_quality_covers">High quality covers</string>
+    <string name="accounts_send">Send my accounts</string>
+    <string name="accounts_send_now">Send</string>
+    <string name="accounts_question">Sign in on %1$s with these accounts?\n\n%2$s\n\nOnly do this on a computer that\'s yours.</string>
+    <string name="accounts_none">You aren\'t signed in to any account on this phone.</string>
+    <string name="accounts_sent">Accounts sent. Check %1$s.</string>
+    <string name="accounts_failed">Couldn\'t send them. Make sure Vinyl is open and up to date on %1$s.</string>
 </resources>

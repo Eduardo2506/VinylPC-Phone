@@ -121,7 +121,8 @@ pub(super) fn page<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool, grain: 
             .child(text(about, font(14.0, TEXT_SECONDARY).line_height(1.45)))
             .child_if(stage == Stage::Signing, || text("Finish signing in in the window that opened.", bold(13.5, TEXT)))
             .child_if(stage == Stage::Trouble, || text("Couldn't sign in. Try again in a moment.", bold(13.5, TEXT)))
-            .child(row().child(button));
+            .child(row().child(button))
+            .child(text("Already signed in on your phone? Open Vinyl there, tap this computer in Device integration and choose \u{201c}Send my accounts\u{201d}.", font(12.5, TEXT_SECONDARY).line_height(1.45)));
         return page.child(body);
     };
     let photo = card.person.photo.as_ref().and_then(|url| shell.images.get(&shell.backend, url, 56.0, 56.0, grain));
