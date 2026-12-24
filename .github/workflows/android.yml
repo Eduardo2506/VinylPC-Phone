@@ -161,6 +161,23 @@ jobs:
             publish() { gh release create "$tag" "${files[@]}" --title "Vinyl $version ($NUMBER) para Android" --notes-file "$RUNNER_TEMP/notes.md" "$@"; }
             publish --target "$GITHUB_SHA" || publish
           fi
+          echo "VINYL_FILES=$RUNNER_TEMP/Vinyl-$version-$NUMBER" >> "$GITHUB_ENV"
+
+      - name: Refresh the download page
+        if: github.ref == 'refs/heads/main'
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp "$VINYL_FILES-arm64.apk" "$RUNNER_TEMP/Vinyl.apk"
+          files=("$RUNNER_TEMP/Vinyl.apk")
+          if [ -f "$VINYL_FILES-armeabi.apk" ]; then
+            cp "$VINYL_FILES-armeabi.apk" "$RUNNER_TEMP/Vinyl-32bits.apk"
+            files+=("$RUNNER_TEMP/Vinyl-32bits.apk")
+          fi
+          gh release view descargar > /dev/null 2>&1 || gh release create descargar --latest=false --title "Descargar Vinyl" --notes-file .github/descargar.txt || true
+          gh release edit descargar --latest=false --title "Descargar Vinyl" --notes-file .github/descargar.txt
+          gh release upload descargar "${files[@]}" --clobber
 
       - name: Show disk space
         if: always()

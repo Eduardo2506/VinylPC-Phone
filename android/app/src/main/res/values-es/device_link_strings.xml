@@ -125,4 +125,6 @@
     <string name="accounts_none">No tienes ninguna cuenta iniciada en este celular.</string>
     <string name="accounts_sent">Cuentas enviadas. Revisa %1$s.</string>
     <string name="accounts_failed">No se pudieron pasar. Revisa que Vinyl esté abierto y actualizado en %1$s.</string>
+    <string name="share_vinyl">Compartir Vinyl</string>
+    <string name="share_vinyl_words">Escucho música con Vinyl. Descárgala para tu celular o tu PC: %1$s</string>
 </resources>

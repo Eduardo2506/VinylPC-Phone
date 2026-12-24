@@ -224,6 +224,10 @@ private fun ColumnScope.AboutSheetContent(
             Spacer(Modifier.height(8.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AboutPillRow(
+                    text = stringResource(R.string.share_vinyl),
+                    onClick = { shareVinyl(context) },
+                )
+                AboutPillRow(
                     text = stringResource(R.string.supplemental_support_star),
                     onClick = { context.openUrl(VinylRepoUrl) },
                 )
