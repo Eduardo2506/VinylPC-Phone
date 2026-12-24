@@ -372,6 +372,11 @@ pub fn changes_body(entries: &[JournalEntry], songs: &[(SongItem, Option<i64>)],
     })
 }
 
+pub fn song_rows(songs: &[SongItem]) -> Value {
+    let plain: Vec<(SongItem, Option<i64>)> = songs.iter().map(|s| (s.clone(), None)).collect();
+    changes_body(&[], &plain, &[], &[], true)["rows"].take()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

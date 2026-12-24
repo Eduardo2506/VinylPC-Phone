@@ -156,6 +156,13 @@ impl Desk {
         self.account().is_some_and(|a| a.person.handle != person.handle || a.person.name != person.name)
     }
 
+    pub async fn keep_apart(&self, library: &Library) {
+        let made: Vec<String> = self.account().into_iter().flat_map(|a| a.lists.into_values()).filter(|k| k.made && !k.local.is_empty()).map(|k| k.local).collect();
+        if let Err(why) = library.keep_apart(&made).await {
+            crate::diag::log(&format!("youtube lists: {why}"));
+        }
+    }
+
     pub async fn push(&self, innertube: &InnerTube) -> Result<(), String> {
         let Some(account) = self.account() else { return Ok(()) };
         for (id, liked) in account.pending {
@@ -182,6 +189,7 @@ impl Desk {
             None => {
                 let id = vinyl_core::library::new_playlist_id();
                 library.create_playlist(id.clone(), crate::i18n::tr_str("YouTube Music likes").to_string(), None, None).await?;
+                library.keep_apart(std::slice::from_ref(&id)).await?;
                 account.lists.insert(LIKES.into(), Kept { local: id.clone(), made: true, ..Kept::default() });
                 id
             }
@@ -216,6 +224,7 @@ impl Desk {
                     None => {
                         let id = vinyl_core::library::new_playlist_id();
                         library.create_playlist(id.clone(), list.title.clone(), None, None).await?;
+                        library.keep_apart(std::slice::from_ref(&id)).await?;
                         gains.lists += 1;
                         made = true;
                         id

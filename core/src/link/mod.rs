@@ -5,6 +5,8 @@ pub mod cloud;
 pub mod follow;
 pub mod http;
 pub mod mdns;
+mod share;
+pub mod shared;
 pub mod snapshot;
 
 use crate::library::{AppSettings, IncomingChanges, Library, LocalPlaylist, RemoteLibrary};
@@ -189,6 +191,7 @@ pub struct LiveDevice {
     pub lib: Option<String>,
     pub user: Option<String>,
     pub avatar: Option<String>,
+    pub lists: bool,
 }
 
 impl LiveDevice {
@@ -386,6 +389,10 @@ pub struct LinkHub {
     // the app's own version, which the phone shows next to this computer's name
     app_version: OnceLock<&'static str>,
     name_cache: std::sync::RwLock<String>,
+    shared: Mutex<HashMap<String, shared::Shared>>,
+    sharing: Mutex<()>,
+    share_marks: Mutex<HashMap<String, (String, String)>>,
+    listening: Mutex<HashSet<String>>,
 }
 
 fn random_hex(bytes: usize) -> String {
@@ -688,6 +695,7 @@ impl LinkHub {
             .ok()
             .and_then(|s| serde_json::from_str(&s).ok())
             .unwrap_or_default();
+        let shared = share::load(&library.data_dir());
         let cloud_label = std::sync::RwLock::new(cloud_label_of(&cloud_state, &store.devices));
         Arc::new(Self {
             me: store.device_id.clone(),
@@ -727,6 +735,10 @@ impl LinkHub {
             events: OnceLock::new(),
             app_version: OnceLock::new(),
             name_cache: std::sync::RwLock::new(computer_name()),
+            shared: Mutex::new(shared),
+            sharing: Mutex::new(()),
+            share_marks: Mutex::new(HashMap::new()),
+            listening: Mutex::new(HashSet::new()),
         })
     }
 
@@ -775,6 +787,13 @@ impl LinkHub {
             loop {
                 hub.heartbeat().await;
                 tokio::time::sleep(HEARTBEAT).await;
+            }
+        });
+        let hub = self.clone();
+        tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(Duration::from_secs(1)).await;
+                hub.share_tick().await;
             }
         });
         let hub = self.clone();
@@ -1527,7 +1546,8 @@ impl LinkHub {
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
                 .map(str::to_string)
-                .or_else(|| previous.and_then(|p| p.avatar)),
+                .or_else(|| previous.as_ref().and_then(|p| p.avatar.clone())),
+            lists: hello.map_or_else(|| previous.as_ref().is_some_and(|p| p.lists), |h| h.get("lists").and_then(|v| v.as_i64()).is_some()),
         };
         self.live.write().await.insert(id.to_string(), live);
         let mut moved = false;
@@ -1619,6 +1639,7 @@ impl LinkHub {
         if let Err(error) = self.library.forget_device(id).await {
             self.emit("link://toast", json!({ "message": error }));
         }
+        self.forget_shared(id).await;
         self.drop_cloud_from(id).await;
         if self.remote.read().await.as_ref().map(|r| r.id == id).unwrap_or(false) {
             self.remote_stop().await;
@@ -2112,7 +2133,7 @@ impl LinkHub {
             hello.get("lib").and_then(|v| v.as_str()).map(|l| Some(l.to_string()) != mark).unwrap_or(false)
         };
         let playlists_now = playlists_mark(&self.library.own_playlists().await);
-        let lists_changed = self.pushed_lists.read().await.get(id).is_some_and(|prev| *prev != playlists_now);
+        let lists_changed = self.shares(id).await.is_none() && self.pushed_lists.read().await.get(id).is_some_and(|prev| *prev != playlists_now);
         let rev_changed = {
             let marks = self.synced_rev.read().await;
             let mark = marks.get(id).copied();
@@ -2181,10 +2202,14 @@ impl LinkHub {
 
         if device.mirror_library {
             // push first, so what was liked here is already there when its library comes back
-            let (entries, songs, head) = self.library.journal_since(device.pushed_seq).await;
+            let (mut entries, songs, head) = self.library.journal_since(device.pushed_seq).await;
             let first = device.last_sync_at == 0;
-            let extra = if first { self.library.all_liked().await } else { Vec::new() };
-            let playlists = self.library.own_playlists().await;
+            let shares = live.lists || self.shares_lists_with(id).await;
+            if shares {
+                entries.retain(|e| e.kind == "play");
+            }
+            let extra = if first && !shares { self.library.all_liked().await } else { Vec::new() };
+            let playlists = if shares { Vec::new() } else { self.library.own_playlists().await };
             let list_mark = playlists_mark(&playlists);
             if !entries.is_empty() || !extra.is_empty() || !playlists.is_empty() {
                 let body = snapshot::changes_body(&entries, &songs, &extra, &playlists, device.kind != KIND);
@@ -2271,6 +2296,12 @@ impl LinkHub {
         // the phone's copies of this computer's own playlists aren't brought back as if they were the phone's
         let echo = format!("pc:{}:", self.id());
         remote.playlists.retain(|p| !p.id.starts_with(&echo));
+        if self.shares_lists_with(&device.id).await || self.live_device(&device.id).await.is_some_and(|l| l.lists) {
+            let apart = self.apart_there(&device.id).await;
+            remote.playlists.retain(|p| apart.contains(&p.id));
+            remote.liked.clear();
+            remote.known.clear();
+        }
         // on the clock the device writes its own plays with, so the next read asks only for what came after it
         let newest = remote.events_mark.unwrap_or(device.events_mark);
         let songs = remote.songs.clone();

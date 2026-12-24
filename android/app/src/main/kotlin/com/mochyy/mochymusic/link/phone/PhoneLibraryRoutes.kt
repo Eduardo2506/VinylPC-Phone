@@ -134,7 +134,7 @@ internal class PhoneLibraryRoutes(
     }
 
     // plays, likes and library adds made on the tv or a computer, folded into this phone's library so they count here too
-    fun applyChanges(changes: JSONObject, fromDevice: String) {
+    fun applyChanges(changes: JSONObject, fromDevice: String, playsOnly: Boolean = false) {
         val db = database.openHelper.writableDatabase
         db.beginTransaction()
         try {
@@ -148,11 +148,13 @@ internal class PhoneLibraryRoutes(
                 db.execSQL("UPDATE song SET totalPlayTime = totalPlayTime + ? WHERE id = ?", arrayOf<Any?>(play.optLong("playTime"), play.optString("songId")))
             }
             val now = System.currentTimeMillis()
-            changes.optJSONArray("liked").forEachId { db.execSQL("UPDATE song SET liked = 1, likedDate = ? WHERE id = ? AND liked = 0", arrayOf<Any?>(now, it)) }
-            changes.optJSONArray("unliked").forEachId { db.execSQL("UPDATE song SET liked = 0, likedDate = NULL WHERE id = ?", arrayOf<Any?>(it)) }
-            changes.optJSONArray("added").forEachId { db.execSQL("UPDATE song SET inLibrary = ? WHERE id = ? AND inLibrary IS NULL", arrayOf<Any?>(now, it)) }
-            changes.optJSONArray("removed").forEachId { db.execSQL("UPDATE song SET inLibrary = NULL WHERE id = ?", arrayOf<Any?>(it)) }
-            changes.optJSONArray("playlists")?.let { mirrorPlaylists(db, it, fromDevice) }
+            if (!playsOnly) {
+                changes.optJSONArray("liked").forEachId { db.execSQL("UPDATE song SET liked = 1, likedDate = ? WHERE id = ? AND liked = 0", arrayOf<Any?>(now, it)) }
+                changes.optJSONArray("unliked").forEachId { db.execSQL("UPDATE song SET liked = 0, likedDate = NULL WHERE id = ?", arrayOf<Any?>(it)) }
+                changes.optJSONArray("added").forEachId { db.execSQL("UPDATE song SET inLibrary = ? WHERE id = ? AND inLibrary IS NULL", arrayOf<Any?>(now, it)) }
+                changes.optJSONArray("removed").forEachId { db.execSQL("UPDATE song SET inLibrary = NULL WHERE id = ?", arrayOf<Any?>(it)) }
+                changes.optJSONArray("playlists")?.let { mirrorPlaylists(db, it, fromDevice) }
+            }
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
