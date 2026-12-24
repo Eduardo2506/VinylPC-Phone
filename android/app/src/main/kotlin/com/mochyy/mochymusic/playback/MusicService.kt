@@ -393,8 +393,7 @@ class MusicService :
     private val callWatcher by lazy { CallWatcher(this, ::onCallChanged) }
     private var wasPlayingBeforeVolumeMute = false
     private var isPausedByVolumeMute = false
-    var preferredDeviceId: Int? = null
-        private set
+    val preferredDeviceId: Int? get() = audioOutputs.chosen
 
     /** the outputs, the one picked in the player, the usb dac's mixer, and whether 32-bit float may pass */
     val audioOutputs by lazy { com.mochyy.mochymusic.playback.audio.AudioOutputs(this) }
@@ -568,7 +567,6 @@ class MusicService :
     val canRestorePassBlockers: Flow<Boolean> by lazy { dataStore.data.map { it[AudioPassRestoreKey] != null }.distinctUntilChanged() }
 
     fun setPreferredAudioDevice(deviceId: Int?) {
-        preferredDeviceId = deviceId
         audioOutputs.select(deviceId)
     }
 
