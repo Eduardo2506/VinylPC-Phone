@@ -889,7 +889,8 @@ impl Library {
             lists: own.iter().map(|p| List { id: p.id.clone(), name: p.name.clone(), created_at: p.created_at, songs: p.song_ids.clone() }).collect(),
             apart: apart.iter().map(|p| p.id.clone()).collect(),
             likes,
-            waiting: HashSet::new(),
+            files: store.settings.share_local_files,
+            ..Side::default()
         }
     }
 

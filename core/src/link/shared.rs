@@ -7,6 +7,8 @@ use std::collections::{HashMap, HashSet};
 const CLOSE_ENOUGH: i64 = 5;
 const MANY_LISTS: usize = 3;
 const MANY_LIKES: usize = 20;
+const OWN: &str = "local";
+const COMPUTER: &str = "pc";
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -43,6 +45,8 @@ pub struct Side {
     pub apart: HashSet<String>,
     pub likes: Vec<(String, i64)>,
     pub waiting: HashSet<String>,
+    pub device: String,
+    pub files: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -82,8 +86,12 @@ impl Side {
         self.lists.iter().flat_map(|l| l.songs.iter()).chain(self.likes.iter().map(|(id, _)| id)).map(String::as_str).filter(|id| seen.insert(*id)).collect()
     }
 
-    fn is_file(&self, id: &str) -> bool {
-        self.songs.get(id).is_none_or(|s| s.source.is_some())
+    fn knows(&self, id: &str) -> bool {
+        self.songs.contains_key(id)
+    }
+
+    fn own_file(&self, id: &str) -> bool {
+        self.songs.get(id).is_some_and(|s| s.source.as_deref() == Some(OWN))
     }
 
     fn waits(&self, id: &str) -> bool {
@@ -93,7 +101,7 @@ impl Side {
     pub fn from_phone(answer: &Value, device: &str) -> Option<Self> {
         let word = |v: &Value, name: &str| v.get(name).and_then(Value::as_str).unwrap_or_default().to_string();
         let words = |v: &Value, name: &str| v.get(name).and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect::<Vec<_>>();
-        let mut side = Side { mark: answer.get("mark")?.as_str()?.to_string(), apart: words(answer, "apart").into_iter().collect(), ..Side::default() };
+        let mut side = Side { mark: answer.get("mark")?.as_str()?.to_string(), apart: words(answer, "apart").into_iter().collect(), device: device.to_string(), ..Side::default() };
         for song in answer.get("songs")?.as_array()? {
             let id = word(song, "id");
             if id.is_empty() {
@@ -105,6 +113,8 @@ impl Side {
             let artists = song.get("artists").and_then(Value::as_array).into_iter().flatten();
             let album = word(song, "album");
             let cover = word(song, "cover");
+            let file = song.get("file").and_then(Value::as_bool) == Some(true);
+            let marker = if file { format!("link-art:{device}:{id}") } else { String::new() };
             let item = SongItem {
                 id: id.clone(),
                 title: word(song, "title"),
@@ -113,10 +123,10 @@ impl Side {
                     .collect(),
                 album: (!album.is_empty()).then(|| AlbumRef { name: album, id: Some(word(song, "albumId")).filter(|id| id.starts_with("MPRE")).unwrap_or_default() }),
                 duration: song.get("duration").and_then(Value::as_i64).filter(|d| *d > 0),
-                thumbnail: if cover.starts_with("http") { cover } else { String::new() },
+                thumbnail: if cover.starts_with("http") { cover } else { marker },
                 explicit: song.get("explicit").and_then(Value::as_bool).unwrap_or(false),
                 music_video_type: None,
-                source: (song.get("file").and_then(Value::as_bool) == Some(true)).then(|| format!("link:{device}")),
+                source: file.then(|| format!("link:{device}")),
             };
             side.songs.insert(id, item);
         }
@@ -131,7 +141,24 @@ impl Side {
 }
 
 pub fn body(work: &Work) -> Value {
-    let rows = super::snapshot::song_rows(&work.songs);
+    let files: HashSet<&str> = work.songs.iter().filter(|s| s.source.as_deref() == Some(OWN)).map(|s| s.id.as_str()).collect();
+    let plain: Vec<SongItem> = work
+        .songs
+        .iter()
+        .cloned()
+        .map(|mut song| {
+            if files.contains(song.id.as_str()) {
+                (song.source, song.thumbnail) = (None, String::new());
+            }
+            song
+        })
+        .collect();
+    let mut rows = super::snapshot::song_rows(&plain);
+    for row in rows["song"].as_array_mut().into_iter().flatten() {
+        if row["id"].as_str().is_some_and(|id| files.contains(id)) {
+            row["isLocal"] = json!(1);
+        }
+    }
     json!({
         "rows": rows,
         "lists": work.lists.iter().map(|l| json!({ "id": l.id, "name": l.name, "createdAt": super::snapshot::utc_to_phone(l.created_at), "was": l.was, "songs": l.songs })).collect::<Vec<_>>(),
@@ -161,8 +188,8 @@ fn twins(a: &SongItem, b: &SongItem) -> bool {
 }
 
 fn match_songs(base: &mut Shared, here: &Side, there: &Side) {
-    let pool: HashSet<&str> = here.ids().into_iter().filter(|id| !here.is_file(id)).collect();
-    let mut theirs: Vec<&str> = there.ids().into_iter().filter(|id| !there.is_file(id)).collect();
+    let pool: HashSet<&str> = here.ids().into_iter().filter(|id| here.knows(id)).collect();
+    let mut theirs: Vec<&str> = there.ids().into_iter().filter(|id| there.knows(id)).collect();
     theirs.sort_by_key(|id| there.waits(id));
     let mut titled: HashMap<String, Vec<&str>> = HashMap::new();
     for id in here.ids().into_iter().filter(|id| pool.contains(id)) {
@@ -275,11 +302,21 @@ struct Desk<'a> {
 
 impl Desk<'_> {
     fn fits_here(&self, id: &str) -> bool {
-        !self.here.is_file(id) && (!self.here.waits(id) || self.back.contains_key(id))
+        match self.here.songs.get(id).map(|s| s.source.as_deref()) {
+            Some(None) => !self.here.waits(id) || self.back.contains_key(id),
+            Some(Some(OWN)) => self.here.files,
+            Some(Some(source)) => self.there.files && source.strip_prefix("link:") == Some(self.there.device.as_str()),
+            None => false,
+        }
     }
 
     fn fits_there(&self, id: &str) -> bool {
-        !self.there.is_file(id) && (!self.there.waits(id) || self.same.contains_key(id))
+        match self.there.songs.get(id).map(|s| s.source.is_some()) {
+            Some(false) => !self.there.waits(id) || self.same.contains_key(id),
+            Some(true) if self.here.own_file(id) => self.here.files,
+            Some(true) => self.there.files && !id.starts_with(COMPUTER),
+            None => false,
+        }
     }
 
     fn view_here(&self, list: &List) -> Vec<String> {
@@ -613,6 +650,38 @@ mod tests {
         there.songs.insert("found".into(), song("found", "otra", "nadie", 50));
         settle(&mut base, &mut here, &mut there);
         assert_eq!((songs(&here, "Cositas"), songs(&there, "Cositas")), ("a found b mine".into(), "real file found b".into()));
+    }
+
+    #[test]
+    fn each_sides_own_files_show_on_the_other() {
+        let mut here = side(&[("1", "Cositas", "a pcmio")], "pcmio");
+        let mut there = side(&[("x", "Cositas", "a LOCAL_suyo")], "");
+        here.songs.get_mut("pcmio").unwrap().source = Some("local".into());
+        there.songs.get_mut("LOCAL_suyo").unwrap().source = Some("link:dev".into());
+        (there.device, here.files, there.files) = ("dev".into(), true, true);
+        let mut base = Shared::default();
+        let first = plan(base.clone(), &here, &there, 1);
+        let sent = body(&first.there);
+        assert_eq!(sent["rows"]["song"][0]["id"], "pcmio");
+        assert_eq!(sent["rows"]["song"][0]["isLocal"], 1);
+        round(&mut base, &mut here, &mut there);
+        there.songs.get_mut("pcmio").unwrap().source = Some("link:dev".into());
+        settle(&mut base, &mut here, &mut there);
+        assert_eq!((songs(&here, "Cositas"), songs(&there, "Cositas")), ("a LOCAL_suyo pcmio".into(), "a LOCAL_suyo pcmio".into()));
+        assert_eq!((here.songs["LOCAL_suyo"].source.as_deref(), there.likes.len()), (Some("link:dev"), 1));
+        there.lists[0].songs.retain(|s| s != "pcmio");
+        here.lists[0].songs.retain(|s| s != "LOCAL_suyo");
+        settle(&mut base, &mut here, &mut there);
+        assert_eq!((songs(&here, "Cositas"), songs(&there, "Cositas")), ("a".into(), "a".into()));
+
+        here.lists[0].songs.push("pcmio".into());
+        settle(&mut base, &mut here, &mut there);
+        here.files = false;
+        settle(&mut base, &mut here, &mut there);
+        assert_eq!(songs(&here, "Cositas"), "a pcmio");
+        here.files = true;
+        settle(&mut base, &mut here, &mut there);
+        assert_eq!((songs(&here, "Cositas"), songs(&there, "Cositas")), ("a pcmio".into(), "a pcmio".into()));
     }
 
     #[test]
