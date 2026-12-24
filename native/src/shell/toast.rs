@@ -4,7 +4,7 @@ use super::settings_prefs::blur_enabled;
 use super::Shell;
 use crate::gfx::{Color, Rect, Scene, TextSystem};
 use crate::theme::{bold, font, BORDER_GLASS, GLASS_BLUR, GLASS_SATURATION, GLASS_TINT, PANEL, TEXT};
-use crate::ui::{id, row, text, Ui};
+use crate::ui::{icon, id, row, text, Ui};
 use crate::widgets::icon_button;
 
 // long enough to read a sentence twice
@@ -14,6 +14,12 @@ impl Shell {
     // toasts are the app's own words, so their formatted lines read in the app's language too
     pub(crate) fn toast(&mut self, message: String) {
         self.toast = Some((crate::i18n::tr(message.into()).into_owned(), None));
+        self.toast_good = false;
+    }
+
+    pub(crate) fn good_news(&mut self, message: String) {
+        self.toast(message);
+        self.toast_good = true;
     }
 }
 
@@ -31,7 +37,8 @@ pub(super) fn draw(shell: &mut Shell, ui: &mut Ui, scene: &mut Scene, text_syste
     }
     let on = ui.flag(id("toast"), shell.toast.is_some(), 0.4);
     let Some((message, _)) = shell.toast.as_ref().filter(|_| on > 0.001) else { return };
-    let warn = row().size(20.0, 20.0).radius(10.0).center().no_shrink().bg(Color::hex(0xff453a)).child(text("!", bold(12.0, TEXT)));
+    let (tint, sign) = if shell.toast_good { (Color::hex(0x30a65a), icon("check", 11.0, TEXT)) } else { (Color::hex(0xff453a), text("!", bold(12.0, TEXT))) };
+    let warn = row().size(20.0, 20.0).radius(10.0).center().no_shrink().bg(tint).child(sign);
     let glass_on = blur_enabled(&shell.settings);
     let mut pill = row()
         .gap(10.0)

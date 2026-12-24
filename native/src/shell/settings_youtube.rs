@@ -169,7 +169,7 @@ pub(super) fn page<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool, grain: 
     page = page.child(body).child(section_title("Syncing")).child(card_group().child(r_auto).child(row_divider()).child(r_push));
     page.child(
         text(
-            "Vinyl only adds what's new: it never deletes songs or playlists, here or in your account. With the second switch on, a like you give or take away in Vinyl from now on also changes in YouTube Music.",
+            "Your YouTube Music likes go in their own playlist, apart from yours. Signing out removes that playlist and the ones Vinyl brought from your account, but keeps any you added songs to. With the second switch on, a like you give or take away in Vinyl from now on also changes in YouTube Music.",
             font(12.5, TEXT_SECONDARY).line_height(1.45),
         )
         .margin(0.0, 8.0, 0.0, 8.0),

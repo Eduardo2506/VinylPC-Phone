@@ -784,6 +784,7 @@ const PT_BR_PATTERNS: &[(&str, &str)] = &[
 // ==================== TRANSLATION TABLES ====================
 
 const KO: &[(&str, &str)] = &[
+    ("YouTube Music likes", "YouTube Music 좋아요"),
     ("Everything was already up to date", "이미 최신 상태예요"),
     ("New: {likes} likes, {lists} playlists, {songs} songs in playlists", "새로 추가: 좋아요 {likes}곡, 재생목록 {lists}개, 재생목록 노래 {songs}곡"),
     ("Waiting for you to sign in", "로그인을 기다리는 중"),
@@ -801,7 +802,7 @@ const KO: &[(&str, &str)] = &[
     ("Sync when Vinyl opens", "Vinyl을 열 때 동기화"),
     ("Send my likes to YouTube Music", "내 좋아요를 YouTube Music에 보내기"),
     ("Syncing", "동기화"),
-    ("Vinyl only adds what's new: it never deletes songs or playlists, here or in your account. With the second switch on, a like you give or take away in Vinyl from now on also changes in YouTube Music.", "Vinyl은 새 항목만 추가하며 여기서나 계정에서 노래나 재생목록을 지우지 않아요. 두 번째 옵션을 켜면 앞으로 Vinyl에서 누르거나 취소한 좋아요가 YouTube Music에도 반영돼요."),
+    ("Your YouTube Music likes go in their own playlist, apart from yours. Signing out removes that playlist and the ones Vinyl brought from your account, but keeps any you added songs to. With the second switch on, a like you give or take away in Vinyl from now on also changes in YouTube Music.", "YouTube Music의 좋아요는 별도의 재생목록에 담겨요. 로그아웃하면 그 재생목록과 계정에서 가져온 재생목록이 사라지지만, 직접 노래를 추가한 것은 남아요. 두 번째 옵션을 켜면 앞으로 Vinyl에서 누르거나 취소한 좋아요가 YouTube Music에도 반영돼요."),
     ("These lyrics have no timing", "이 가사에는 시간 정보가 없어요"),
     ("They can't follow the music, but the voice is turned down.", "음악을 따라갈 수 없지만 목소리는 줄여 두었어요."),
     ("Looking for the lyrics…", "가사를 찾는 중…"),
@@ -1980,6 +1981,7 @@ const KO: &[(&str, &str)] = &[
 ];
 
 const ES: &[(&str, &str)] = &[
+    ("YouTube Music likes", "Me gusta de YouTube Music"),
     ("Everything was already up to date", "Ya estaba todo al día"),
     ("New: {likes} likes, {lists} playlists, {songs} songs in playlists", "Nuevo: {likes} Me gusta, {lists} listas y {songs} canciones en listas"),
     ("Waiting for you to sign in", "Esperando que inicies sesión"),
@@ -1996,7 +1998,7 @@ const ES: &[(&str, &str)] = &[
     ("Sync when Vinyl opens", "Sincronizar al abrir Vinyl"),
     ("Send my likes to YouTube Music", "Enviar mis Me gusta a YouTube Music"),
     ("Syncing", "Sincronización"),
-    ("Vinyl only adds what's new: it never deletes songs or playlists, here or in your account. With the second switch on, a like you give or take away in Vinyl from now on also changes in YouTube Music.", "Vinyl solo agrega lo nuevo: nunca borra canciones ni listas, ni aquí ni en tu cuenta. Con la segunda opción activada, los Me gusta que des o quites en Vinyl desde ahora también cambian en YouTube Music."),
+    ("Your YouTube Music likes go in their own playlist, apart from yours. Signing out removes that playlist and the ones Vinyl brought from your account, but keeps any you added songs to. With the second switch on, a like you give or take away in Vinyl from now on also changes in YouTube Music.", "Tus Me gusta de YouTube Music van en su propia lista, aparte de los tuyos. Al cerrar sesión se quitan esa lista y las que Vinyl trajo de tu cuenta, menos las que hayas editado agregando canciones. Con la segunda opción activada, los Me gusta que des o quites en Vinyl desde ahora también cambian en YouTube Music."),
     ("These lyrics have no timing", "Esta letra no tiene tiempos"),
     ("They can't follow the music, but the voice is turned down.", "No puede seguir la música, pero la voz ya está baja."),
     ("Looking for the lyrics…", "Buscando la letra…"),
@@ -3496,6 +3498,7 @@ const ES: &[(&str, &str)] = &[
 ];
 
 const FR: &[(&str, &str)] = &[
+    ("YouTube Music likes", "Titres likés YouTube Music"),
     ("Everything was already up to date", "Tout était déjà à jour"),
     ("New: {likes} likes, {lists} playlists, {songs} songs in playlists", "Nouveau : {likes} titres likés, {lists} playlists, {songs} titres en playlists"),
     ("Waiting for you to sign in", "En attente de votre connexion"),
@@ -3513,7 +3516,7 @@ const FR: &[(&str, &str)] = &[
     ("Sync when Vinyl opens", "Synchroniser à l'ouverture de Vinyl"),
     ("Send my likes to YouTube Music", "Envoyer mes likes à YouTube Music"),
     ("Syncing", "Synchronisation"),
-    ("Vinyl only adds what's new: it never deletes songs or playlists, here or in your account. With the second switch on, a like you give or take away in Vinyl from now on also changes in YouTube Music.", "Vinyl ajoute seulement les nouveautés : il ne supprime jamais de titres ni de playlists, ici ou dans votre compte. Avec la seconde option, les likes ajoutés ou retirés dans Vinyl changent aussi dans YouTube Music."),
+    ("Your YouTube Music likes go in their own playlist, apart from yours. Signing out removes that playlist and the ones Vinyl brought from your account, but keeps any you added songs to. With the second switch on, a like you give or take away in Vinyl from now on also changes in YouTube Music.", "Vos titres likés YouTube Music vont dans leur propre playlist, à part des vôtres. La déconnexion retire cette playlist et celles importées de votre compte, sauf celles où vous avez ajouté des titres. Avec la seconde option, les likes ajoutés ou retirés dans Vinyl changent aussi dans YouTube Music."),
     ("These lyrics have no timing", "Ces paroles ne sont pas synchronisées"),
     ("They can't follow the music, but the voice is turned down.", "Elles ne peuvent pas suivre la musique, mais la voix est baissée."),
     ("Looking for the lyrics…", "Recherche des paroles…"),
@@ -4677,6 +4680,7 @@ const FR: &[(&str, &str)] = &[
 ];
 
 const PT_BR: &[(&str, &str)] = &[
+    ("YouTube Music likes", "Curtidas do YouTube Music"),
     ("Everything was already up to date", "Já estava tudo em dia"),
     ("New: {likes} likes, {lists} playlists, {songs} songs in playlists", "Novo: {likes} curtidas, {lists} playlists e {songs} músicas em playlists"),
     ("Waiting for you to sign in", "Esperando você entrar"),
@@ -4694,7 +4698,7 @@ const PT_BR: &[(&str, &str)] = &[
     ("Sync when Vinyl opens", "Sincronizar ao abrir o Vinyl"),
     ("Send my likes to YouTube Music", "Enviar minhas curtidas ao YouTube Music"),
     ("Syncing", "Sincronização"),
-    ("Vinyl only adds what's new: it never deletes songs or playlists, here or in your account. With the second switch on, a like you give or take away in Vinyl from now on also changes in YouTube Music.", "O Vinyl só adiciona o que é novo: nunca apaga músicas nem playlists, aqui ou na sua conta. Com a segunda opção, as curtidas que você der ou tirar no Vinyl também mudam no YouTube Music."),
+    ("Your YouTube Music likes go in their own playlist, apart from yours. Signing out removes that playlist and the ones Vinyl brought from your account, but keeps any you added songs to. With the second switch on, a like you give or take away in Vinyl from now on also changes in YouTube Music.", "Suas curtidas do YouTube Music ficam em uma playlist própria, separada das suas. Ao sair, essa playlist e as que o Vinyl trouxe da sua conta são removidas, menos as que receberam músicas suas. Com a segunda opção, as curtidas que você der ou tirar no Vinyl também mudam no YouTube Music."),
     ("These lyrics have no timing", "Esta letra não tem tempos"),
     ("They can't follow the music, but the voice is turned down.", "Ela não acompanha a música, mas a voz já está baixa."),
     ("Looking for the lyrics…", "Procurando a letra…"),
