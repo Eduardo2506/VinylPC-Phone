@@ -123,6 +123,38 @@ async fn from_feed(http: &reqwest::Client) -> Result<Vec<Release>, reqwest::Erro
     Ok(read_feed(&feed))
 }
 
+fn phone_tag(tag: &str) -> Option<([u64; 4], u64, String)> {
+    let (version, build) = tag.strip_prefix("android-")?.rsplit_once('-')?;
+    let build: u64 = build.parse().ok()?;
+    Some((version_parts(version)?.0, build, format!("{version} ({build})")))
+}
+
+fn phone_link(tag: &str, arch: &str) -> String {
+    let words = tag.trim_start_matches("android-");
+    format!("https://github.com/{REPO}/releases/download/{tag}/Vinyl-{words}-{arch}.apk")
+}
+
+pub async fn phone_app(http: &reqwest::Client, arch: &str) -> Option<(String, String)> {
+    let ask = |url: String| http.get(url).header("User-Agent", "Vinyl-Desktop").timeout(Duration::from_secs(15)).send();
+    let newest = |tags: Vec<String>| tags.into_iter().filter_map(|tag| Some((phone_tag(&tag)?, tag))).max();
+    let listed = async {
+        let answer = ask(format!("https://api.github.com/repos/{REPO}/releases?per_page=100")).await.ok()?.error_for_status().ok()?;
+        let list: Value = answer.json().await.ok()?;
+        let has = |r: &&Value| r["assets"].as_array().is_some_and(|all| all.iter().any(|a| a["name"].as_str().is_some_and(|n| n.ends_with(&format!("-{arch}.apk")))));
+        newest(list.as_array()?.iter().filter(|r| r["draft"] != true && r["prerelease"] != true).filter(has).filter_map(|r| r["tag_name"].as_str().map(str::to_string)).collect())
+    };
+    let fed = async {
+        let feed = ask(format!("https://github.com/{REPO}/releases.atom")).await.ok()?.error_for_status().ok()?.text().await.ok()?;
+        newest(feed.split("/releases/tag/").skip(1).filter_map(|s| s.split('"').next()).map(str::to_string).collect())
+    };
+    let found = match listed.await {
+        Some(found) => found,
+        None => fed.await?,
+    };
+    let ((_, _, version), tag) = found;
+    Some((version, phone_link(&tag, arch)))
+}
+
 fn read_feed(feed: &str) -> Vec<Release> {
     let plain = |s: &str| s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&");
     feed.split("<entry>")
@@ -400,6 +432,15 @@ mod tests {
         assert!(newer("1.2.0-rc.10", "1.2.0-rc.2"));
         assert!(!newer("1.2.0+5", "1.2.0"));
         assert!(!newer("unknown", "0.1.0"));
+    }
+
+    #[test]
+    fn the_newest_phone_release_wins() {
+        let mut tags = ["android-10.5.0-9", "android-10.5.0-16", "android-10.4.9-99"].map(|t| phone_tag(t).unwrap()).to_vec();
+        tags.sort();
+        assert_eq!(tags[2].2, "10.5.0 (16)");
+        assert!(phone_tag("v1.1.4").is_none() && phone_tag("android-x").is_none());
+        assert!(phone_link("android-10.5.0-16", "armeabi").ends_with("/android-10.5.0-16/Vinyl-10.5.0-16-armeabi.apk"));
     }
 
     #[test]

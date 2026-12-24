@@ -17,7 +17,7 @@ const SOURCES: &[(&str, &str)] = icon_files!(
     "play", "playlistAdd", "playlistPlay", "plus", "pointer", "prev", "profile", "queue", "queueMusic", "radio", "repeat",
     "repeatOne", "search", "searchFilled", "settings", "share", "shuffle", "sidebar", "sidebarExpand", "skipTriangle",
     "skipTriangleBack", "sparkles", "swap", "volume", "winMin", "winMax", "winRestore", "winClose", "lock", "link", "update", "chart",
-    "float", "grid", "list", "check", "info", "graphicEq", "mic",
+    "float", "grid", "list", "check", "info", "graphicEq", "mic", "tv",
 );
 
 pub struct Icons {
