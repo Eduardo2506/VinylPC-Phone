@@ -118,3 +118,14 @@ jobs:
             publish() { gh release create "$tag" "${files[@]}" --title "Vinyl $VINYL_VERSION para Windows" --notes-file notes.md "$@"; }
             publish --target "$GITHUB_SHA" || publish
           fi
+
+      - name: Refresh the download page
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp "dist/Instalar-Vinyl-$VINYL_VERSION.exe" dist/Instalar-Vinyl.exe
+          gh release view descargar > /dev/null 2>&1 || gh release create descargar --latest=false --title "Descargar Vinyl" --notes-file .github/descargar.txt || true
+          gh release edit descargar --latest=false --title "Descargar Vinyl" --notes-file .github/descargar.txt
+          gh release upload descargar dist/Instalar-Vinyl.exe --clobber

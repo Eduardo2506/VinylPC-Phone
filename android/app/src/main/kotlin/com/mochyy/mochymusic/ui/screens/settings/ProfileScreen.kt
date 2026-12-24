@@ -183,6 +183,7 @@ import com.mochyy.mochymusic.ui.screens.setup.onboarding.IdCardAspect
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.ProfileIdCard
 import com.mochyy.mochymusic.ui.screens.social.SocialRoutes
 import com.mochyy.mochymusic.ui.screens.update.rememberUpdateState
+import com.mochyy.mochymusic.ui.screens.update.shareVinyl
 import com.mochyy.mochymusic.ui.screens.update.showAboutSheet
 import com.mochyy.mochymusic.ui.screens.update.showUpdateDetailSheet
 import com.mochyy.mochymusic.ui.theme.CircleShape
@@ -910,6 +911,13 @@ fun ProfileScreen(navController: NavController) {
                                 modifier = Modifier.weight(1f),
                             )
                         }
+                        Spacer(Modifier.height(12.dp))
+                        ActionTile(
+                            iconRes = R.drawable.share,
+                            label = stringResource(R.string.share_vinyl),
+                            onClick = { shareVinyl(context) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
 
                         val menuState = com.mochyy.mochymusic.ui.component.LocalMenuState.current
                         val rewrapCard = com.mochyy.mochymusic.ui.component.rememberRewrapHero()

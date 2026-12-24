@@ -133,4 +133,6 @@
     <string name="accounts_none">Aucun compte n\'est connecté sur ce téléphone.</string>
     <string name="accounts_sent">Comptes envoyés. Vérifiez %1$s.</string>
     <string name="accounts_failed">Envoi impossible. Vérifiez que Vinyl est ouvert et à jour sur %1$s.</string>
+    <string name="share_vinyl">Partager Vinyl</string>
+    <string name="share_vinyl_words">J\'écoute de la musique avec Vinyl. Téléchargez-le pour votre téléphone ou votre ordinateur : %1$s</string>
 </resources>

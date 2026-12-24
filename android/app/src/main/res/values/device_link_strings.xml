@@ -133,4 +133,6 @@
     <string name="accounts_none">You aren\'t signed in to any account on this phone.</string>
     <string name="accounts_sent">Accounts sent. Check %1$s.</string>
     <string name="accounts_failed">Couldn\'t send them. Make sure Vinyl is open and up to date on %1$s.</string>
+    <string name="share_vinyl">Share Vinyl</string>
+    <string name="share_vinyl_words">I listen to music with Vinyl. Get it for your phone or your computer: %1$s</string>
 </resources>
