@@ -22,7 +22,8 @@ class ReleaseFeedTest {
             "</feed>"
         val only = ReleaseFeed.read(feed).single()
         assertEquals("android-10.5.0-14", only.tag)
-        assertEquals("Vinyl-10.5.0-14-arm64.apk", only.apkName)
+        assertEquals("Vinyl-10.5.0-14-arm64.apk", only.apkName("arm64"))
+        assertEquals("Vinyl-10.5.0-14-armeabi.apk", only.apkName("armeabi"))
         assertEquals("- Uno & dos\n- Tres", only.notes)
         assertEquals(14, parseFullVersion("${only.title} ${only.tag}").buildNumber)
         assertEquals("10.5.0", parseFullVersion("${only.title} ${only.tag}").name)

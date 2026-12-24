@@ -84,6 +84,8 @@ fun parseFullVersion(text: String): FullVersion {
     )
 }
 
+private val OtherArchs = listOf("arm64", "armeabi", "x86")
+
 private const val CacheTtlMillis = 15L * 60L * 1000L
 
 // older releases in this repo are the app under its old ids (musicfy, then com.mochyy.mochymusic), so updating or "downgrading" to one would add a second app instead
@@ -131,7 +133,9 @@ private fun releasesFromFeed(): List<ParsedRelease> {
         setRequestProperty("User-Agent", "Vinyl-Android")
     }
     val feed = connection.inputStream.bufferedReader().use { it.readText() }
+    val arch = runCatching { BuildConfig.ARCHITECTURE }.getOrDefault("arm64")
     return ReleaseFeed.read(feed).map { entry ->
+        val apkName = entry.apkName(arch)
         val version = parseFullVersion("${entry.title} ${entry.tag}")
         ParsedRelease(
             version = version,
@@ -141,8 +145,8 @@ private fun releasesFromFeed(): List<ParsedRelease> {
                 version = "${version.name} (${version.buildNumber})",
                 body = entry.notes,
                 htmlUrl = "$GithubRepoUrl/releases/tag/${entry.tag}",
-                apkUrl = "$GithubRepoUrl/releases/download/${entry.tag}/${entry.apkName}",
-                apkName = entry.apkName,
+                apkUrl = "$GithubRepoUrl/releases/download/${entry.tag}/$apkName",
+                apkName = apkName,
                 apkSizeBytes = 0L,
                 publishedAt = entry.publishedAt,
             ),
@@ -228,7 +232,7 @@ private suspend fun fetchReleases(): Result<List<ParsedRelease>> = withContext(D
                             universalUrl = url
                             universalName = name
                             universalSize = size
-                        } else if (fallbackUrl == null) {
+                        } else if (fallbackUrl == null && OtherArchs.none { name.contains(it, ignoreCase = true) }) {
                             fallbackUrl = url
                             fallbackName = name
                             fallbackSize = size
