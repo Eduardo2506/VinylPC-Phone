@@ -72,9 +72,12 @@ class CastMediaProxy(
         ) : Entry
     }
 
+    private class Cover(val token: String, val jpeg: ByteArray)
+
     @Volatile private var serverSocket: ServerSocket? = null
     private var workers: ExecutorService? = null
     @Volatile private var currentEntry: Entry? = null
+    @Volatile private var currentCover: Cover? = null
     private val ownedFiles = ArrayList<File>()
     private val fileLock = Any()
 
@@ -107,6 +110,7 @@ class CastMediaProxy(
     @Synchronized
     fun stop() {
         currentEntry = null
+        currentCover = null
         serverSocket?.let { com.mochyy.mochymusic.utils.OwnPorts.remove(it.localPort) }
         runCatching { serverSocket?.close() }
         serverSocket = null
@@ -179,6 +183,37 @@ class CastMediaProxy(
         replaceEntry(entry, keep = null)
         val url = "http://$localIp:$listeningPort/media/$token.$ext"
         ServedTrack(url, cleanMime, resolvedLength, dlnaFeatures)
+    }
+
+    suspend fun prepareCover(receiverHost: String, artworkUrl: String): String? = withContext(Dispatchers.IO) {
+        val link = artworkUrl.toHttpUrlOrNull()?.takeIf { it.isHttps } ?: return@withContext null
+        val localIp = localAddressFor(receiverHost) ?: return@withContext null
+        val picture = runCatching {
+            httpClient.newCall(Request.Builder().url(link).build()).execute().use { resp ->
+                if (!resp.isSuccessful || resp.body.contentLength() > MaxCoverBytes) null else resp.body.byteStream().use { it.readNBytesUpTo(MaxCoverBytes) }
+            }
+        }.getOrNull() ?: return@withContext null
+        currentCoroutineContext().ensureActive()
+        val jpeg = runCatching { CastCover.jpeg(picture) }.getOrNull() ?: return@withContext null
+        serveCover(localIp, jpeg)
+    }
+
+    internal fun serveCover(localIp: String, jpeg: ByteArray): String {
+        val cover = Cover(generateToken(), jpeg)
+        val listeningPort = ensureStarted()
+        currentCover = cover
+        return "http://$localIp:$listeningPort/cover/${cover.token}.jpg"
+    }
+
+    private fun InputStream.readNBytesUpTo(limit: Int): ByteArray? {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(16 * 1024)
+        while (true) {
+            val n = read(buf)
+            if (n < 0) return out.toByteArray()
+            if (out.size() + n > limit) return null
+            out.write(buf, 0, n)
+        }
     }
 
     /** Serves an already-present local file over LAN HTTP (also useful for tests). */
@@ -400,9 +435,17 @@ class CastMediaProxy(
                     return
                 }
 
+                val cover = currentCover
+                if (cover != null && rawPath.startsWith("/cover/") && sameToken(rawPath.removePrefix("/cover/").substringBefore('.'), cover.token)) {
+                    writeResponseHead(out, 200, "image/jpeg", cover.jpeg.size.toLong(), null, CoverFeatures, "Interactive")
+                    if (method == "GET") out.write(cover.jpeg)
+                    out.flush()
+                    return
+                }
+
                 val entry = currentEntry
                 val reqToken = if (rawPath.startsWith("/media/")) rawPath.removePrefix("/media/").substringBefore('.') else ""
-                if (entry == null || reqToken.isEmpty() || !MessageDigest.isEqual(reqToken.toByteArray(Charsets.UTF_8), entry.token.toByteArray(Charsets.UTF_8))) {
+                if (entry == null || reqToken.isEmpty() || !sameToken(reqToken, entry.token)) {
                     writeSimpleStatus(out, 404, "Not Found")
                     return
                 }
@@ -529,6 +572,7 @@ class CastMediaProxy(
         contentLength: Long,
         contentRange: String?,
         dlnaFeatures: String,
+        transferMode: String = "Streaming",
     ) {
         val reason = when (status) {
             200 -> "OK"
@@ -539,7 +583,7 @@ class CastMediaProxy(
             .append("HTTP/1.1 ").append(status).append(' ').append(reason).append("\r\n")
             .append("Content-Type: ").append(contentType).append("\r\n")
             .append("Accept-Ranges: bytes\r\n")
-            .append("transferMode.dlna.org: Streaming\r\n")
+            .append("transferMode.dlna.org: ").append(transferMode).append("\r\n")
             .append("Access-Control-Allow-Origin: *\r\n")
             .append("Access-Control-Expose-Headers: Content-Length, Content-Range, Accept-Ranges\r\n")
             .append("Connection: close\r\n")
@@ -620,8 +664,12 @@ class CastMediaProxy(
         private const val MaxHeaderCount = 64
         private const val ChunkBytes = 1024L * 1024L
         private const val MaxBufferBytes = 32L * 1024L * 1024L
+        private const val CoverFeatures = "DLNA.ORG_PN=JPEG_SM;DLNA.ORG_OP=00;DLNA.ORG_CI=1;DLNA.ORG_FLAGS=00D00000000000000000000000000000"
+        private const val MaxCoverBytes = 6 * 1024 * 1024
         private const val MaxWavBytes = 320L * 1024L * 1024L
         private val tokenRandom = SecureRandom()
+
+        private fun sameToken(given: String, kept: String) = MessageDigest.isEqual(given.toByteArray(Charsets.UTF_8), kept.toByteArray(Charsets.UTF_8))
 
         private fun generateToken(): String =
             ByteArray(16).also(tokenRandom::nextBytes).joinToString("") { "%02x".format(it) }
