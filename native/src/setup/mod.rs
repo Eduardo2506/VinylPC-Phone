@@ -101,6 +101,7 @@ impl View {
         let mut looks = Window::default_attributes()
             .with_title(title)
             .with_inner_size(LogicalSize::new(WIDE, HIGH))
+            .with_visible(false)
             .with_resizable(false)
             .with_decorations(false)
             .with_window_icon(window_icon())
@@ -169,7 +170,11 @@ impl ApplicationHandler for App {
             return;
         }
         match View::open(events, self.screen.job) {
-            Ok(view) => self.view = Some(view),
+            Ok(mut view) => {
+                view.draw(&mut self.screen);
+                view.window.set_visible(true);
+                self.view = Some(view);
+            }
             Err(why) => {
                 self.failed = Some(why);
                 events.exit();
