@@ -35,8 +35,9 @@ extensions.configure<ApplicationExtension> {
         applicationId = "com.vinyl.pcphone.music"
         minSdk = 24
         targetSdk = 37
-        versionCode = 87
-        versionName = "10.5.0 build#1327"
+        val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0
+        versionCode = 87 + buildNumber
+        versionName = "10.5.0 build#$buildNumber"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
