@@ -556,7 +556,7 @@ class MainActivity : ComponentActivity() {
             if (getAutoUpdateCheckSetting(context)) {
 
                 delay(2000L)
-                // same cached lookup the version sheet and home prompt use, this app's own releases, launch time only and nothing about updates runs in the background
+                // same cached lookup the version sheet and home prompt use, this app's own releases
                 val channel = com.mochyy.mochymusic.core.updater.updateChannel(context)
                 val release = com.mochyy.mochymusic.core.updater.getLatestRelease(channel).getOrNull()
                 val isAvailable = release != null &&

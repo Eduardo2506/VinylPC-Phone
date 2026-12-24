@@ -190,6 +190,13 @@ class App : Application(), SingletonImageLoader.Factory {
                 .onFailure { Timber.w(it, "Sharing out local covers failed") }
         }
 
+        applicationScope.launch(Dispatchers.IO) {
+            if (isTelevision() || !isMainProcess(this@App)) return@launch
+            com.mochyy.mochymusic.ui.launch.LaunchGate.awaitIntro()
+            runCatching { com.mochyy.mochymusic.core.updater.UpdateCheckWorker.schedule(this@App) }
+                .onFailure { Timber.w(it, "Couldn't schedule the update check") }
+        }
+
         applicationScope.launch(Dispatchers.Default) {
             // the first japanese, korean or emoji title loaded its system font inside a scroll frame (6 ms on the avd); here it loads once, off the main thread
             com.mochyy.mochymusic.ui.launch.LaunchGate.awaitIntro()

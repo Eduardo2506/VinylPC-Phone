@@ -17,6 +17,8 @@ mod instance;
 mod mcp;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod mpris;
+#[cfg(windows)]
+mod notice;
 mod pages;
 #[cfg(windows)]
 mod setup;

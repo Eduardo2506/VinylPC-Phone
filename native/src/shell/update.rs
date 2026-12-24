@@ -8,6 +8,8 @@ use crate::backend::UpdateNews;
 use crate::theme::{bold, font, TEXT, TEXT_SECONDARY};
 use crate::ui::{col, id, row, text_raw, El, Ui};
 use serde_json::json;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, SystemTime};
 use vinyl_core::updater::{Prepared, Release};
 
 pub(crate) const VERSION: &str = match option_env!("VINYL_VERSION") {
@@ -15,6 +17,10 @@ pub(crate) const VERSION: &str = match option_env!("VINYL_VERSION") {
     None => env!("CARGO_PKG_VERSION"),
 };
 const SELF_UPDATE_OFF: bool = option_env!("VINYL_VERSION").is_none();
+const LOOK_EVERY: Duration = Duration::from_secs(4 * 3600);
+const WAKE_EVERY: Duration = Duration::from_secs(10 * 60);
+
+static DUE: AtomicBool = AtomicBool::new(false);
 
 #[derive(Default)]
 pub(crate) struct UpdateState {
@@ -25,6 +31,8 @@ pub(crate) struct UpdateState {
     progress: Option<f32>,
     ready: Option<Prepared>,
     note: Option<String>,
+    manual: bool,
+    told: Option<String>,
 }
 
 impl Shell {
@@ -34,6 +42,7 @@ impl Shell {
             return;
         }
         self.update.checking = true;
+        self.update.manual = manual;
         self.update.note = manual.then(|| "Checking...".to_string());
         let previews = pref_bool(&self.settings, &["updates", "previews"], false);
         self.backend.check_update(previews, manual);
@@ -47,6 +56,40 @@ impl Shell {
             if !SELF_UPDATE_OFF && auto_update_check(&self.settings) {
                 self.check_update(false);
             }
+            if !SELF_UPDATE_OFF {
+                let wake = self.wake.clone();
+                std::thread::spawn(move || {
+                    let mut last = SystemTime::now();
+                    loop {
+                        std::thread::sleep(WAKE_EVERY);
+                        if last.elapsed().map_or(true, |gone| gone >= LOOK_EVERY) {
+                            last = SystemTime::now();
+                            DUE.store(true, Ordering::SeqCst);
+                            wake();
+                        }
+                    }
+                });
+            }
+        }
+    }
+
+    pub(crate) fn poll_update(&mut self) {
+        #[cfg(windows)]
+        if crate::notice::was_clicked() {
+            self.window_request = Some(super::WindowRequest::Show);
+        }
+        let busy = self.update.checking || self.update.progress.is_some() || self.update.ready.is_some();
+        if DUE.swap(false, Ordering::SeqCst) && !busy && auto_update_check(&self.settings) {
+            self.check_update(false);
+        }
+    }
+
+    fn tell_outside(&self, _version: &str) {
+        #[cfg(windows)]
+        if crate::notice::looking_elsewhere() {
+            let title = crate::i18n::tr(format!("Vinyl {_version} is here").into()).into_owned();
+            let wake = self.wake.clone();
+            crate::notice::show(title, crate::i18n::tr_str("Click to see what's new and update.").into(), move || wake());
         }
     }
 
@@ -55,6 +98,15 @@ impl Shell {
             UpdateNews::Available(release) => {
                 self.update.checking = false;
                 self.update.note = None;
+                let manual = std::mem::take(&mut self.update.manual);
+                if !worth_saying(self.update.told.as_deref(), &release.version, manual) {
+                    self.update.available = Some(release);
+                    return;
+                }
+                self.update.told = Some(release.version.clone());
+                if !manual {
+                    self.tell_outside(&release.version);
+                }
                 let notes: String = release.notes.lines().filter(|l| !l.trim().is_empty()).take(4).map(|l| l.trim().replacen("- ", "• ", 1)).collect::<Vec<_>>().join("\n");
                 let message = if notes.is_empty() { format!("Vinyl {} is ready to download. You're on {VERSION}.", release.version) } else { notes };
                 self.alert = Some(Alert::news(format!("Vinyl {} is here", release.version), message, vec![AlertAction::UpdateLater, AlertAction::InstallUpdate]));
@@ -109,6 +161,23 @@ impl Shell {
         self.update.progress = Some(0.0);
         self.toast(format!("Downloading Vinyl {}...", release.version));
         self.backend.download_update(release);
+    }
+}
+
+fn worth_saying(told: Option<&str>, version: &str, manual: bool) -> bool {
+    manual || told != Some(version)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::worth_saying;
+
+    #[test]
+    fn each_version_is_said_once_unless_asked_for() {
+        assert!(worth_saying(None, "1.1.9", false));
+        assert!(!worth_saying(Some("1.1.9"), "1.1.9", false));
+        assert!(worth_saying(Some("1.1.9"), "1.1.9", true));
+        assert!(worth_saying(Some("1.1.9"), "1.2.0", false));
     }
 }
 

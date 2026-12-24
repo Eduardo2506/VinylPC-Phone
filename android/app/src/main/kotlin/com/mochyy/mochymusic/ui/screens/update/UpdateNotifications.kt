@@ -1,4 +1,4 @@
-// update notifications, at most three per release, riding the launch-time release check with no background job (see docs/notes/update.md)
+// update notifications, at most three per release
 
 package com.mochyy.mochymusic.ui.screens.update
 
