@@ -3,7 +3,7 @@ package com.vinyl.essentials.betterlyrics
 import com.vinyl.essentials.betterlyrics.models.TTMLResponse
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
-import io.ktor.client.engine.cio.CIO
+import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.UserAgent
 import io.ktor.client.plugins.defaultRequest
@@ -16,7 +16,7 @@ import kotlinx.serialization.json.Json
 
 object BetterLyrics {
     private val client by lazy {
-        HttpClient(CIO) {
+        HttpClient(OkHttp) {
             install(ContentNegotiation) {
                 json(
                     Json {

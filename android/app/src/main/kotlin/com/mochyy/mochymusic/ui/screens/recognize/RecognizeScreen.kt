@@ -194,7 +194,8 @@ private fun Listener(stage: HeardStage, refused: Boolean, viewModel: RecognizeVi
         refused -> R.string.recognize_no_mic to R.string.recognize_no_mic_note
         listening -> R.string.recognize_listening to R.string.recognize_listening_note
         stage == HeardStage.Unknown -> R.string.recognize_unknown to R.string.recognize_unknown_note
-        stage == HeardStage.Failed -> R.string.recognize_failed to R.string.recognize_failed_note
+        stage == HeardStage.Deaf -> R.string.recognize_failed to R.string.recognize_failed_note
+        stage == HeardStage.Offline -> R.string.recognize_offline to R.string.recognize_offline_note
         else -> R.string.recognize_title to R.string.recognize_listening_note
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp)) {

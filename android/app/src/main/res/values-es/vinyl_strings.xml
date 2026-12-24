@@ -15,7 +15,9 @@
     <string name="recognize_unknown">Esta no la conozco</string>
     <string name="recognize_unknown_note">Prueba otra vez en una parte con más música.</string>
     <string name="recognize_failed">No se pudo escuchar</string>
-    <string name="recognize_failed_note">Revisa tu conexión y que ninguna otra app esté usando el micrófono.</string>
+    <string name="recognize_failed_note">Revisa que ninguna otra app esté usando el micrófono.</string>
+    <string name="recognize_offline">No se pudo buscar la canción</string>
+    <string name="recognize_offline_note">Revisa tu conexión y prueba otra vez.</string>
     <string name="recognize_no_mic">Vinyl necesita el micrófono</string>
     <string name="recognize_no_mic_note">Solo se usa mientras esta pantalla escucha. Si ya no aparece la pregunta, permítelo en los ajustes del celular.</string>
     <string name="recognize_again">Escuchar otra vez</string>

@@ -37,7 +37,7 @@ fun LibraryPlaylistsScreen(
     val all by (shelf?.let(viewModel::shelf)?.playlists ?: viewModel.playlists).collectAsStateWithLifecycle()
     val playlistSources by viewModel.playlistSources.collectAsState()
     val playlists = remember(all, playlistSources, source) {
-        if (source == null) all else all.filter { playlistSources[it.id] == source }
+        if (source == null) all.withoutYouTubeLikes() else all.filter { playlistSources[it.id] == source }
     }
     val menuState = LocalMenuState.current
     val coroutineScope = rememberCoroutineScope()

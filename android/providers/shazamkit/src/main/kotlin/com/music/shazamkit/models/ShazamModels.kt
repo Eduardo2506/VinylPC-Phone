@@ -313,5 +313,5 @@ sealed class RecognitionStatus {
     data object Processing : RecognitionStatus()
     data class Success(val result: RecognitionResult) : RecognitionStatus()
     data class NoMatch(val message: String = "No matches found") : RecognitionStatus()
-    data class Error(val message: String) : RecognitionStatus()
+    data class Error(val message: String, val microphone: Boolean = false) : RecognitionStatus()
 }

@@ -42,6 +42,7 @@ import com.mochyy.mochymusic.viewmodels.LocalFolders
 import com.mochyy.mochymusic.viewmodels.StorageViewModel
 import com.mochyy.mochymusic.ui.screens.settings.storage.showExportDownloadsSheet
 import com.mochyy.mochymusic.constants.ProfilePicUriKey
+import com.mochyy.mochymusic.db.entities.Playlist
 import com.mochyy.mochymusic.db.entities.Song
 import com.mochyy.mochymusic.extensions.toMediaItem
 import com.mochyy.mochymusic.models.TransferBatch
@@ -96,6 +97,8 @@ fun LibraryHomeScreen(
     val artists = if (needsLibrary) viewModel.artists.collectAsStateWithLifecycle().value else emptyList()
     val albums = if (needsLibrary) viewModel.albums.collectAsStateWithLifecycle().value else emptyList()
     val playlists = if (needsLibrary) viewModel.playlists.collectAsStateWithLifecycle().value else emptyList()
+    val ownPlaylists = remember(playlists) { playlists.withoutYouTubeLikes() }
+    val youTubeLikes = remember(playlists) { playlists.youTubeLikes() }
     val likedSongs = if (all) viewModel.likedSongs.collectAsStateWithLifecycle().value else emptyList()
     val importProgress = if (all || tab == LibraryTab.Imported) viewModel.importProgress.collectAsStateWithLifecycle() else null
     val downloads = if (all || tab == LibraryTab.Offline) importViewModel.downloads.collectAsStateWithLifecycle() else null
@@ -255,9 +258,10 @@ fun LibraryHomeScreen(
                         artistCovers = artists.take(4).map { it.artist.thumbnailUrl },
                         albums = albums.size,
                         albumCovers = albums.take(4).map { it.album.thumbnailUrl },
-                        playlists = playlists.size,
-                        playlistCovers = playlists.take(2).flatMap { it.thumbnails },
+                        playlists = ownPlaylists.size,
+                        playlistCovers = ownPlaylists.take(2).flatMap { it.thumbnails },
                         likedSongs = likedSongs,
+                        youTubeLikes = youTubeLikes,
                         rewrapBanner = rewrapCard?.let { card ->
                             {
                                 RewrapPillBanner(
@@ -386,6 +390,7 @@ private fun LazyListScope.libraryAllTab(
     playlists: Int,
     playlistCovers: List<String?>,
     likedSongs: List<Song>,
+    youTubeLikes: Playlist?,
     rewrapBanner: (@Composable () -> Unit)?,
     importBanner: (@Composable () -> Unit)?,
     onOpen: (CatalogItem) -> Unit,
@@ -407,7 +412,7 @@ private fun LazyListScope.libraryAllTab(
     }
 
     // A completely empty library gets one honest message instead of four zero-count cards.
-    if (songs.isEmpty() && albums == 0 && artists == 0 && playlists == 0 && pinnedItems.isEmpty()) {
+    if (songs.isEmpty() && albums == 0 && artists == 0 && playlists == 0 && youTubeLikes == null && pinnedItems.isEmpty()) {
         item(key = "empty") { LibraryEmptyState(text = stringResource(R.string.library_empty_import)) }
         return
     }
@@ -488,6 +493,21 @@ private fun LazyListScope.libraryAllTab(
                 onClick = { navController.navigate("auto_playlist/liked") },
                 sharedElementKey = "playlist-liked",
                 art = { LikedCover(it) },
+                modifier = Modifier.padding(horizontal = SearchHorizontalPadding),
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+        }
+    }
+
+    if (youTubeLikes != null) {
+        item(key = "youtube_likes") {
+            LibraryWideCard(
+                title = stringResource(R.string.yt_likes_playlist_name),
+                count = youTubeLikes.songCount,
+                covers = youTubeLikes.thumbnails,
+                onClick = { navController.navigate("local_playlist/${youTubeLikes.id}") },
+                sharedElementKey = "playlist-${youTubeLikes.id}",
+                art = { LikedCover(it, colors = YouTubeLikesColors) },
                 modifier = Modifier.padding(horizontal = SearchHorizontalPadding),
             )
         }

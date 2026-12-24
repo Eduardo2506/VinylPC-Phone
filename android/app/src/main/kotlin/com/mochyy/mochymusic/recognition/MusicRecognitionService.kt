@@ -9,7 +9,6 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
-import com.mochyy.mochymusic.App
 import com.mochyy.mochymusic.R
 import com.music.shazamkit.Shazam
 import com.music.shazamkit.models.RecognitionStatus
@@ -32,7 +31,10 @@ object MusicRecognitionService {
     private const val Encoding = AudioFormat.ENCODING_PCM_16BIT
     private const val LongestSeconds = 12
     private val Rates = intArrayOf(VibraSignature.REQUIRED_SAMPLE_RATE, 44_100)
+    private val Sources = intArrayOf(MediaRecorder.AudioSource.VOICE_RECOGNITION, MediaRecorder.AudioSource.MIC)
     private val Tries = longArrayOf(4_000, 7_000, 10_000, 13_000)
+
+    private class MicrophoneUnavailable : Exception()
 
     private val _level = MutableStateFlow(0f)
     val level: StateFlow<Float> = _level.asStateFlow()
@@ -42,12 +44,15 @@ object MusicRecognitionService {
 
     suspend fun recognize(context: Context): RecognitionStatus {
         if (!hasRecordPermission(context)) {
-            return RecognitionStatus.Error(context.getString(R.string.s3_recognition_mic_permission))
+            return RecognitionStatus.Error(context.getString(R.string.s3_recognition_mic_permission), microphone = true)
         }
         return try {
             listen(context)
         } catch (e: CancellationException) {
             throw e
+        } catch (e: MicrophoneUnavailable) {
+            Timber.w("Recognition has no microphone")
+            RecognitionStatus.Error(context.getString(R.string.s3_recognition_mic_unavailable), microphone = true)
         } catch (e: Exception) {
             Timber.w(e, "Recognition failed")
             RecognitionStatus.Error(e.message ?: context.getString(R.string.s3_recognition_failed))
@@ -62,10 +67,15 @@ object MusicRecognitionService {
         val recording = launch(Dispatchers.IO) {
             try {
                 val buffer = ByteArray(microphone.bufferSizeInFrames.coerceIn(1024, 8192) * 2)
-                microphone.startRecording()
+                try {
+                    microphone.startRecording()
+                } catch (e: IllegalStateException) {
+                    throw MicrophoneUnavailable()
+                }
+                if (microphone.recordingState != AudioRecord.RECORDSTATE_RECORDING) throw MicrophoneUnavailable()
                 while (isActive) {
                     val count = microphone.read(buffer, 0, buffer.size)
-                    if (count <= 0) break
+                    if (count < 0) throw MicrophoneUnavailable()
                     _level.value = loudness(buffer, count)
                     synchronized(heard) { heard.write(buffer, 0, count) }
                 }
@@ -80,6 +90,7 @@ object MusicRecognitionService {
             for (moment in Tries) {
                 delay((begun + moment - SystemClock.elapsedRealtime()).coerceAtLeast(0))
                 val sound = synchronized(heard) { heard.toByteArray() }
+                if (sound.all { it == 0.toByte() }) throw MicrophoneUnavailable()
                 outcome = name(context, sound, microphone.sampleRate)
                 if (outcome is RecognitionStatus.Success) break
             }
@@ -91,14 +102,16 @@ object MusicRecognitionService {
 
     @SuppressLint("MissingPermission")
     private fun openMicrophone(): AudioRecord {
-        for (rate in Rates) {
-            val least = AudioRecord.getMinBufferSize(rate, Channels, Encoding)
-            if (least <= 0) continue
-            val record = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, rate, Channels, Encoding, maxOf(least, rate / 5))
-            if (record.state == AudioRecord.STATE_INITIALIZED) return record
-            record.release()
+        for (source in Sources) {
+            for (rate in Rates) {
+                val least = AudioRecord.getMinBufferSize(rate, Channels, Encoding)
+                if (least <= 0) continue
+                val record = AudioRecord(source, rate, Channels, Encoding, maxOf(least, rate / 5))
+                if (record.state == AudioRecord.STATE_INITIALIZED) return record
+                record.release()
+            }
         }
-        error(App.string(R.string.s3_recognition_mic_unavailable))
+        throw MicrophoneUnavailable()
     }
 
     private suspend fun name(context: Context, sound: ByteArray, rate: Int): RecognitionStatus = withContext(Dispatchers.Default) {
@@ -110,14 +123,12 @@ object MusicRecognitionService {
         }
         val millis = ready.data.size / 2 * 1000L / VibraSignature.REQUIRED_SAMPLE_RATE
         Shazam.recognize(VibraSignature.fromI16(ready.data), millis).fold(
-            onSuccess = { RecognitionStatus.Success(it) },
+            onSuccess = { found ->
+                if (found != null) RecognitionStatus.Success(found) else RecognitionStatus.NoMatch(context.getString(R.string.s3_recognition_no_match))
+            },
             onFailure = { problem ->
-                if (problem is CancellationException) throw problem
-                if (problem.message.orEmpty().contains("No match", ignoreCase = true)) {
-                    RecognitionStatus.NoMatch(context.getString(R.string.s3_recognition_no_match))
-                } else {
-                    RecognitionStatus.Error(problem.message ?: context.getString(R.string.s3_recognition_failed))
-                }
+                Timber.w(problem, "Recognition could not ask")
+                RecognitionStatus.Error(problem.message ?: context.getString(R.string.s3_recognition_failed))
             },
         )
     }

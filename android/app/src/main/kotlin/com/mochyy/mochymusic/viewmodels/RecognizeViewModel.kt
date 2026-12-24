@@ -38,7 +38,8 @@ sealed interface HeardStage {
     data object Resting : HeardStage
     data object Listening : HeardStage
     data object Unknown : HeardStage
-    data object Failed : HeardStage
+    data object Deaf : HeardStage
+    data object Offline : HeardStage
     data class Named(val result: RecognitionResult, val song: SongItem? = null, val searching: Boolean = true) : HeardStage
 }
 
@@ -73,7 +74,8 @@ class RecognizeViewModel @Inject constructor(
             when (val outcome = MusicRecognitionService.recognize(context)) {
                 is RecognitionStatus.Success -> found(outcome.result)
                 is RecognitionStatus.NoMatch -> _stage.value = HeardStage.Unknown
-                else -> _stage.value = HeardStage.Failed
+                is RecognitionStatus.Error -> _stage.value = if (outcome.microphone) HeardStage.Deaf else HeardStage.Offline
+                else -> _stage.value = HeardStage.Unknown
             }
         }
     }
