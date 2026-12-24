@@ -37,6 +37,8 @@ object SecretVault {
     private const val TagBits = 128
     private const val DekBytes = 32
     private const val Transformation = "AES/GCM/NoPadding"
+    private const val Tries = 4
+    private const val RestMs = 120L
 
     private val random = SecureRandom()
 
@@ -47,7 +49,7 @@ object SecretVault {
     private val domainKeys = java.util.concurrent.ConcurrentHashMap<String, Pair<ByteArray, SecretKey>>()
 
     fun init(context: Context) {
-        keyDir = context.applicationContext.noBackupFilesDir
+        keyDir = (context.applicationContext ?: context).noBackupFilesDir
     }
 
     // jvm tests don't have android keystore, so they plug in a temp key here
@@ -137,7 +139,7 @@ object SecretVault {
         val dir = keyDir ?: return null
         synchronized(this) {
             dek?.let { return it }
-            return runCatching { loadOrCreateDek(dir) }
+            return runCatching { patiently { loadOrCreateDek(dir) } }
                 .onFailure {
                     Timber.tag("Vault").w(it, "KeyStore temporarily unavailable while loading vault DEK")
                 }
@@ -151,7 +153,7 @@ object SecretVault {
         if (file.isFile) {
             val parts = file.readText().trim().split('|')
             if (parts.size == 3 && parts[0] == "v2") {
-                val wrap = loadKeyStoreKey(parts[1], create = false)
+                val wrap = waitForKey(parts[1])
                 if (wrap != null) {
                     val blob = Base64.decode(parts[2])
                     if (blob.size <= IvBytes) error("Corrupted vault key blob")
@@ -179,6 +181,22 @@ object SecretVault {
             temp.delete()
         }
         return fresh
+    }
+
+    private fun waitForKey(alias: String): SecretKey? {
+        repeat(Tries) { turn ->
+            if (turn > 0) Thread.sleep(RestMs)
+            loadKeyStoreKey(alias, create = false)?.let { return it }
+        }
+        return null
+    }
+
+    private fun <T> patiently(work: () -> T): T {
+        repeat(Tries - 1) {
+            runCatching(work).onSuccess { return it }
+            Thread.sleep(RestMs)
+        }
+        return work()
     }
 
     private fun legacyKeyOrNull(): SecretKey? {

@@ -79,6 +79,7 @@ class App : Application(), SingletonImageLoader.Factory {
         super.attachBaseContext(base)
         // a profile switch moves the data folders, so it happens before any content provider or preference opens a file
         com.mochyy.mochymusic.profiles.ProfileSwap.applyPending(this)
+        if (isMainProcess(this)) com.mochyy.mochymusic.utils.SecretVault.init(this)
     }
 
     override fun onCreate() {
