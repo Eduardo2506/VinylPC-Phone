@@ -537,6 +537,7 @@ val WrappedSeenKey = booleanPreferencesKey("wrapped_seen")
 val RandomizeHomeOrderKey = booleanPreferencesKey("randomizeHomeOrder")
 val AlbumCanvasEnabledKey = booleanPreferencesKey("albumCanvasEnabled")
 
+val UpdatePromptSnoozedTagKey = stringPreferencesKey("updatePromptSnoozedTag")
 val UpdatePromptSnoozedAtKey = longPreferencesKey("update_prompt_snoozed_at")
 
 val ShowStreamSourceToastKey = booleanPreferencesKey("show_stream_source_toast")

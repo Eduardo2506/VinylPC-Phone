@@ -99,6 +99,8 @@ import com.mochyy.mochymusic.ui.component.pressBounce
 import com.mochyy.mochymusic.ui.player.menu.MenuRowSurface
 import com.mochyy.mochymusic.ui.player.menu.MenuSurface
 import com.mochyy.mochymusic.ui.screens.donate.showSupportSheet
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
 import com.mochyy.mochymusic.ui.component.RemoteFocus
 import com.mochyy.mochymusic.ui.component.sheetHandleRoom
@@ -109,15 +111,21 @@ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 fun rememberUpdateState(deferForLaunch: Boolean = false): androidx.compose.runtime.State<UpdateState> {
     val context = LocalContext.current
     val state = remember { mutableStateOf<UpdateState>(UpdateState.Checking) }
-    LaunchedEffect(deferForLaunch) {
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(deferForLaunch, lifecycle) {
         if (deferForLaunch) {
             // wait until launch intro completes so cold start skips eager github network traffic
             com.mochyy.mochymusic.ui.launch.LaunchGate.awaitIntro()
         }
-        state.value = checkUpdate(context, updateChannel(context), force = false)
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            val found = checkUpdate(context, updateChannel(context), force = false)
+            if (found !is UpdateState.Failed || state.value !is UpdateState.Available) state.value = found
+        }
     }
     return state
 }
+
+internal suspend fun lookForUpdate(context: Context): UpdateState = checkUpdate(context, updateChannel(context), force = true)
 
 /** asks github (or the shared copy, unless force is set) whether a newer release is out on the channel */
 private suspend fun checkUpdate(context: Context, channel: UpdateChannel, force: Boolean): UpdateState =
