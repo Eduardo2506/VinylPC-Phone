@@ -199,7 +199,7 @@ fun discoverPeers(context: Context, type: String): Flow<List<LinkPeer>> = callba
     awaitClose { if (started) runCatching { nsd.stopServiceDiscovery(listener) } }
 }
 
-private fun hostOf(info: NsdServiceInfo): String? {
+internal fun hostOf(info: NsdServiceInfo): String? {
     val candidates = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
         info.hostAddresses
     } else {

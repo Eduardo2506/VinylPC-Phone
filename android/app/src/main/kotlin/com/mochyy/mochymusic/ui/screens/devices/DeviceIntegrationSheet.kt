@@ -136,6 +136,8 @@ private fun ColumnScope.DeviceIntegrationContent(link: DevicesLink) {
             }
         }
         AddDevicesBox(full = devices.size >= PhoneLinkHost.MaxDevices) { sheets.showAddDevice(link) }
+        Spacer(Modifier.height(10.dp))
+        SendToTvRow { sheets.showSendToTv(link) }
 
         Spacer(Modifier.height(22.dp))
         GroupLabel(stringResource(R.string.devices_options).uppercase())
