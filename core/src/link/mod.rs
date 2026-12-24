@@ -36,6 +36,7 @@ const LIVE_FOR_MS: i64 = 70_000;
 const HEARTBEAT: Duration = Duration::from_secs(20);
 // a phone on screen says hello every 20 seconds, so three minutes of silence while it answers ours means it can't get through
 const UNREACHABLE_AFTER_MS: i64 = 180_000;
+const SURE_WITHIN_MS: i64 = if cfg!(test) { 4_000 } else { 30_000 };
 // a library is pulled again when the phone says it changed, but not more often than this
 const MIN_SYNC_GAP_MS: i64 = 90_000;
 // and at least this often while both are around
@@ -393,6 +394,7 @@ pub struct LinkHub {
     sharing: Mutex<()>,
     share_marks: Mutex<HashMap<String, (String, String)>>,
     listening: Mutex<HashSet<String>>,
+    unsure: std::sync::Mutex<HashMap<String, i64>>,
 }
 
 fn random_hex(bytes: usize) -> String {
@@ -502,6 +504,19 @@ pub fn gateway_address() -> Option<String> {
     {
         None
     }
+}
+
+pub fn address_towards(host: &str) -> Option<String> {
+    let socket = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    socket.connect((host, 9)).ok()?;
+    match socket.local_addr().ok()?.ip() {
+        std::net::IpAddr::V4(ip) if lan_ipv4_addrs().contains(&ip) => Some(ip.to_string()),
+        _ => None,
+    }
+}
+
+fn joined(addrs: &[std::net::Ipv4Addr]) -> String {
+    addrs.iter().take(6).map(|ip| ip.to_string()).collect::<Vec<_>>().join(",")
 }
 
 // this computer's address on the wi-fi, for a network that hides devices from each other
@@ -739,6 +754,7 @@ impl LinkHub {
             sharing: Mutex::new(()),
             share_marks: Mutex::new(HashMap::new()),
             listening: Mutex::new(HashSet::new()),
+            unsure: std::sync::Mutex::new(HashMap::new()),
         })
     }
 
@@ -873,7 +889,7 @@ impl LinkHub {
                 &host_label(&self.me),
                 port,
                 &addrs,
-                &[(mdns::ATTR_ID, &self.me), (mdns::ATTR_NAME, &name), (mdns::ATTR_KIND, KIND)],
+                &[(mdns::ATTR_ID, &self.me), (mdns::ATTR_NAME, &name), (mdns::ATTR_KIND, KIND), (mdns::ATTR_ADDRESSES, &joined(&addrs))],
             );
         } else {
             self.mdns.withdraw(PHONE_SERVICE);
@@ -887,9 +903,11 @@ impl LinkHub {
         let store = self.store.read().await;
         let live = self.live.read().await;
         let sync = self.sync_status.read().await;
-        let devices = store
+        let unsure: HashSet<String> = self.unsure.lock().map(|u| u.keys().cloned().collect()).unwrap_or_default();
+        let devices: Vec<DeviceView> = store
             .devices
             .iter()
+            .filter(|d| !unsure.contains(&d.id))
             .map(|d| {
                 let l = live.get(&d.id).filter(|l| now - l.seen_at < LIVE_FOR_MS);
                 DeviceView {
@@ -912,7 +930,7 @@ impl LinkHub {
                 }
             })
             .collect();
-        let paired: HashSet<&str> = store.devices.iter().map(|d| d.id.as_str()).collect();
+        let paired: HashSet<&str> = devices.iter().filter(|d| d.live).map(|d| d.id.as_str()).collect();
         let mut nearby: Vec<Peer> = self
             .mdns
             .peers(PAIR_SERVICE)
@@ -924,6 +942,8 @@ impl LinkHub {
                 nearby.push(gw);
             }
         }
+        let other = nearby.first().map(|p| p.host.clone()).or_else(|| devices.iter().find(|d| d.live).and_then(|d| d.host.clone()));
+        let address = other.and_then(|host| address_towards(&host)).or_else(local_address);
         let pairing = self.pairing.lock().await.as_ref().map(|p| (p.code.clone(), p.port));
         let name = self.name().await;
         let controller = self
@@ -938,11 +958,11 @@ impl LinkHub {
             name: name.clone(),
             kind: KIND.into(),
             port: self.port().await,
-            address: local_address(),
+            address: address.clone(),
             gateway: gateway_address(),
             devices,
             nearby,
-            pairing: pairing.map(|(code, port)| PairingView { code, name, address: local_address(), port }),
+            pairing: pairing.map(|(code, port)| PairingView { code, name, address, port }),
             remote: self.remote.read().await.clone(),
             controller,
             shared_files: self.local.len().await,
@@ -1288,7 +1308,8 @@ impl LinkHub {
     }
 
     async fn art_links(&self, device: &PairedDevice) -> Option<ArtLinks> {
-        let address = local_address()?;
+        let host = self.live_device(&device.id).await.map(|l| l.host).or_else(|| device.host.clone());
+        let address = host.and_then(|host| address_towards(&host)).or_else(local_address)?;
         let port = self.port().await;
         Some(ArtLinks { base: base_url(&address, port), device: device.id.clone(), key: device.key.clone() })
     }
@@ -1671,7 +1692,7 @@ impl LinkHub {
                 &format!("{}-pair", host_label(&self.me)),
                 port,
                 &addrs,
-                &[(mdns::ATTR_ID, &self.me), (mdns::ATTR_NAME, &name), (mdns::ATTR_KIND, KIND)],
+                &[(mdns::ATTR_ID, &self.me), (mdns::ATTR_NAME, &name), (mdns::ATTR_KIND, KIND), (mdns::ATTR_ADDRESSES, &joined(&addrs))],
             );
             *slot = Some(Pairing { code: new_code(), wrong: 0, port, _server: server });
             // on Android mobile hotspot, mDNS often stays quiet on the AP interface; probe the hotspot gateway automatically
@@ -1785,6 +1806,13 @@ impl LinkHub {
                     .filter(|b| *b)
                     .map(|_| format!("pair-{now}"))
             });
+        self.note(format!("{name} typed the code from {host}"));
+        if let Ok(mut unsure) = self.unsure.lock() {
+            unsure.insert(id.clone(), now);
+        }
+        if let Ok(mut inbound) = self.inbound.lock() {
+            inbound.remove(&id);
+        }
         self.save_paired(PairedDevice {
             id: id.clone(),
             name: name.clone(),
@@ -1813,8 +1841,7 @@ impl LinkHub {
             p.code = new_code();
             p.wrong = 0;
         }
-        self.emit("link://paired", json!({ "id": id, "name": name }));
-        self.spawn_initial_sync(id, true);
+        self.make_sure(id, name, now);
         Response::json(&json!({
             "tvId": self.me,
             "tvName": self.name().await,
@@ -1824,18 +1851,42 @@ impl LinkHub {
         }))
     }
 
-    fn spawn_initial_sync(self: &Arc<Self>, id: String, wait_for_server: bool) {
+    fn make_sure(self: &Arc<Self>, id: String, name: String, since: i64) {
         let hub = self.clone();
         tokio::spawn(async move {
-            if wait_for_server {
-                tokio::time::sleep(Duration::from_millis(400)).await;
-                if hub.hello(&id).await.is_none() {
-                    tokio::time::sleep(Duration::from_millis(800)).await;
-                    let _ = hub.hello(&id).await;
-                }
-            } else {
-                let _ = hub.hello(&id).await;
+            let heard = || hub.inbound.lock().ok().and_then(|calls| calls.get(&id).copied()).is_some_and(|at| at >= since);
+            let mut answered = false;
+            while !answered && now_ms() - since < SURE_WITHIN_MS {
+                tokio::time::sleep(Duration::from_millis(500)).await;
+                answered = heard() || hub.hello(&id).await.is_some();
             }
+            let current = hub.unsure.lock().map(|mut unsure| match unsure.get(&id) {
+                Some(at) if *at == since => unsure.remove(&id).is_some(),
+                _ => false,
+            });
+            if !current.unwrap_or(false) {
+                return;
+            }
+            if answered {
+                hub.changed();
+                hub.emit("link://paired", json!({ "id": id, "name": name }));
+                hub.spawn_initial_sync(id);
+            } else {
+                hub.note(format!("{name} never confirmed the pairing"));
+                hub.forget(&id).await;
+                hub.emit("link://toast", json!({ "message": format!("{name} didn't finish pairing. Try the new code.") }));
+            }
+        });
+    }
+
+    fn is_unsure(&self, id: &str) -> bool {
+        self.unsure.lock().is_ok_and(|unsure| unsure.contains_key(id))
+    }
+
+    fn spawn_initial_sync(self: &Arc<Self>, id: String) {
+        let hub = self.clone();
+        tokio::spawn(async move {
+            let _ = hub.hello(&id).await;
             let res = hub.sync(&id).await;
             hub.emit(
                 "link://synced",
@@ -1961,7 +2012,10 @@ impl LinkHub {
         };
         self.save_paired(device).await;
         self.mark_live(&id, &peer.host, port, None).await;
-        self.spawn_initial_sync(id.clone(), false);
+        if let Ok(mut unsure) = self.unsure.lock() {
+            unsure.remove(&id);
+        }
+        self.spawn_initial_sync(id.clone());
         self.state().await.devices.into_iter().find(|d| d.id == id).ok_or_else(|| "Paired, but lost track of it".to_string())
     }
 
@@ -2058,6 +2112,7 @@ impl LinkHub {
                     }
                     Ok(r) if r.status().as_u16() == 401 => match self.refused(&device, &r) {
                         Turned::Retry => continue,
+                        Turned::Unlinked if self.is_unsure(id) => break,
                         Turned::Unlinked => {
                             self.forget(id).await;
                             self.emit("link://toast", json!({ "message": format!("{} unlinked this computer", device.name) }));
@@ -2284,7 +2339,9 @@ impl LinkHub {
                     }
                 }
                 let (songs, liked, lists) = self.take_library(&device, remote).await?;
-                summary.push(format!("{} likes, {} playlists", liked, lists));
+                if liked + lists > 0 {
+                    summary.push(format!("{} likes, {} playlists", liked, lists));
+                }
                 self.pull_files(id, &base, &live.key, Some(&songs)).await;
             } else {
                 self.pull_files(id, &base, &live.key, None).await;
@@ -3333,6 +3390,73 @@ mod tests {
         mirror.playing = false;
         hub.update_player(mirror).await;
         assert_eq!(hub.now_json(None).await["playing"], false);
+    }
+
+    async fn typed_the_code(port: u16) -> (Arc<LinkHub>, Arc<std::sync::Mutex<Vec<String>>>) {
+        let folder = std::env::temp_dir().join(format!("vinyl-pair-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let hub = LinkHub::new(Library::open(folder.join("Library.json")), LocalMusic::new(&folder));
+        let told = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let kept = told.clone();
+        let _ = hub.events.set(Box::new(move |event, _| kept.lock().unwrap().push(event.to_string())));
+        let idle: http::Handler = Arc::new(|_| Box::pin(async { Response::status(404, "") }));
+        *hub.pairing.lock().await = Some(Pairing { code: "111803".into(), wrong: 0, port: 0, _server: http::Server::start(0, idle).await.unwrap() });
+        let (_, public) = auth::new_key_pair().unwrap();
+        let body = json!({ "code": "111803", "phoneId": "android", "phoneName": "Phone", "kind": "phone", "port": port, "pub": public }).to_string();
+        let answer = hub.on_pair(&Request { method: "POST".into(), path: "/pair".into(), query: HashMap::new(), headers: HashMap::new(), body: body.into_bytes(), remote: std::net::IpAddr::V4(Ipv4Addr::LOCALHOST) }).await;
+        assert_eq!(answer.status, 200);
+        assert!(hub.state().await.devices.is_empty());
+        (hub, told)
+    }
+
+    #[tokio::test]
+    async fn a_phone_that_never_confirms_is_not_kept() {
+        let (hub, told) = typed_the_code(1).await;
+        for _ in 0..200 {
+            if hub.store.read().await.devices.is_empty() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        assert!(hub.store.read().await.devices.is_empty() && !hub.is_unsure("android"));
+        let told = told.lock().unwrap();
+        assert!(!told.iter().any(|e| e == "link://paired") && told.iter().any(|e| e == "link://toast"));
+    }
+
+    #[tokio::test]
+    async fn a_phone_slow_to_save_the_pairing_is_not_dropped() {
+        let asked = Arc::new(AtomicI32::new(0));
+        let handler: http::Handler = Arc::new(move |req| {
+            let first = req.path == "/hello" && asked.fetch_add(1, Ordering::SeqCst) == 0;
+            Box::pin(async move {
+                if first {
+                    let mut answer = Response::status(401, "");
+                    answer.headers.push((auth::REFUSED_BY.into(), "android".into()));
+                    answer.headers.push((auth::REFUSED_FOR.into(), "unknown".into()));
+                    return answer;
+                }
+                if req.path == "/hello" { Response::json(&json!({ "id": "android" })) } else { Response::status(403, "") }
+            })
+        });
+        let phone = http::Server::start(0, handler).await.unwrap();
+        let (hub, told) = typed_the_code(phone.port).await;
+        for _ in 0..100 {
+            if !hub.is_unsure("android") {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        assert_eq!(hub.state().await.devices.len(), 1);
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert!(told.lock().unwrap().iter().any(|e| e == "link://paired"));
+    }
+
+    #[test]
+    fn the_address_given_is_the_one_facing_the_other_device() {
+        for ip in lan_ipv4_addrs() {
+            assert_eq!(address_towards(&ip.to_string()), Some(ip.to_string()));
+        }
+        assert_eq!(address_towards("127.0.0.1"), None);
     }
 
     #[tokio::test]

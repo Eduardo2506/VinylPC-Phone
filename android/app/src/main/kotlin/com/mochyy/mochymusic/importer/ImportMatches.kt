@@ -93,6 +93,8 @@ class ImportMatches private constructor(private val file: File) {
         matches.firstOrNull { it.pinned } ?: matches.firstOrNull()
     }
 
+    fun bySong(): Map<String, List<TrackMatch>> = synchronized(lock) { all().values.groupBy { it.songId } }
+
     /** from now on match's track is song, in this import and every later one */
     fun pin(match: TrackMatch, song: SongItem) = synchronized(lock) {
         all()[match.key] = match.copy(

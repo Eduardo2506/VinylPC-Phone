@@ -362,7 +362,7 @@ mod tests {
         std::fs::create_dir_all(&folder).unwrap();
         let song = |id: &str| -> vinyl_core::youtube::models::SongItem { serde_json::from_value(serde_json::json!({ "id": id, "title": id, "artists": [], "thumbnail": "", "explicit": false })).unwrap() };
         let library = Library::open(folder.join("Library.json"));
-        library.like_all(vec![song("mine")]).await.unwrap();
+        library.like_all(vec![(song("mine"), None)]).await.unwrap();
         for (id, songs) in [("likes", vec![song("a")]), ("edited", vec![song("b"), song("mine")]), ("spotify", vec![song("c")])] {
             library.create_playlist(id.into(), id.into(), None, None).await.unwrap();
             library.set_playlist_songs(id, songs).await.unwrap();

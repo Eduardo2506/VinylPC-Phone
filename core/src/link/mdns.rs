@@ -12,6 +12,7 @@ pub const PAIR_SERVICE: &str = "_mochytv._tcp.local.";
 pub const ATTR_ID: &str = "id";
 pub const ATTR_NAME: &str = "n";
 pub const ATTR_KIND: &str = "k";
+pub const ATTR_ADDRESSES: &str = "a";
 
 // a device found on the wi-fi with where to reach it, and kind is a tv when the device didn't say, like android reads it
 #[derive(Clone, Debug, serde::Serialize)]

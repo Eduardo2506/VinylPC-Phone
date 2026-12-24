@@ -14,6 +14,7 @@ internal class SharedLists(
     private val prefs: SharedPreferences,
     private val database: () -> SupportSQLiteDatabase,
     private val isWaiting: (String) -> Boolean,
+    private val cameFrom: () -> Map<String, JSONArray>,
     private val newId: () -> String,
     private val told: () -> Unit,
 ) {
@@ -42,6 +43,7 @@ internal class SharedLists(
         if (view.mark == known) return JSONObject().put("same", true)
         return JSONObject()
             .put("mark", view.mark)
+            .put("dated", true)
             .put("lists", view.lists)
             .put("apart", view.apart)
             .put("likes", view.likes)
@@ -94,6 +96,9 @@ internal class SharedLists(
             }
             changes.optJSONArray("unlikes")?.words()?.forEach { id ->
                 db.execSQL("UPDATE song SET liked = 0, likedDate = NULL WHERE id = ?", arrayOf<Any?>(id))
+            }
+            changes.optJSONArray("dates").each { like ->
+                db.execSQL("UPDATE song SET likedDate = ? WHERE id = ? AND liked = 1", arrayOf<Any?>(like.getLong("at"), like.getString("id")))
             }
             db.setTransactionSuccessful()
         } finally {
@@ -158,6 +163,7 @@ internal class SharedLists(
         db.query("SELECT m.songId, a.id, a.name FROM song_artist_map m JOIN artist a ON a.id = m.artistId WHERE m.songId IN ($wanted) ORDER BY m.songId, m.position").use { rows ->
             while (rows.moveToNext()) artists.getOrPut(rows.getString(0)) { JSONArray() }.put(JSONObject().put("id", rows.getString(1)).put("name", rows.getString(2)))
         }
+        val origins = cameFrom()
         val out = JSONArray()
         db.query("SELECT id, title, duration, thumbnailUrl, albumId, albumName, explicit, isLocal FROM song WHERE id IN ($wanted) ORDER BY id").use { rows ->
             while (rows.moveToNext()) {
@@ -173,6 +179,7 @@ internal class SharedLists(
                 if (!rows.isNull(5)) song.put("album", rows.getString(5))
                 if (rows.getInt(7) != 0 || id.startsWith("LOCAL_")) song.put("file", true)
                 if (isWaiting(id)) song.put("waiting", true)
+                origins[id]?.let { song.put("from", it) }
                 out.put(song)
             }
         }

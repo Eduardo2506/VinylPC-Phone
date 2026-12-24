@@ -329,7 +329,7 @@ fn build_sidebar<'a>(shell: &mut Shell, ui: &mut Ui, width: f32, pad: (f32, f32,
     } else {
         for (g_idx, (group_label, cats)) in SIDEBAR_GROUPS.iter().enumerate() {
             list = list.child(
-                text_raw(*group_label, bold(10.5, TEXT_TERTIARY).tracking(0.08))
+                text_raw(crate::i18n::tr_str(group_label), bold(10.5, TEXT_TERTIARY).tracking(0.08))
                     .margin(if g_idx == 0 { 6.0 } else { 14.0 }, 0.0, 4.0, 10.0),
             );
             for &cat in *cats {

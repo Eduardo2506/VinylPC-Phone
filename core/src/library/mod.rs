@@ -575,16 +575,24 @@ impl Library {
         }
     }
 
-    pub async fn like_all(&self, songs: Vec<SongItem>) -> Result<(), String> {
+    pub async fn like_all(&self, songs: Vec<(SongItem, Option<i64>)>) -> Result<(), String> {
         let mut current = self.data.write().await;
         let mut store = current.clone();
-        let now = Self::now_ms();
-        for (order, song) in songs.iter().enumerate().rev() {
+        let mut last = Self::now_ms() + 1;
+        let mut seen = HashSet::new();
+        let mut dated = Vec::new();
+        for (song, added) in songs.iter().filter(|(song, _)| seen.insert(song.id.as_str())) {
+            last = added.filter(|at| !(last..last + 1000).contains(at)).unwrap_or(last - 1);
+            dated.push((song, *added, last));
+        }
+        for (song, added, at) in dated.into_iter().rev() {
             let entry = Self::upsert_song(&mut store, song);
-            if entry.liked_at.is_some() {
+            if let Some(before) = entry.liked_at {
+                if added.is_some() {
+                    entry.liked_at = Some(crate::link::shared::agreed(before, at));
+                }
                 continue;
             }
-            let at = now - order as i64;
             entry.liked_at = Some(at);
             if Self::journaled(song) {
                 Self::journal(&mut store, "like", &song.id, at, 0);
@@ -607,7 +615,7 @@ impl Library {
     pub async fn waiting_songs(&self, at_once: usize) -> Vec<SongItem> {
         let store = self.data.read().await;
         let mut liked: Vec<&LibrarySong> = store.songs.values().filter(|s| s.liked_at.is_some()).collect();
-        liked.sort_by_key(|s| std::cmp::Reverse(s.liked_at));
+        liked.sort_by(|a, b| b.liked_at.cmp(&a.liked_at).then_with(|| a.id.cmp(&b.id)));
         let mut lists: Vec<Vec<&str>> = vec![liked.iter().map(|s| s.id.as_str()).collect()];
         lists.extend(store.playlists.iter().map(|p| p.song_ids.iter().map(String::as_str).collect()));
         let longest = lists.iter().map(Vec::len).max().unwrap_or(0);
@@ -811,7 +819,7 @@ impl Library {
             .collect();
 
         let mut liked: Vec<&LibrarySong> = store.songs.values().filter(|s| s.liked_at.is_some() && !crate::import::later::is_waiting(&s.id)).collect();
-        liked.sort_by_key(|s| std::cmp::Reverse(s.liked_at));
+        liked.sort_by(|a, b| b.liked_at.cmp(&a.liked_at).then_with(|| a.id.cmp(&b.id)));
         let liked = liked.into_iter().take(50).map(|s| s.item.clone()).collect();
 
         let skips = store.skips.iter().filter(|s| now - s.at <= 14 * DAY_MS).cloned().collect();
@@ -865,7 +873,7 @@ impl Library {
         for list in store.playlists.iter().filter(|p| !Self::is_apart(p)) {
             (&list.id, &list.name, &list.song_ids).hash(&mut hasher);
         }
-        let mut liked: Vec<&str> = store.songs.values().filter(|s| s.liked_at.is_some()).map(|s| s.id.as_str()).collect();
+        let mut liked: Vec<(&str, i64)> = store.songs.values().filter_map(|s| Some((s.id.as_str(), s.liked_at?))).collect();
         liked.sort_unstable();
         liked.hash(&mut hasher);
         format!("{:x}", hasher.finish())
@@ -949,6 +957,11 @@ impl Library {
                 if let Some(entry) = store.songs.get_mut(id).filter(|s| s.liked_at.is_some()) {
                     entry.liked_at = None;
                     Self::journal(&mut store, "unlike", id, Self::now_ms(), 0);
+                }
+            }
+            for (id, at) in &work.dates {
+                if let Some(entry) = store.songs.get_mut(id).filter(|s| s.liked_at.is_some()) {
+                    entry.liked_at = Some(*at);
                 }
             }
             self.commit(&mut current, store)?;
@@ -1510,7 +1523,7 @@ impl Library {
             .values()
             .filter(|s| s.liked_at.is_some())
             .collect();
-        liked_entries.sort_by(|a, b| b.liked_at.cmp(&a.liked_at));
+        liked_entries.sort_by(|a, b| b.liked_at.cmp(&a.liked_at).then_with(|| a.id.cmp(&b.id)));
         let liked_songs: Vec<SongItem> = liked_entries
             .into_iter()
             .take(2000)
@@ -1872,7 +1885,17 @@ mod tests {
             music_video_type: None,
             source: None,
         };
-        library.like_all(vec![song("import:a"), song("import:b"), song("real-c")]).await.unwrap();
+        let old = library.shared_side().await.likes.len();
+        library.like_all(vec![(song("d1"), Some(9_000)), (song("d2"), Some(9_000)), (song("d3"), Some(5_000)), (song("d4"), None)]).await.unwrap();
+        let likes: HashMap<_, _> = library.shared_side().await.likes.into_iter().collect();
+        assert_eq!((likes.len() - old, likes["d1"], likes["d2"], likes["d3"], likes["d4"]), (4, 9_000, 8_999, 5_000, 4_999));
+        library.like_all(vec![(song("d4"), Some(3_000)), (song("d3"), None)]).await.unwrap();
+        let likes: HashMap<_, _> = library.shared_side().await.likes.into_iter().collect();
+        assert_eq!((likes["d3"], likes["d4"]), (5_000, 3_000));
+        for id in ["d1", "d2", "d3", "d4"] {
+            library.toggle_like(song(id)).await.unwrap();
+        }
+        library.like_all(vec![(song("import:a"), None), (song("import:b"), None), (song("real-c"), None)]).await.unwrap();
         let list = new_playlist_id();
         library.create_playlist(list.clone(), "Viaje".into(), None, None).await.unwrap();
         library.add_all_to_playlist(vec![song("import:x"), song("import:a"), song("real-c")], &list).await.unwrap();
