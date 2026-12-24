@@ -123,4 +123,10 @@
     <string name="remote_menu_song_details">Detalhes da música</string>
     <string name="remote_menu_youtube_video">Vídeo do YouTube</string>
     <string name="remote_menu_high_quality_covers">Capas em alta qualidade</string>
+    <string name="accounts_send">Enviar minhas contas</string>
+    <string name="accounts_send_now">Enviar</string>
+    <string name="accounts_question">Entrar em %1$s com estas contas?\n\n%2$s\n\nFaça isso só em um computador seu.</string>
+    <string name="accounts_none">Você não entrou em nenhuma conta neste celular.</string>
+    <string name="accounts_sent">Contas enviadas. Confira %1$s.</string>
+    <string name="accounts_failed">Não foi possível enviar. Verifique se o Vinyl está aberto e atualizado em %1$s.</string>
 </resources>

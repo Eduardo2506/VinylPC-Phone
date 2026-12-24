@@ -40,6 +40,8 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.link.DeviceKind
+import com.mochyy.mochymusic.link.phone.AccountShare
+import com.mochyy.mochymusic.link.phone.AccountsToShare
 import com.mochyy.mochymusic.link.phone.ComputerFiles
 import com.mochyy.mochymusic.link.phone.PairedDevice
 import com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState
@@ -78,6 +80,7 @@ private fun ColumnScope.DeviceSheetContent(link: DevicesLink, deviceId: String, 
     val shared by ComputerFiles.songs.collectAsState()
     val sheets = LocalZoomOutOverlayState.current
     var unlinking by remember { mutableStateOf(false) }
+    var sharing by remember { mutableStateOf<AccountsToShare?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -150,6 +153,12 @@ private fun ColumnScope.DeviceSheetContent(link: DevicesLink, deviceId: String, 
             val count = remember(shared) { shared.values.count { it.deviceId == device.id } }
             Card {
                 ActionRow("${stringResource(R.string.computer_songs_title, device.name)} ($count)") { sheets.showComputerSongs(device.id, device.name) }
+                ActionRow(stringResource(R.string.accounts_send), enabled = around != null) {
+                    scope.launch {
+                        val accounts = AccountShare.read(context)
+                        if (accounts.names.isEmpty()) TopToaster.error(context.getString(R.string.accounts_none)) else sharing = accounts
+                    }
+                }
             }
             Spacer(Modifier.height(12.dp))
         }
@@ -179,10 +188,40 @@ private fun ColumnScope.DeviceSheetContent(link: DevicesLink, deviceId: String, 
         Spacer(Modifier.height(12.dp))
     }
 
+    sharing?.let { accounts ->
+        SendAccountsDialog(device, accounts.names, onDismiss = { sharing = null }) {
+            sharing = null
+            scope.launch {
+                val computer = link.host.liveDevice(device.id)
+                if (computer != null && AccountShare.send(link.host, computer, accounts)) {
+                    TopToaster.show(context.getString(R.string.accounts_sent, device.name), iconRes = R.drawable.sync)
+                } else {
+                    TopToaster.error(context.getString(R.string.accounts_failed, device.name))
+                }
+            }
+        }
+    }
     if (unlinking) UnlinkDialog(device, onDismiss = { unlinking = false }) {
         if (link.remote.isSteering(device.id)) link.remote.stop()
         link.host.unlink(device.id)
         unlinking = false
+    }
+}
+
+@Composable
+private fun SendAccountsDialog(device: PairedDevice, names: List<String>, onDismiss: () -> Unit, onSend: () -> Unit) {
+    DefaultDialog(
+        onDismiss = onDismiss,
+        buttons = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.tv_cancel)) }
+            TextButton(onClick = onSend) { Text(stringResource(R.string.accounts_send_now)) }
+        },
+    ) {
+        Text(
+            stringResource(R.string.accounts_question, device.name, names.joinToString("\n") { "• $it" }),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(bottom = 4.dp),
+        )
     }
 }
 

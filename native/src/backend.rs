@@ -12,7 +12,7 @@ use crate::audio::ear::{Ear, Source};
 use vinyl_core::import::later::Links;
 use vinyl_core::import::{self, ImportList};
 use vinyl_core::recognize::Heard;
-use vinyl_core::youtube::account::SIGNED_OUT;
+use vinyl_core::youtube::account::{Session, SIGNED_OUT};
 use crate::youtube_desk::{self, Desk};
 use vinyl_core::updater::{self, Prepared, Release};
 use vinyl_core::link::{DeviceView, LinkHub, LinkStateView, PairingView, PlayerMirror};
@@ -387,6 +387,7 @@ enum Request {
     Ear { run: u64, source: Source },
     IpodList(String),
     YouTubeSignIn,
+    YouTubeGiven(Session),
     YouTubeSignOut,
     YouTubeSync { quiet: bool },
     YouTubePush,
@@ -511,6 +512,11 @@ impl Backend {
                                     if ev_link.send(LinkReply::Toast(msg.to_string())).is_ok() {
                                         ev_wake();
                                     }
+                                }
+                            }
+                            "link://youtube" => {
+                                if let Ok(session) = serde_json::from_value(payload) {
+                                    let _ = ev_req.send(Request::YouTubeGiven(session));
                                 }
                             }
                             "library://changed" => {
@@ -1529,6 +1535,25 @@ impl Backend {
                                             Some(Reply::YouTube(youtube_desk::News::Trouble))
                                         }
                                     }
+                                }
+                                Request::YouTubeGiven(session) => {
+                                    desk.cancel();
+                                    let said = match innertube.person(&session).await {
+                                        Ok(person) if desk.is_someone_else(&person) => "This computer already has another YouTube Music account. Sign out of it first.",
+                                        Ok(person) => {
+                                            desk.sign(session, person);
+                                            if outgoing.send(Reply::YouTube(youtube_desk::News::Card(desk.card()))).is_ok() {
+                                                wake();
+                                            }
+                                            let _ = requests.send(Request::YouTubeSync { quiet: false });
+                                            "Signed in to YouTube Music with the account from your phone."
+                                        }
+                                        Err(why) => {
+                                            crate::diag::log(&format!("youtube from a phone: {why}"));
+                                            "Couldn't sign in to YouTube Music with the account from your phone."
+                                        }
+                                    };
+                                    Some(Reply::Toast(said.into()))
                                 }
                                 Request::YouTubeSignOut => {
                                     desk.cancel();

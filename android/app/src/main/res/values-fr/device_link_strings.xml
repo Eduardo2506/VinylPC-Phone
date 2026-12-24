@@ -127,4 +127,10 @@
     <string name="remote_menu_song_details">Détails du titre</string>
     <string name="remote_menu_youtube_video">Vidéo YouTube</string>
     <string name="remote_menu_high_quality_covers">Pochettes haute qualité</string>
+    <string name="accounts_send">Envoyer mes comptes</string>
+    <string name="accounts_send_now">Envoyer</string>
+    <string name="accounts_question">Se connecter sur %1$s avec ces comptes ?\n\n%2$s\n\nFaites-le uniquement sur un ordinateur à vous.</string>
+    <string name="accounts_none">Aucun compte n\'est connecté sur ce téléphone.</string>
+    <string name="accounts_sent">Comptes envoyés. Vérifiez %1$s.</string>
+    <string name="accounts_failed">Envoi impossible. Vérifiez que Vinyl est ouvert et à jour sur %1$s.</string>
 </resources>

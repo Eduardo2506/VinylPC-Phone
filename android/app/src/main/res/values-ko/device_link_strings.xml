@@ -118,4 +118,10 @@
     <string name="remote_menu_song_details">곡 정보</string>
     <string name="remote_menu_youtube_video">YouTube 동영상</string>
     <string name="remote_menu_high_quality_covers">고화질 커버</string>
+    <string name="accounts_send">내 계정 보내기</string>
+    <string name="accounts_send_now">보내기</string>
+    <string name="accounts_question">%1$s에서 이 계정으로 로그인할까요?\n\n%2$s\n\n본인 컴퓨터에서만 사용하세요.</string>
+    <string name="accounts_none">이 휴대폰에 로그인된 계정이 없어요.</string>
+    <string name="accounts_sent">계정을 보냈어요. %1$s에서 확인하세요.</string>
+    <string name="accounts_failed">보내지 못했어요. %1$s에서 Vinyl이 최신 버전으로 열려 있는지 확인하세요.</string>
 </resources>
