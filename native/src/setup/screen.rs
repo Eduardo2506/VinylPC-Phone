@@ -201,9 +201,6 @@ impl Screen {
         if asks && self.job == Job::Remove {
             foot = foot.child(button(ui, "setup-stay", "Keep Vinyl", false, false));
         }
-        if asks && self.job == Job::Install {
-            foot = foot.child(text("Just for you, without administrator permission", middle(font(11.5, TEXT_TERTIARY))).w_full());
-        }
         col().w_full().h_full().justify_between().child(head).child(col().w_full().gap(14.0).child_if(asks, || choice).child(foot))
     }
 

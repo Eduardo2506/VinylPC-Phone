@@ -1,7 +1,7 @@
 mod screen;
 mod steps;
 
-use crate::{configure_surface, gfx, pick_alpha_mode, pick_color_space, pick_surface_format, ui, window_icon};
+use crate::{configure_surface, gfx, pick_alpha_mode, pick_color_space, pick_surface_format, thumb_bar, ui, window_hwnd, window_icon};
 use screen::{Job, Screen, Stage, Wish, HIGH, WIDE};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -114,6 +114,10 @@ impl View {
             looks = looks.with_position(PhysicalPosition::new(middle(at.x, size.width, WIDE), middle(at.y, size.height, HIGH).max(at.y as f64)));
         }
         let window = Arc::new(events.create_window(looks).map_err(|e| e.to_string())?);
+        if let Some(hwnd) = window_hwnd(&window) {
+            let with = if job == Job::Install { INSTALL } else { REMOVE };
+            thumb_bar::introduce_as(hwnd, with, title, "Eduardo2506.Vinyl.Setup");
+        }
         let (gpu, surface) = gfx::Gpu::open_window(window.clone(), &gfx::GpuPrefs::default(), Arc::new(|_: &str| {}))?;
         let caps = surface.get_capabilities(&gpu.adapter);
         let format = pick_surface_format(&caps).ok_or("This window can't be drawn into.")?;
