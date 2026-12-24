@@ -1502,6 +1502,10 @@ impl Backend {
                                     };
                                     match (asked, person) {
                                         (Ok(Some(session)), Ok(person)) => {
+                                            if desk.is_someone_else(&person) {
+                                                let _guard = desk.busy.lock().await;
+                                                desk.clear_out(&library).await?;
+                                            }
                                             desk.sign(session, person);
                                             tell(youtube_desk::News::Card(desk.card()));
                                             let _ = requests.send(Request::YouTubeSync { quiet: false });
@@ -1515,7 +1519,13 @@ impl Backend {
                                 }
                                 Request::YouTubeSignOut => {
                                     desk.cancel();
+                                    let _guard = desk.busy.lock().await;
+                                    let cleared = desk.clear_out(&library).await;
                                     desk.forget();
+                                    if lib_outgoing.send(LibraryReply::Snapshot(library.snapshot().await)).is_ok() {
+                                        wake();
+                                    }
+                                    cleared?;
                                     Some(Reply::YouTube(youtube_desk::News::Card(None)))
                                 }
                                 Request::YouTubePush => match desk.busy.try_lock() {

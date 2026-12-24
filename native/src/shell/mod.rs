@@ -179,6 +179,7 @@ pub struct Shell {
     deferred: Vec<Reply>,
     // a message for the toast, and when it first showed
     toast: Option<(String, Option<f32>)>,
+    toast_good: bool,
     // the full player and the queue over it, and on a phone the lyrics that take the cover's place
     pub full_open: bool,
     pub queue_open: bool,
@@ -389,6 +390,7 @@ impl Shell {
             lyrics_offsets: HashMap::new(),
             deferred: Vec::new(),
             toast: None,
+            toast_good: false,
             full_open: false,
             queue_open: false,
             lyrics_open: false,
@@ -961,7 +963,7 @@ impl Shell {
             Reply::Year(data) => self.yearly.accept(data),
             Reply::YouTube(news) => {
                 if let Some(words) = self.youtube.accept(news) {
-                    self.toast(words);
+                    self.good_news(words);
                 }
             }
             Reply::IpodList { id, songs } => self.ipod.accept(id, songs),

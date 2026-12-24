@@ -1241,6 +1241,18 @@ impl Library {
         Ok(())
     }
 
+    pub async fn set_playlist_songs(&self, id: &str, songs: Vec<SongItem>) -> Result<(), String> {
+        let mut current = self.data.write().await;
+        let mut store = current.clone();
+        for song in &songs {
+            Self::upsert_song(&mut store, song);
+        }
+        if let Some(p) = store.playlists.iter_mut().find(|p| p.id == id) {
+            p.song_ids = songs.into_iter().map(|s| s.id).collect();
+        }
+        self.commit(&mut current, store)
+    }
+
     pub async fn remove_from_playlist(&self, song_id: &str, playlist_id: &str) -> Result<(), String> {
         let mut current = self.data.write().await;
         let mut store = current.clone();

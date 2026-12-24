@@ -43,6 +43,8 @@ pub struct Person {
 pub struct Kept {
     pub local: String,
     pub seen: BTreeSet<String>,
+    #[serde(default)]
+    pub made: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -52,8 +54,6 @@ pub struct Account {
     pub person: Person,
     #[serde(default)]
     pub synced_at: i64,
-    #[serde(default)]
-    pub seen_likes: BTreeSet<String>,
     #[serde(default)]
     pub lists: BTreeMap<String, Kept>,
     #[serde(default)]
@@ -246,11 +246,15 @@ impl Account {
         true
     }
 
-    pub fn fresh_likes(&mut self, songs: Vec<SongItem>) -> Vec<SongItem> {
-        let undone = |id: &str| self.pending.get(id) == Some(&false);
-        let fresh: Vec<SongItem> = songs.iter().filter(|s| !self.seen_likes.contains(&s.id) && !undone(&s.id)).cloned().collect();
-        self.seen_likes = songs.into_iter().map(|s| s.id).collect();
-        fresh
+    pub fn mirrored(&self, list: &str, theirs: &[SongItem], ours: &[SongItem]) -> Vec<SongItem> {
+        let seen = self.lists.get(list).map(|k| &k.seen);
+        let there: HashSet<&str> = theirs.iter().map(|s| s.id.as_str()).collect();
+        let added_here = |s: &&SongItem| !there.contains(s.id.as_str()) && !seen.is_some_and(|k| k.contains(&s.id));
+        theirs.iter().chain(ours.iter().filter(added_here)).cloned().collect()
+    }
+
+    pub fn leaves_with(&self, kept: &Kept, songs: &[SongItem]) -> bool {
+        kept.made && songs.iter().all(|s| kept.seen.contains(&s.id))
     }
 
     pub fn fresh_songs(&mut self, list: &str, songs: Vec<SongItem>) -> Vec<SongItem> {
@@ -299,13 +303,20 @@ mod tests {
     }
 
     #[test]
-    fn a_like_undone_here_does_not_come_back() {
+    fn the_likes_list_follows_the_account_and_keeps_what_was_added_here() {
         let mut account = Account::default();
-        assert_eq!(account.fresh_likes(vec![song("aaaaaaaaaaa"), song("bbbbbbbbbbb")]).len(), 2);
-        let next = account.fresh_likes(vec![song("ccccccccccc"), song("aaaaaaaaaaa"), song("bbbbbbbbbbb")]);
-        assert_eq!(next.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["ccccccccccc"]);
+        account.lists.insert("LM".into(), Kept { local: "x".into(), seen: ["a", "b"].map(String::from).into(), made: true });
+        let list = account.mirrored("LM", &[song("c"), song("a")], &[song("a"), song("b"), song("mine")]);
+        assert_eq!(list.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["c", "a", "mine"]);
         assert!(account.wants("ddddddddddd", false) && !account.wants("local:1", true));
-        assert!(account.fresh_likes(vec![song("ddddddddddd")]).is_empty());
+    }
+
+    #[test]
+    fn signing_out_only_takes_lists_that_came_from_the_account() {
+        let account = Account::default();
+        let kept = |made: bool| Kept { local: "x".into(), seen: ["a", "b"].map(String::from).into(), made };
+        assert!(account.leaves_with(&kept(true), &[song("a")]) && !account.leaves_with(&kept(false), &[song("a")]));
+        assert!(!account.leaves_with(&kept(true), &[song("a"), song("mine")]));
     }
 
     #[test]

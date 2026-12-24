@@ -3,10 +3,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use vinyl_core::library::Library;
-use vinyl_core::youtube::account::{Account, Person, Session, SIGNED_OUT};
+use vinyl_core::youtube::account::{Account, Kept, Person, Session, SIGNED_OUT};
 use vinyl_core::youtube::innertube::InnerTube;
 
 const FILE: &str = "YouTubeAccount.dat";
+const LIKES: &str = "LM";
 const PACE: Duration = Duration::from_millis(160);
 pub const REST: i64 = 30 * 60 * 1000;
 
@@ -131,6 +132,29 @@ impl Desk {
         found
     }
 
+    fn remember(&self, account: &Account, list: &str) {
+        if let Some(kept) = account.lists.get(list).cloned() {
+            self.change(|a| {
+                a.lists.insert(list.to_string(), kept);
+            });
+        }
+    }
+
+    pub async fn clear_out(&self, library: &Library) -> Result<(), String> {
+        let Some(account) = self.account() else { return Ok(()) };
+        for kept in account.lists.values() {
+            let Some((.., songs)) = library.playlist_songs(&kept.local).await else { continue };
+            if account.leaves_with(kept, &songs) {
+                library.delete_playlist(&kept.local).await?;
+            }
+        }
+        Ok(())
+    }
+
+    pub fn is_someone_else(&self, person: &Person) -> bool {
+        self.account().is_some_and(|a| a.person.handle != person.handle || a.person.name != person.name)
+    }
+
     pub async fn push(&self, innertube: &InnerTube) -> Result<(), String> {
         let Some(account) = self.account() else { return Ok(()) };
         for (id, liked) in account.pending {
@@ -138,9 +162,6 @@ impl Desk {
             self.change(|a| {
                 if a.pending.get(&id) == Some(&liked) {
                     a.pending.remove(&id);
-                }
-                if liked {
-                    a.seen_likes.insert(id.clone());
                 }
             });
             tokio::time::sleep(PACE).await;
@@ -154,13 +175,24 @@ impl Desk {
         self.push(innertube).await?;
         let person = innertube.person(&session).await?;
         let mut gains = Gains::default();
-        let likes = account.fresh_likes(innertube.own_songs(&session, "LM").await?);
-        gains.likes = likes.len();
-        if !likes.is_empty() {
-            library.like_all(likes).await?;
+        let likes = innertube.own_songs(&session, LIKES).await?;
+        let local = match account.lists.get(LIKES).map(|k| k.local.clone()) {
+            Some(local) => local,
+            None => {
+                let id = vinyl_core::library::new_playlist_id();
+                library.create_playlist(id.clone(), crate::i18n::tr_str("YouTube Music likes").to_string(), None, None).await?;
+                account.lists.insert(LIKES.into(), Kept { local: id.clone(), made: true, ..Kept::default() });
+                id
+            }
+        };
+        if let Some((.., ours)) = library.playlist_songs(&local).await {
+            let list = account.mirrored(LIKES, &likes, &ours);
+            if list.iter().map(|s| &s.id).ne(ours.iter().map(|s| &s.id)) {
+                library.set_playlist_songs(&local, list).await?;
+            }
         }
-        let seen = account.seen_likes.clone();
-        self.change(|a| a.seen_likes = seen);
+        gains.likes = account.fresh_songs(LIKES, likes).len();
+        self.remember(&account, LIKES);
         for list in innertube.own_lists(&session).await? {
             tokio::time::sleep(PACE).await;
             let songs = match innertube.own_songs(&session, &list.id).await {
@@ -171,6 +203,7 @@ impl Desk {
                     continue;
                 }
             };
+            let mut made = false;
             let known = account.lists.get(&list.id).map(|k| k.local.clone()).filter(|id| !id.is_empty());
             if songs.is_empty() && known.is_none() {
                 continue;
@@ -183,6 +216,7 @@ impl Desk {
                         let id = vinyl_core::library::new_playlist_id();
                         library.create_playlist(id.clone(), list.title.clone(), None, None).await?;
                         gains.lists += 1;
+                        made = true;
                         id
                     }
                 },
@@ -194,11 +228,9 @@ impl Desk {
             }
             if let Some(kept) = account.lists.get_mut(&list.id) {
                 kept.local = local;
-                let kept = kept.clone();
-                self.change(|a| {
-                    a.lists.insert(list.id.clone(), kept);
-                });
+                kept.made |= made;
             }
+            self.remember(&account, &list.id);
         }
         self.change(|a| (a.person, a.synced_at) = (person, now_ms()));
         Ok(gains)
@@ -292,13 +324,38 @@ mod tests {
         assert!(!raw.windows(11).any(|w| w == b"very-secret"));
         let desk = Desk::open(&folder);
         assert_eq!(desk.account().unwrap().session, session);
-        desk.change(|a| a.seen_likes = ["aaaaaaaaaaa".to_string()].into());
+        desk.change(|a| {
+            a.lists.insert(LIKES.into(), Kept::default());
+        });
         desk.sign(session.clone(), person);
-        assert_eq!(Desk::open(&folder).account().unwrap().seen_likes.len(), 1);
+        assert_eq!(Desk::open(&folder).account().unwrap().lists.len(), 1);
         desk.sign(session, Person { name: "Other".into(), ..Person::default() });
-        assert!(desk.account().unwrap().seen_likes.is_empty());
+        assert!(desk.account().unwrap().lists.is_empty());
         desk.forget();
         assert!(!folder.join(FILE).exists() && Desk::open(&folder).account().is_none());
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[tokio::test]
+    async fn signing_out_takes_back_only_what_the_account_brought() {
+        let folder = std::env::temp_dir().join(format!("vinyl-leave-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let song = |id: &str| -> vinyl_core::youtube::models::SongItem { serde_json::from_value(serde_json::json!({ "id": id, "title": id, "artists": [], "thumbnail": "", "explicit": false })).unwrap() };
+        let library = Library::open(folder.join("Library.json"));
+        library.like_all(vec![song("mine")]).await.unwrap();
+        for (id, songs) in [("likes", vec![song("a")]), ("edited", vec![song("b"), song("mine")]), ("spotify", vec![song("c")])] {
+            library.create_playlist(id.into(), id.into(), None, None).await.unwrap();
+            library.set_playlist_songs(id, songs).await.unwrap();
+        }
+        let desk = Desk::open(&folder);
+        desk.sign(Session::default(), Person { name: "Edu".into(), ..Person::default() });
+        let kept = |local: &str, seen: &str, made: bool| Kept { local: local.into(), seen: [seen.to_string()].into(), made };
+        desk.change(|a| a.lists = [("LM".into(), kept("likes", "a", true)), ("P1".into(), kept("edited", "b", true)), ("P2".into(), kept("spotify", "c", false))].into());
+        desk.clear_out(&library).await.unwrap();
+        let left = library.snapshot().await;
+        let mut names: Vec<_> = left.playlists.iter().map(|p| p.name.clone()).collect();
+        names.sort();
+        assert_eq!((names, left.liked_ids), (vec!["edited".to_string(), "spotify".to_string()], vec!["mine".to_string()]));
         std::fs::remove_dir_all(&folder).unwrap();
     }
 }
