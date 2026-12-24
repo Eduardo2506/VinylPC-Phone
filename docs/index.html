@@ -47,6 +47,16 @@
   p.more { margin: -4px 4px 22px; color: var(--soft); font-size: 15px; }
   .more a { color: var(--ink); text-underline-offset: 3px; }
   a:focus-visible, summary:focus-visible { outline: 3px solid #8ab4ff; outline-offset: 3px; border-radius: 22px; }
+  dialog { width: min(360px, calc(100vw - 40px)); padding: 24px; border: 1px solid var(--line); border-radius: 26px; background: #19191d; color: var(--ink); }
+  dialog::backdrop { background: rgb(0 0 0 / .72); }
+  dialog h2 { margin: 0; font-size: 21px; line-height: 1.25; letter-spacing: -0.02em; font-weight: 700; }
+  dialog p { margin: 10px 0 22px; color: var(--soft); }
+  .answers { display: flex; gap: 10px; }
+  .answers > * { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 14px; border: 0; border-radius: 16px; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+  .answers button { background: #fff; color: #0a0a0c; }
+  .answers a { background: #2b2b31; color: var(--ink); }
+  .answers [hidden] { display: none; }
+  button:focus-visible, .answers a:focus-visible { outline: 3px solid #8ab4ff; outline-offset: 3px; border-radius: 16px; }
   @media (min-width: 720px) { main { padding-top: 84px; } }
   @media (prefers-reduced-motion: reduce) { .disc { animation: none; } .way, summary::after { transition: none; } }
 </style>
@@ -104,19 +114,68 @@
     </details>
   </div>
 </main>
+<dialog id="ask" aria-labelledby="ask-title" aria-describedby="ask-words">
+  <h2 id="ask-title"></h2>
+  <p id="ask-words"></p>
+  <div class="answers">
+    <button type="button" id="ask-back"></button>
+    <a id="ask-go" href="#">Descargar</a>
+  </div>
+</dialog>
 <script>
   const agent = navigator.userAgent;
-  const android = document.getElementById("android");
-  const windows = document.getElementById("windows");
-  if (/Windows NT/.test(agent)) {
-    android.classList.remove("first");
-    windows.classList.add("first");
+  const device = /iPhone|iPad|iPod/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1) ? "iphone" : /Android/.test(agent) ? "android" : /Windows NT/.test(agent) ? "windows" : "other";
+  const ways = { android: document.getElementById("android"), windows: document.getElementById("windows") };
+  const ask = document.getElementById("ask");
+  const [title, words, go, back] = ["ask-title", "ask-words", "ask-go", "ask-back"].map(id => document.getElementById(id));
+  let ready = null;
+
+  if (device === "windows") {
+    ways.android.classList.remove("first");
+    ways.windows.classList.add("first");
   }
-  if (/iPhone|iPad|iPod/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1)) {
-    document.getElementById("iphone").hidden = false;
+  document.getElementById("iphone").hidden = device !== "iphone";
+
+  function show(heading, text, link) {
+    title.textContent = heading;
+    words.textContent = text;
+    go.hidden = !link;
+    if (link) go.href = link;
+    back.textContent = link ? "Cancelar" : "Entendido";
+    ask.showModal();
+    back.focus();
   }
-  android.addEventListener("click", () => { document.getElementById("help-android").open = true; });
-  windows.addEventListener("click", () => { document.getElementById("help-windows").open = true; });
+
+  function warning(kind) {
+    if (device === "iphone") return ["No funciona en iPhone", "Este archivo no se puede instalar en un iPhone ni en un iPad."];
+    if (kind === "windows" && device === "android") return ["Este archivo es para PC", "Estás en un celular, y aquí no se puede instalar. ¿Quieres descargarlo de todas formas?"];
+    if (kind === "android" && device === "windows") return ["Este archivo es para celular", "Estás en una PC, y aquí no se puede instalar. ¿Quieres descargarlo de todas formas?"];
+    return null;
+  }
+
+  for (const [kind, link] of Object.entries(ways)) {
+    link.addEventListener("click", event => {
+      const file = link.href.split("/").pop();
+      if (ready && !ready.includes(file)) {
+        event.preventDefault();
+        return show("Todavía se está preparando", "La última versión estará lista en unos minutos. Vuelve a intentarlo dentro de un rato.");
+      }
+      const warned = warning(kind);
+      if (warned) {
+        event.preventDefault();
+        return show(...warned, link.href);
+      }
+      document.getElementById(`help-${kind}`).open = true;
+    });
+  }
+  go.addEventListener("click", () => ask.close());
+  back.addEventListener("click", () => ask.close());
+  ask.addEventListener("click", event => { if (event.target === ask) ask.close(); });
+
+  fetch("https://api.github.com/repos/Eduardo2506/VinylPC-Phone/releases/tags/descargar")
+    .then(answer => answer.ok ? answer.json() : answer.status === 404 ? { assets: [] } : null)
+    .then(page => { if (page) ready = page.assets.map(file => file.name); })
+    .catch(() => {});
 </script>
 </body>
 </html>
