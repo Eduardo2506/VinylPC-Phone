@@ -125,12 +125,14 @@ impl LinkHub {
         Side::from_phone(&answer, &live.id).map(Some).ok_or_else(|| "unreadable lists".to_string())
     }
 
-    async fn share_side(&self, live: &LiveDevice, there: Side) -> Result<(), String> {
+    async fn share_side(&self, live: &LiveDevice, mut there: Side) -> Result<(), String> {
         let base = self.shared.lock().await.get(&live.id).cloned().unwrap_or_default();
         if !base.begun {
             self.library.keep_copy("Library.antes-de-compartir.json").await?;
         }
-        let here = self.library.shared_side().await;
+        let mut here = self.library.shared_side().await;
+        here.files &= self.store.read().await.devices.iter().any(|d| d.id == live.id && d.stream_local);
+        there.files = live.stream != Some(false);
         let made = plan(base.clone(), &here, &there, now_ms());
         let mut next = made.next;
         let mut refused = std::collections::HashSet::new();
@@ -248,6 +250,16 @@ mod tests {
             assert_eq!(library.shared_side().await.lists.len(), before.lists.len());
             assert!(phone.one("SELECT name AS v FROM playlist WHERE id LIKE 'pc:%'").await.is_empty());
         }
+
+        phone.run("INSERT INTO song (id, title, duration, liked, totalPlayTime, isLocal) VALUES ('LOCAL_suyo', 'Suyo', 9, 0, 0, 1);;INSERT INTO playlist (id, name, bookmarkedAt, isEditable) VALUES ('LParch', 'Archivos', 1, 1);;INSERT INTO playlist_song_map (playlistId, songId, position) VALUES ('LParch', 'LOCAL_suyo', 0)").await;
+        let find = async |name: &str| library.shared_side().await.lists.into_iter().find(|l| l.name == name);
+        until("archivo del celular en la PC", async || find("Archivos").await.is_some_and(|l| l.songs == ["LOCAL_suyo"])).await;
+        let mut mine = song("pc0123456789abcdef", "Mio");
+        (mine.source, mine.thumbnail) = (Some("local".into()), "local-art:x".into());
+        library.add_all_to_playlist(vec![mine], &find("Archivos").await.unwrap().id).await.unwrap();
+        until("archivo de la PC en el celular", async || phone.list("Archivos").await == ["LOCAL_suyo", "pc0123456789abcdef"]).await;
+        assert_eq!(phone.one("SELECT isLocal AS v FROM song WHERE id = 'pc0123456789abcdef'").await, ["1"]);
+        assert_eq!(library.shared_side().await.songs["LOCAL_suyo"].source.as_deref(), Some("link:android"));
 
         library.create_playlist("nueva".into(), "Nueva".into(), None, None).await.unwrap();
         library.add_all_to_playlist(vec![song("uno", "Uno"), song("dos", "Dos")], "nueva").await.unwrap();
