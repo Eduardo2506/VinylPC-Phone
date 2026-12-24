@@ -14,6 +14,7 @@ pub(super) fn dragged_destination(shell: &Shell, ui: &Ui) -> Option<Id> {
     NAV_IDS.into_iter().map(id).find(|key| ui.rect(*key).is_some_and(|rect| rect.contains(x, y)))
 }
 
+use crate::pages::library::YOUTUBE_RED;
 use crate::pages::Opened;
 use crate::theme::{
     bold, font, BORDER_SUBTLE, PANEL, PANEL_RADIUS, PILL_ACTIVE, SURFACE, SURFACE_HOVER, TEXT, TEXT_SECONDARY, TEXT_TERTIARY,
@@ -75,13 +76,24 @@ pub(super) fn sidebar(shell: &mut Shell, ui: &mut Ui, scene: &mut Scene, text_sy
         .w_full()
         .gap(4.0)
         .pad(2.0, 0.0, 2.0, 0.0)
-        .child(liked_button(ui, expanded, label_alpha));
+        .child(liked_button(ui, id("rail-liked"), "Liked songs", TEXT, false, expanded, label_alpha));
 
     let showing = shell.route.as_ref().and_then(|r| match &r.opened.id {
         CollectionId::Playlist(id) => Some(id.clone()),
         _ => None,
     });
     let mut to_open = None;
+    if let Some((_, likes)) = shell.library.youtube_likes() {
+        let me = id("rail-youtube-likes");
+        let (list, open) = (likes.id.clone(), showing.as_deref() == Some(likes.id.as_str()));
+        if ui.clicked(me) {
+            to_open = Some(crate::pages::library::youtube_likes_page(likes));
+        }
+        if ui.context_clicked(me) {
+            super::sheet::open_item(shell, crate::pages::library::playlist_item(&list, crate::i18n::tr_str("YouTube Music likes")), me, None);
+        }
+        playlists = playlists.child(liked_button(ui, me, "YouTube Music likes", YOUTUBE_RED, open, expanded, label_alpha));
+    }
     for (i, entry) in rail_playlists(shell).into_iter().enumerate() {
         let me = id_at("rail-playlist", i);
         if ui.clicked(me) {
@@ -231,7 +243,8 @@ struct RailPlaylist {
 
 fn rail_playlists(shell: &Shell) -> Vec<RailPlaylist> {
     let Some(snap) = shell.library.snapshot() else { return Vec::new() };
-    let mine = snap.playlists.iter();
+    let apart = shell.library.youtube_likes().map(|(i, _)| i);
+    let mine = snap.playlists.iter().enumerate().filter(|(i, _)| Some(*i) != apart).map(|(_, p)| p);
     let kept = snap.device_playlists.iter().filter(|p| p.in_my_playlists);
     mine.chain(kept)
         .map(|p| {
@@ -279,8 +292,7 @@ fn playlist_button<'a>(ui: &mut Ui, me: Id, p: &RailPlaylist, art: Option<crate:
         .child_if(expanded, || text_raw(p.name.clone(), font(13.0, if open { TEXT } else { TEXT_SECONDARY.lerp(TEXT, h) }).lines(1)).grow(1.0).min_w(0.0).opacity(label_alpha))
 }
 
-fn liked_button<'a>(ui: &mut Ui, expanded: bool, label_alpha: f32) -> El<'a> {
-    let me = id("rail-liked");
+fn liked_button<'a>(ui: &mut Ui, me: Id, label: &'static str, heart: Color, open: bool, expanded: bool, label_alpha: f32) -> El<'a> {
     let h = hover(ui, me);
     let press = bounce(ui, me, 1.0, 0.96);
     let badge = row()
@@ -290,7 +302,7 @@ fn liked_button<'a>(ui: &mut Ui, expanded: bool, label_alpha: f32) -> El<'a> {
         .no_shrink()
         .bg(SURFACE)
         .stroke(1.0, BORDER_SUBTLE)
-        .child(icon("heartFilled", 15.0, TEXT));
+        .child(icon("heartFilled", 15.0, heart));
     row()
         .id(me)
         .w_full()
@@ -301,10 +313,10 @@ fn liked_button<'a>(ui: &mut Ui, expanded: bool, label_alpha: f32) -> El<'a> {
         .align_center()
         .justify_center()
         .no_shrink()
-        .bg(SURFACE_HOVER.with_alpha(h))
+        .bg(if open { PILL_ACTIVE } else { SURFACE_HOVER.with_alpha(h) })
         .scale(press)
         .child(badge)
-        .child_if(expanded, || text("Liked songs", font(13.0, TEXT_SECONDARY.lerp(TEXT, h)).lines(1)).grow(1.0).min_w(0.0).opacity(label_alpha))
+        .child_if(expanded, || text(label, font(13.0, if open { TEXT } else { TEXT_SECONDARY.lerp(TEXT, h) }).lines(1)).grow(1.0).min_w(0.0).opacity(label_alpha))
 }
 
 fn new_button<'a>(ui: &mut Ui, expanded: bool, label_alpha: f32) -> El<'a> {

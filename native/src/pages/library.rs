@@ -17,6 +17,7 @@ const TILE_PAD: f32 = 6.0;
 const ART_SIZE: f32 = TILE_W - TILE_PAD * 2.0;
 const ART_RADIUS: f32 = 10.0;
 const TILE_GAP: f32 = 12.0;
+pub(crate) const YOUTUBE_RED: Color = Color::hex(0xff3b3b);
 
 // cover picker popover measurements and dark panel colours
 const PANEL_BG: Color = PANEL;
@@ -72,6 +73,7 @@ pub struct LibraryPage {
     device_choices: Vec<Option<CoverChoice>>,
     picker: Option<String>,
     filter: usize,
+    youtube_likes: Option<String>,
     // a delete waiting for its second press
     delete_armed: Option<String>,
 }
@@ -95,6 +97,15 @@ impl LibraryPage {
 
     pub fn snapshot(&self) -> Option<&LibrarySnapshot> {
         self.snapshot.as_ref()
+    }
+
+    pub fn set_youtube_likes(&mut self, list: Option<String>) {
+        self.youtube_likes = list;
+    }
+
+    pub fn youtube_likes(&self) -> Option<(usize, &PlaylistSummary)> {
+        let list = self.youtube_likes.as_deref()?;
+        self.snapshot.as_ref()?.playlists.iter().enumerate().find(|(_, p)| p.id == list && !p.song_ids.is_empty())
     }
 
     pub fn picker_open(&self) -> bool {
@@ -174,7 +185,7 @@ impl LibraryPage {
         let mut page = col().scroll_y(id("library")).w_full().h_full().pad(frame.top, frame.gutter, frame.bottom, frame.content_x);
         let subtitle = match &this.snapshot {
             None => "Loading your library…".to_string(),
-            Some(snap) => library_summary(snap),
+            Some(snap) => library_summary(snap, own_playlists(snap, this.youtube_likes().is_some())),
         };
         let new_h_id = id("lib-new-header");
         let new_h_lit = hover(ui, new_h_id);
@@ -216,8 +227,9 @@ impl LibraryPage {
         match this.filter {
             0 => {
                 page = page.child(stats_card(ui, covers, snap, width).margin(18.0, 0.0, 0.0, 0.0));
-                page = page.child(category_cards(ui, snap, &mut action).margin(12.0, 0.0, 0.0, 0.0));
-                let pinned: Vec<(usize, &PlaylistSummary)> = snap.playlists.iter().enumerate().filter(|(_, p)| p.is_pinned).collect();
+                page = page.child(category_cards(ui, snap, this.youtube_likes().map(|(_, p)| p), &mut action).margin(12.0, 0.0, 0.0, 0.0));
+                let apart = this.youtube_likes().map(|(i, _)| i);
+                let pinned: Vec<(usize, &PlaylistSummary)> = snap.playlists.iter().enumerate().filter(|(i, p)| p.is_pinned && Some(*i) != apart).collect();
                 if !pinned.is_empty() {
                     let mut tiles = row().wrap().align_start().gap(TILE_GAP);
                     for (i, p) in pinned.into_iter().take(12) {
@@ -231,8 +243,13 @@ impl LibraryPage {
             }
             1 => {
                 let mut tiles = row().wrap().align_start().gap(TILE_GAP).margin(18.0, 0.0, 0.0, 0.0);
-                tiles = tiles.child(liked_tile(ui, covers, snap, &mut action)).child(new_tile(ui));
-                for (i, p) in snap.playlists.iter().enumerate() {
+                let apart = this.youtube_likes();
+                tiles = tiles.child(liked_tile(ui, covers, snap, &mut action));
+                if let Some((i, likes)) = apart {
+                    tiles = tiles.child(this.tile(ui, covers, likes, i, &mut action));
+                }
+                tiles = tiles.child(new_tile(ui));
+                for (i, p) in snap.playlists.iter().enumerate().filter(|(i, _)| apart.map(|a| a.0) != Some(*i)) {
                     tiles = tiles.child(this.tile(ui, covers, p, i, &mut action));
                 }
                 // a device's playlists the listener chose to keep among their own, still read-only and labelled with the device
@@ -357,18 +374,22 @@ pub(crate) fn rewind_button<'a>(ui: &mut Ui, name: &str, year: i32) -> El<'a> {
 }
 
 // 4 compact bento shortcut cards
-fn category_cards<'a>(ui: &mut Ui, snap: &'a LibrarySnapshot, action: &mut LibraryAction) -> El<'a> {
-    let cards: [(&'static str, &'static str, String, usize); 4] = [
-        ("heartFilled", "Liked songs", song_count(snap.liked_songs.len()), 2),
-        ("libraryFilled", "Playlists", format!("{} playlists", snap.playlists.len() + snap.device_playlists.iter().filter(|p| p.in_my_playlists).count()), 1),
-        ("clock", "Played lately", song_count(snap.recent_songs.len()), 3),
-        ("phone", "From devices", format!("{} playlists", snap.device_playlists.len()), 4),
+fn category_cards<'a>(ui: &mut Ui, snap: &'a LibrarySnapshot, youtube: Option<&PlaylistSummary>, action: &mut LibraryAction) -> El<'a> {
+    let mut cards: Vec<(&'static str, &'static str, String, LibraryAction)> = vec![
+        ("heartFilled", "Liked songs", song_count(snap.liked_songs.len()), LibraryAction::Filter(2)),
+        ("libraryFilled", "Playlists", format!("{} playlists", own_playlists(snap, youtube.is_some())), LibraryAction::Filter(1)),
+        ("clock", "Played lately", song_count(snap.recent_songs.len()), LibraryAction::Filter(3)),
+        ("phone", "From devices", format!("{} playlists", snap.device_playlists.len()), LibraryAction::Filter(4)),
     ];
+    if let Some(likes) = youtube {
+        cards.insert(1, ("heartFilled", "YouTube Music likes", song_count(likes.song_ids.len()), LibraryAction::Open(youtube_likes_page(likes))));
+    }
     let mut grid = row().w_full().gap(10.0).wrap();
-    for (k, (glyph, title, count, filter)) in cards.into_iter().enumerate() {
-        let me = id_at("lib-cat", k);
+    for (glyph, title, count, press_does) in cards {
+        let me = id(&format!("lib-cat-{title}"));
+        let red = matches!(press_does, LibraryAction::Open(_));
         if ui.clicked(me) {
-            *action = LibraryAction::Filter(filter);
+            *action = press_does;
         }
         let lit = hover(ui, me);
         let press = bounce(ui, me, 1.0, 0.97);
@@ -386,13 +407,13 @@ fn category_cards<'a>(ui: &mut Ui, snap: &'a LibrarySnapshot, action: &mut Libra
                 .bg(SURFACE.lerp(SURFACE_HOVER, lit))
                 .stroke(1.0, BORDER_SUBTLE)
                 .scale(press)
-                .child(row().size(36.0, 36.0).radius(10.0).center().no_shrink().bg(SURFACE_HOVER).child(icon(glyph, 16.0, TEXT)))
+                .child(row().size(36.0, 36.0).radius(10.0).center().no_shrink().bg(SURFACE_HOVER).child(icon(glyph, 16.0, if red { YOUTUBE_RED } else { TEXT })))
                 .child(
                     col()
                         .grow(1.0)
                         .min_w(0.0)
                         .gap(2.0)
-                        .child(text(title, bold(14.5, TEXT).lines(1)))
+                        .child(text(title, bold(if youtube.is_some() { 13.5 } else { 14.5 }, TEXT).lines(if youtube.is_some() { 2 } else { 1 })))
                         .child(text(crate::i18n::tr(count.into()), font(12.0, TEXT_SECONDARY).lines(1))),
                 ),
         );
@@ -534,6 +555,18 @@ fn liked_tile<'a>(ui: &mut Ui, covers: &mut Covers<'_>, snap: &'a LibrarySnapsho
                 .child(text("Liked songs", font(13.0, TEXT).lines(1)))
                 .child(text(song_count(snap.liked_songs.len()), font(11.5, TEXT_SECONDARY).lines(1)).margin(2.0, 0.0, 0.0, 0.0)),
         )
+}
+
+pub(crate) fn youtube_likes_page(likes: &PlaylistSummary) -> Opened {
+    Opened {
+        id: CollectionId::Playlist(likes.id.clone()),
+        title: crate::i18n::tr_str("YouTube Music likes").to_string(),
+        cover: likes.covers.first().cloned(),
+    }
+}
+
+fn own_playlists(snap: &LibrarySnapshot, youtube_apart: bool) -> usize {
+    snap.playlists.len() + snap.device_playlists.iter().filter(|p| p.in_my_playlists).count() - usize::from(youtube_apart)
 }
 
 // a playlist of yours as an item, which is all its sheet needs to know
@@ -834,8 +867,8 @@ fn song_count(count: usize) -> String {
     crate::i18n::tr((label).into()).into_owned()
 }
 
-fn library_summary(snap: &LibrarySnapshot) -> String {
-    let playlists = match snap.playlists.len() + snap.device_playlists.iter().filter(|p| p.in_my_playlists).count() {
+fn library_summary(snap: &LibrarySnapshot, own: usize) -> String {
+    let playlists = match own {
         0 => None,
         1 => Some("1 playlist".to_string()),
         n => Some(format!("{n} playlists")),
@@ -856,6 +889,44 @@ fn library_summary(snap: &LibrarySnapshot) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn youtube_likes_stay_apart_from_the_playlists() {
+        let list = |id: &str, songs: &[&str]| PlaylistSummary {
+            id: id.into(),
+            name: id.into(),
+            created_at: 0,
+            song_ids: songs.iter().map(|s| s.to_string()).collect(),
+            is_pinned: false,
+            covers: Vec::new(),
+            cover: None,
+            description: None,
+            device_name: None,
+            device_id: None,
+            in_my_playlists: false,
+        };
+        let snapshot = LibrarySnapshot {
+            liked_ids: Vec::new(),
+            liked_songs: Vec::new(),
+            recent_songs: Vec::new(),
+            playlists: vec![list("mine", &["a"]), list("yt", &["b"]), list("empty", &[])],
+            on_repeat: None,
+            forgotten_favorites: Vec::new(),
+            gacha_pool: Vec::new(),
+            recap: vinyl_core::library::MonthRecap { month_label: "MAY".into(), plays: 0, minutes: 0, top_songs: Vec::new(), top_artists: Vec::new() },
+            rewind: None,
+            device_playlists: Vec::new(),
+            lyrics_offsets: Default::default(),
+        };
+        let mut page = LibraryPage::new();
+        page.accept(snapshot);
+        assert!(page.youtube_likes().is_none());
+        page.set_youtube_likes(Some("yt".into()));
+        assert_eq!(page.youtube_likes().map(|(i, p)| (i, p.id.as_str())), Some((1, "yt")));
+        assert_eq!(own_playlists(page.snapshot().unwrap(), true), 2);
+        page.set_youtube_likes(Some("empty".into()));
+        assert!(page.youtube_likes().is_none());
+    }
 
     #[test]
     fn stored_cover_parses_styles_and_paths() {

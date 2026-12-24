@@ -962,6 +962,9 @@ impl Shell {
             }
             Reply::Year(data) => self.yearly.accept(data),
             Reply::YouTube(news) => {
+                if let crate::youtube_desk::News::Card(card) = &news {
+                    self.library.set_youtube_likes(card.as_ref().and_then(|c| c.likes.clone()));
+                }
                 if let Some(words) = self.youtube.accept(news) {
                     self.good_news(words);
                 }
