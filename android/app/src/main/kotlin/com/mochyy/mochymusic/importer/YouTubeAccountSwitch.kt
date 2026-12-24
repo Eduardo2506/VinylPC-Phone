@@ -16,7 +16,9 @@ import com.mochyy.mochymusic.constants.YtAccountIsPremiumKey
 import com.mochyy.mochymusic.module.catalog.CatalogAccount
 import com.mochyy.mochymusic.module.catalog.extractBrandPageId
 import com.mochyy.mochymusic.module.catalog.normalizeDataSyncId
+import com.mochyy.mochymusic.utils.SyncUtils
 import com.mochyy.mochymusic.utils.dataStore
+import dagger.hilt.android.EntryPointAccessors
 
 // moves the youtube session onto another channel the same login can act as, saved the way sign in saves it
 object YouTubeAccountSwitch {
@@ -39,6 +41,9 @@ object YouTubeAccountSwitch {
             settings[AccountChannelHandleKey] = info?.channelHandle ?: account.handle.orEmpty()
             info?.isPremium?.let { settings[YtAccountIsPremiumKey] = it } ?: settings.remove(YtAccountIsPremiumKey)
         }
+        EntryPointAccessors.fromApplication(context.applicationContext, SyncUtils.Accessor::class.java)
+            .syncUtils()
+            .removeYouTubeContentSuspend()
         App.forgetYouTubeSyncState(context)
     }
 }

@@ -7,7 +7,7 @@ import java.io.File
 
 
 object PendingYouTubeLikes {
-    private const val FILE_NAME = "yt_pending_likes.txt"
+    private const val FILE_NAME = "yt_likes_to_send.txt"
     private val lock = Any()
 
     private fun file(context: Context) = File(context.filesDir, FILE_NAME)

@@ -253,9 +253,9 @@ class ImportSyncViewModel @Inject constructor(
         }
     }
 
-    /** Signs out but keeps everything already synced in the library. */
     fun signOut() {
         viewModelScope.launch(Dispatchers.IO) {
+            youTubeSync.removeYouTubeContent()
             App.forgetAccount(context)
             youTubeSync.refreshMeta()
         }

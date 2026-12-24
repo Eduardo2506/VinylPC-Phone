@@ -5,6 +5,7 @@ package com.mochyy.mochymusic.importer
 import android.content.Context
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.YtExcludeImportsKey
+import com.mochyy.mochymusic.constants.YtSendLikesKey
 import com.mochyy.mochymusic.db.MusicDatabase
 import com.mochyy.mochymusic.db.entities.ImportSessionSong
 import com.mochyy.mochymusic.db.entities.ImportedPlaylist
@@ -92,7 +93,9 @@ internal class ImportSteps(
         progress.update { it.copy(likedAdded = it.likedAdded + newlyLiked.size) }
 
         // remembered either way: a like that fails now (or before signing in) goes up on the next sync
-        PendingYouTubeLikes.add(context, newlyLiked.filterNot(ImportedSongs::isPlaceholder))
+        if (mirror || context.dataStore.get(YtSendLikesKey, false)) {
+            PendingYouTubeLikes.add(context, newlyLiked.filterNot(ImportedSongs::isPlaceholder))
+        }
         if (mirror && newlyLiked.isNotEmpty()) {
             progress.update { it.copy(currentLabel = context.getString(R.string.msg_liking_songs_on_youtube)) }
             val pushed = mutableListOf<String>()

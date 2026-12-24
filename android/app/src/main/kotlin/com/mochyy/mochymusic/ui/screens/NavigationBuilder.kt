@@ -802,6 +802,10 @@ fun NavGraphBuilder.navigationBuilder(
         com.mochyy.mochymusic.ui.screens.settings.storage.StorageScreen(navController = navController)
     }
 
+    composable(com.mochyy.mochymusic.ui.screens.recognize.RecognizeRoute) {
+        com.mochyy.mochymusic.ui.screens.recognize.RecognizeScreen(navController = navController)
+    }
+
     composable("experimental_settings") {
         com.mochyy.mochymusic.ui.screens.settings.ExperimentalSettingsScreen(navController = navController)
     }

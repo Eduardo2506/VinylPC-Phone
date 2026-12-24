@@ -102,6 +102,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import com.mochyy.mochymusic.ui.component.navigateToTab
 import com.mochyy.mochymusic.ui.component.RemoteFocus
+import com.mochyy.mochymusic.ui.screens.recognize.RecognizeRoute
 
 /** set on the search page's entry to open its field with the keyboard up */
 internal const val SearchFocusKey = "focusSearch"
@@ -165,6 +166,10 @@ fun SearchScreen(
         mutableStateOf(TextFieldValue())
     }
     var active by rememberSaveable { mutableStateOf(false) }
+    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val hasMicrophone = remember(appContext) {
+        appContext.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_MICROPHONE)
+    }
 
     val browseListState = rememberLazyListState()
     val activeListState = rememberLazyListState()
@@ -436,6 +441,24 @@ fun SearchScreen(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = RemoteFocus,
                                 ) { query = TextFieldValue("") },
+                        )
+                    }
+                } else if (!offlineMode && hasMicrophone) {
+                    {
+                        Icon(
+                            painter = painterResource(R.drawable.mic),
+                            contentDescription = stringResource(R.string.recognize_title),
+                            tint = SearchColors.Primary,
+                            modifier = Modifier
+                                .size(22.dp)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = RemoteFocus,
+                                ) {
+                                    active = false
+                                    focusManager.clearFocus()
+                                    navController.navigate(RecognizeRoute)
+                                },
                         )
                     }
                 } else {
