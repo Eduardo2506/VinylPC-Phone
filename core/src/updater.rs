@@ -123,6 +123,8 @@ async fn from_feed(http: &reqwest::Client) -> Result<Vec<Release>, reqwest::Erro
     Ok(read_feed(&feed))
 }
 
+const BEFORE_PHONE: &str = "?after=v1.1.1";
+
 fn phone_tag(tag: &str) -> Option<([u64; 4], u64, String)> {
     let (version, build) = tag.strip_prefix("android-")?.rsplit_once('-')?;
     let build: u64 = build.parse().ok()?;
@@ -143,13 +145,16 @@ pub async fn phone_app(http: &reqwest::Client, arch: &str) -> Option<(String, St
         let has = |r: &&Value| r["assets"].as_array().is_some_and(|all| all.iter().any(|a| a["name"].as_str().is_some_and(|n| n.ends_with(&format!("-{arch}.apk")))));
         newest(list.as_array()?.iter().filter(|r| r["draft"] != true && r["prerelease"] != true).filter(has).filter_map(|r| r["tag_name"].as_str().map(str::to_string)).collect())
     };
-    let fed = async {
-        let feed = ask(format!("https://github.com/{REPO}/releases.atom")).await.ok()?.error_for_status().ok()?.text().await.ok()?;
+    let fed = async |from: &str| {
+        let feed = ask(format!("https://github.com/{REPO}/releases.atom{from}")).await.ok()?.error_for_status().ok()?.text().await.ok()?;
         newest(feed.split("/releases/tag/").skip(1).filter_map(|s| s.split('"').next()).map(str::to_string).collect())
     };
     let found = match listed.await {
         Some(found) => found,
-        None => fed.await?,
+        None => match fed(BEFORE_PHONE).await {
+            Some(found) => found,
+            None => fed("").await?,
+        },
     };
     let ((_, _, version), tag) = found;
     Some((version, phone_link(&tag, arch)))
@@ -419,6 +424,16 @@ fn hidden(command: Command) -> Command {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    #[ignore]
+    async fn the_phone_app_is_found_online() {
+        for arch in ["arm64", "armeabi"] {
+            let (version, link) = phone_app(&reqwest::Client::new(), arch).await.unwrap();
+            println!("{version} {link}");
+            assert!(link.ends_with(&format!("-{arch}.apk")));
+        }
+    }
 
     #[test]
     fn versions_compare_by_number() {
