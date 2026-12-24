@@ -40,6 +40,8 @@ mod module_editor;
 mod settings_prefs;
 mod settings_sound;
 mod settings_youtube;
+mod settings_about;
+mod settings_backup;
 mod effect_pictures;
 mod effects;
 mod equalizer;
@@ -276,10 +278,13 @@ pub struct Shell {
     pub(crate) karaoke: karaoke::KaraokeUi,
     ipod: player_ipod::Ipod,
     youtube: settings_youtube::YouTubeUi,
+    backup: settings_backup::BackupUi,
+    about: settings_about::AboutUi,
     #[cfg(any(target_os = "linux", windows))]
     tray: tray_bridge::TrayState,
 }
 
+pub(crate) use settings_about::invitation;
 pub(crate) use settings_youtube::{sends_likes, syncs_alone};
 
 pub(crate) enum LyricsState {
@@ -465,6 +470,8 @@ impl Shell {
             karaoke: karaoke::KaraokeUi::default(),
             ipod: player_ipod::Ipod::default(),
             youtube: settings_youtube::YouTubeUi::default(),
+            backup: settings_backup::BackupUi::default(),
+            about: settings_about::AboutUi::default(),
             #[cfg(any(target_os = "linux", windows))]
             tray: tray_bridge::TrayState::default(),
         })
@@ -909,6 +916,11 @@ impl Shell {
                 self.maybe_check_update();
             }
             Reply::Storage(stats) => self.storage = stats,
+            Reply::Backup(news) => match self.backup.accept(news) {
+                Some((words, true)) => self.good_news(words),
+                Some((words, false)) => self.toast(words),
+                None => {}
+            },
             Reply::Session(session) => self.restore_session(session),
             Reply::LocalTracks { tracks, scanning } => self.local.accept(tracks, scanning),
             Reply::Outputs(list) => self.accept_outputs(list),

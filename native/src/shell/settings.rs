@@ -50,6 +50,7 @@ const SIDEBAR_GROUPS: &[(&str, &[Category])] = &[
             Category::Storage,
             Category::Advanced,
             Category::Experimental,
+            Category::About,
         ],
     ),
 ];
@@ -230,6 +231,7 @@ fn nav_clicks(shell: &mut Shell, ui: &mut Ui) {
             shell.settings_ui.devices.reset_sub();
             shell.settings_ui.integrations.reset();
             if cat == Category::Storage {
+                shell.backup.look_again();
                 shell.backend.storage_stats();
             } else if cat == Category::Devices {
                 shell.backend.link_state();
@@ -389,6 +391,7 @@ fn build_right_pane<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool, reset_
         Category::Local => render_local(shell, ui, dirty),
         Category::Advanced => render_advanced(shell, ui, dirty, reset_defaults),
         Category::Experimental => render_experimental(shell, ui),
+        Category::About => super::settings_about::page(shell, ui, 1.0),
     };
     // while a phone is steered, these same settings win on it too, so a line up top says so
     let body = match shell.steering_remote_name().filter(|_| shell.steer.is_some()) {
@@ -1405,6 +1408,7 @@ fn render_storage<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'a
         set_pref(&mut shell.settings, crate::downloads::AUTO_LIKED, json!(!auto));
         *dirty = true;
     }
+    let backup = super::settings_backup::section(shell, ui);
     let st = shell.storage;
     let stat_box = |label: &'static str, value: String| {
         col()
@@ -1429,6 +1433,7 @@ fn render_storage<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'a
         .w_full()
         .child(page_title("Storage"))
         .child(stats_row)
+        .child(backup)
         .child(section_title("Downloads"))
         .child(card_group().child(r_auto))
         .child(section_title("Maintenance & Backups"))

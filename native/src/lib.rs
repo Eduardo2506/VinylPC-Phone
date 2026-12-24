@@ -19,6 +19,8 @@ mod mcp;
 mod mpris;
 #[cfg(windows)]
 mod notice;
+#[cfg(windows)]
+mod share_sheet;
 mod pages;
 #[cfg(windows)]
 mod setup;
@@ -1306,6 +1308,8 @@ impl Running {
                 }
             }
             (shell::WindowRequest::Quit, _) => self.close_requested = true,
+            #[cfg(not(windows))]
+            (shell::WindowRequest::ShareVinyl, _) => {}
             #[cfg(any(target_os = "linux", windows))]
             (shell::WindowRequest::Hide, _) => self.hide_to_tray(),
             #[cfg(any(target_os = "linux", windows))]
@@ -1313,6 +1317,14 @@ impl Running {
             // the rest come from buttons drawn on the window, so there's always one to act on
             (_, None) => {}
             (shell::WindowRequest::Minimize, Some(window)) => window.set_minimized(true),
+            #[cfg(windows)]
+            (shell::WindowRequest::ShareVinyl, Some(window)) => {
+                let shown = window_hwnd(&window).ok_or("no window".to_string()).and_then(|hwnd| share_sheet::show(hwnd, "Vinyl", &shell::invitation()).map_err(|e| e.to_string()));
+                if let Err(why) = shown {
+                    diag::log(&format!("[share] {why}"));
+                    self.shell.toast("Windows couldn't open its share window. Copy the link instead.".into());
+                }
+            }
             (shell::WindowRequest::ToggleMaximize, Some(window)) => {
                 if window.fullscreen().is_some() {
                     window.set_fullscreen(None);

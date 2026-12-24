@@ -37,6 +37,18 @@ impl LinkHub {
         self.share_marks.lock().await.remove(id);
     }
 
+    pub(crate) async fn starting_over<T>(&self, change: impl std::future::Future<Output = Result<T, String>>) -> Result<T, String> {
+        let _turn = self.sharing.lock().await;
+        let done = change.await?;
+        let mut all = self.shared.lock().await;
+        all.clear();
+        self.keep_shared(&all);
+        for (done, _) in self.share_marks.lock().await.values_mut() {
+            done.clear();
+        }
+        Ok(done)
+    }
+
     fn keep_shared(&self, all: &HashMap<String, Shared>) {
         let saved = serde_json::to_vec(all).map_err(|e| e.to_string()).and_then(|raw| crate::storage::atomic_write(&self.library.data_dir().join(FILE), &raw).map_err(|e| e.to_string()));
         if let Err(why) = saved {
@@ -303,6 +315,21 @@ mod tests {
         let last = library.shared_side().await;
         let made = plan(hub.shared.lock().await["android"].clone(), &last, &hub.ask_lists(&hub.live_device("android").await.unwrap(), "", 0).await.unwrap().unwrap(), 1);
         assert!(made.here.is_empty() && made.there.is_empty(), "{:?} {:?}", made.here, made.there);
+
+        let keeper = crate::backup::Keeper::open(&folder, "prueba");
+        std::fs::create_dir_all(folder.join("nube")).unwrap();
+        keeper.choose(Some(crate::backup::Place { name: String::new(), folder: folder.join("nube").join("Vinyl") }));
+        assert!(keeper.save(&library, true).await.unwrap());
+        library.create_playlist("luego".into(), "Luego".into(), None, None).await.unwrap();
+        library.add_all_to_playlist(vec![song("cinco", "Cinco")], "luego").await.unwrap();
+        library.toggle_like(song("cinco", "Cinco")).await.unwrap();
+        until("lista hecha después de la copia", async || phone.list("Luego").await == ["cinco"] && phone.one("SELECT liked AS v FROM song WHERE id = 'cinco'").await == ["1"]).await;
+        let copy = keeper.view().copies[0].file.clone();
+        assert!(!keeper.restore(&library, &hub, &copy).await.unwrap().liked_ids.iter().any(|id| id == "cinco"));
+        until("vuelve del celular tras restaurar", async || library.is_liked("cinco").await && find("Luego").await.is_some_and(|l| l.songs == ["cinco"])).await;
+        tokio::time::sleep(Duration::from_secs(3)).await;
+        assert_eq!(phone.list("Luego").await, ["cinco"]);
+        assert_eq!(phone.one("SELECT COUNT(*) AS v FROM song WHERE liked = 1").await[0], library.shared_side().await.likes.len().to_string());
         std::fs::remove_dir_all(&folder).unwrap();
     }
 }
