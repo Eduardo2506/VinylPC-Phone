@@ -276,8 +276,8 @@ class CastMediaProxy(
     fun fetchAhead(url: String, headers: Map<String, String>, contentLength: Long) =
         startAhead(url) { fetch(url, headers, it, contentLength) }
 
-    internal fun makeVideoAhead(id: String, url: String, headers: Map<String, String>, contentLength: Long, show: suspend () -> TvShow?) =
-        startAhead(videoKey(id)) { makeVideo(url, headers, it, contentLength, show) }
+    internal fun makeVideoAhead(id: String, look: TvLook, url: String, headers: Map<String, String>, contentLength: Long, show: suspend (into: File) -> TvShow?) =
+        startAhead(videoKey(id, look)) { makeVideo(url, headers, it, contentLength, show) }
 
     private fun startAhead(key: String, make: suspend (token: String) -> File?) {
         synchronized(aheadLock) {
@@ -285,7 +285,7 @@ class CastMediaProxy(
             dropAhead()
             val token = generateToken()
             synchronized(fileLock) { busy += token }
-            ahead = Ahead(key, token, work.async { runCatching { make(token) }.onFailure { Timber.w(it, "CastMediaProxy couldn't get the next song ready") }.getOrNull() })
+            ahead = Ahead(key, token, work.async { runCatching { ensureStarted(); make(token) }.onFailure { Timber.w(it, "CastMediaProxy couldn't get the next song ready") }.getOrNull() })
         }
     }
 
@@ -310,40 +310,47 @@ class CastMediaProxy(
     private suspend fun fetched(url: String, headers: Map<String, String>, token: String, knownLength: Long): File? =
         takeAhead(url) ?: fetch(url, headers, token, knownLength)
 
-    private fun videoKey(id: String) = "video:$id"
+    private fun videoKey(id: String, look: TvLook) = "video:$look:$id"
 
-    private suspend fun makeVideo(url: String, headers: Map<String, String>, token: String, contentLength: Long, show: suspend () -> TvShow?): File? = coroutineScope {
-        val pictures = async { show() }
-        val song = remuxed(fetch(url, headers, token, contentLength), token)
-        val ready = pictures.await()
-        if (song == null || ready == null) return@coroutineScope null
+    private suspend fun makeVideo(url: String, headers: Map<String, String>, token: String, contentLength: Long, show: suspend (into: File) -> TvShow?): File? = coroutineScope {
+        cacheDir.mkdirs()
+        val drawn = File(cacheDir, "cast_raw_$token.h264")
         val video = File(cacheDir, "cast_play_$token.mp4")
+        trackFile(drawn)
         trackFile(video)
+        var song: File? = null
         try {
-            TvMovie.write(song, ready.still, ready.pictures, TvScreen.Width, TvScreen.Height, video) { ensureActive() }
+            val pictures = async { show(drawn) }
+            song = remuxed(fetch(url, headers, token, contentLength), token)
+            if (song == null) pictures.cancel()
+            val ready = if (song == null) null else pictures.await()
+            if (song == null || ready == null) return@coroutineScope null
+            TvMovie.write(song, ready, video) { ensureActive() }
             video
         } catch (t: Throwable) {
             video.delete()
             throw t
         } finally {
-            song.delete()
+            drawn.delete()
+            song?.delete()
         }
     }
 
     internal suspend fun prepareVideo(
         receiverHost: String,
         id: String,
+        look: TvLook,
         upstreamUrl: String,
         headers: Map<String, String>,
         contentLength: Long,
-        show: suspend () -> TvShow?,
+        show: suspend (into: File) -> TvShow?,
     ): ServedTrack? = withContext(Dispatchers.IO) {
         converting?.cancel()
         if (upstreamUrl.toHttpUrlOrNull()?.isHttps != true) return@withContext null
         val localIp = localAddressFor(receiverHost) ?: return@withContext null
         val listeningPort = ensureStarted()
         val token = generateToken()
-        val video = takeAhead(videoKey(id)) ?: runCatching { makeVideo(upstreamUrl, headers, token, contentLength, show) }
+        val video = takeAhead(videoKey(id, look)) ?: runCatching { makeVideo(upstreamUrl, headers, token, contentLength, show) }
             .onFailure {
                 if (it is kotlinx.coroutines.CancellationException) throw it
                 Timber.w(it, "CastMediaProxy couldn't make the video")
