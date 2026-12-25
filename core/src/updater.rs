@@ -151,10 +151,10 @@ pub async fn phone_app(http: &reqwest::Client, arch: &str) -> Option<(String, St
     };
     let found = match listed.await {
         Some(found) => found,
-        None => match fed(BEFORE_PHONE).await {
-            Some(found) => found,
-            None => fed("").await?,
-        },
+        None => {
+            let (top, rest) = tokio::join!(fed(""), fed(BEFORE_PHONE));
+            top.max(rest)?
+        }
     };
     let ((_, _, version), tag) = found;
     Some((version, phone_link(&tag, arch)))

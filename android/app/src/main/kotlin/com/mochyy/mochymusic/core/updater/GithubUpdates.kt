@@ -127,7 +127,7 @@ private suspend fun getReleases(force: Boolean): Result<List<ParsedRelease>> {
 }
 
 private fun releasesFromFeed(): List<ParsedRelease> =
-    releasesFromFeed("?after=${ReleaseFeed.LastBeforePhone}").ifEmpty { releasesFromFeed("") }
+    listOf("", "?after=${ReleaseFeed.LastBeforePhone}").flatMap { releasesFromFeed(it) }.distinctBy { it.release.tag }
 
 private fun releasesFromFeed(from: String): List<ParsedRelease> {
     val connection = (URL("$GithubRepoUrl/releases.atom$from").openConnection() as HttpURLConnection).apply {
