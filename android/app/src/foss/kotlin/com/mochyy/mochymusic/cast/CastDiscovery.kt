@@ -42,6 +42,7 @@ sealed interface FoundReceiver {
         override val detail: String,
         val host: String,
         val port: Int,
+        val screen: Boolean = true,
     ) : FoundReceiver
 
     data class Dlna(
@@ -156,7 +157,7 @@ class CastDiscovery(context: Context) {
         val model = attribute("md") ?: "Chromecast"
         val id = "cc:" + (attribute("id") ?: info.serviceName)
         serviceIds[info.serviceName] = id
-        chromecasts[id] = FoundReceiver.Chromecast(id, name, model, host, info.port)
+        chromecasts[id] = FoundReceiver.Chromecast(id, name, model, host, info.port, screen = attribute("ca")?.toIntOrNull()?.let { it and VideoOut != 0 } ?: true)
         publish()
     }
 
@@ -278,6 +279,7 @@ class CastDiscovery(context: Context) {
     }
 
     private companion object {
+        const val VideoOut = 1
         const val ChromecastService = "_googlecast._tcp"
         const val ListenMs = 3000L
         const val SearchGapMs = 7000L

@@ -78,7 +78,9 @@ class DlnaRenderer(
     fun negotiateProfile(mimeType: String): Pair<String, String> =
         negotiateDlnaProfile(mimeType, sinkProtocols)
 
-    fun showsVideo(): Boolean = sinkProtocols.any { it.startsWith("http-get:*:video/mp4:", ignoreCase = true) }
+    fun showsVideo(): Boolean = sinkProtocols.any(::takesVideo)
+
+    fun showsFullVideo(): Boolean = negotiateProfile("audio/mp4").first !in setOf("audio/wav", "audio/x-wav", "audio/wave")
 
     fun wavProfile(): Pair<String, String> =
         (wavTypeIn(sinkProtocols) ?: "audio/wav") to CastMediaProxy.DefaultDlnaFeatures
@@ -344,6 +346,11 @@ internal fun negotiateDlnaProfile(mimeType: String, sinkProtocols: List<String>)
     return (if (findProfile(clean) != null) clean else wavTypeIn(sinkProtocols) ?: clean) to baseFlags
 }
 
+private fun takesVideo(protocol: String): Boolean {
+    val parts = protocol.lowercase().split(':')
+    return parts.size >= 3 && parts[0] == "http-get" && parts[2].substringBefore(';').trim() in setOf("video/mp4", "video/*", "*")
+}
+
 // what the renderer shows for the song, as a didl-lite item the way upnp describes media
 private fun didl(media: RemoteMedia): String = buildString {
     append("<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\" xmlns:dlna=\"urn:schemas-dlna-org:metadata-1-0/\">")
@@ -355,7 +362,7 @@ private fun didl(media: RemoteMedia): String = buildString {
     media.artworkUrl?.let { append("<upnp:albumArtURI dlna:profileID=\"").append(if (it.startsWith("http://")) "JPEG_SM" else "JPEG_TN").append("\">").append(escape(it)).append("</upnp:albumArtURI>") }
     append("<upnp:class>").append(if (media.isVideo) "object.item.videoItem" else "object.item.audioItem.musicTrack").append("</upnp:class>")
     val features = media.dlnaFeatures.ifBlank { "*" }
-    val look = if (media.isVideo) " resolution=\"${TvScreen.Width}x${TvScreen.Height}\"" else ""
+    val look = media.resolution?.let { " resolution=\"$it\"" }.orEmpty()
     append("<res").append(look).append(" protocolInfo=\"http-get:*:").append(escape(media.mimeType)).append(':').append(escape(features)).append('"')
     if (media.durationMs > 0) append(" duration=\"").append(clock(media.durationMs)).append(".000\"")
     if (media.contentLength > 0) append(" size=\"").append(media.contentLength).append('"')

@@ -9,7 +9,7 @@ import java.io.IOException
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 
-internal class TvPicture(val frame: Int, val sample: ByteArray)
+internal class TvPicture(val frame: Int, val at: Long, val size: Int)
 
 internal object TvMovie {
     const val FramesPerSecond = 30
@@ -22,18 +22,21 @@ internal object TvMovie {
         val duration = lengths.sumOf { it.toLong() }
     }
 
-    fun write(song: File, still: AvcStill, pictures: List<TvPicture>, width: Int, height: Int, into: File, keepGoing: () -> Unit) {
+    fun write(song: File, show: TvShow, into: File, keepGoing: () -> Unit) {
+        val still = show.still
+        val pictures = show.pictures
         if (pictures.isEmpty() || pictures[0].frame != 0) throw IOException("no first picture")
-        RandomAccessFile(song, "r").use { raf ->
+        RandomAccessFile(song, "r").use { raf -> RandomAccessFile(show.kept, "r").use { kept ->
             val audio = readAudio(raf)
             val frames = (audio.duration * FramesPerSecond / audio.scale).toInt().coerceAtLeast(1)
             val shown = pictures.filter { it.frame < frames }
             val repeats = (1..(shown.indices.maxOf { (shown.getOrNull(it + 1)?.frame ?: frames) - shown[it].frame })).map { AvcStill.sized(listOf(still.same(it))) }
-            val samples = arrayOfNulls<ByteArray>(frames)
+            val drawn = arrayOfNulls<TvPicture>(frames)
+            val held = arrayOfNulls<ByteArray>(frames)
             for ((n, picture) in shown.withIndex()) {
                 val end = shown.getOrNull(n + 1)?.frame ?: frames
-                samples[picture.frame] = picture.sample
-                for (frame in picture.frame + 1 until end) samples[frame] = repeats[frame - picture.frame - 1]
+                drawn[picture.frame] = picture
+                for (frame in picture.frame + 1 until end) held[frame] = repeats[frame - picture.frame - 1]
             }
 
             val chunks = (frames + FramesPerChunk - 1) / FramesPerChunk
@@ -48,6 +51,7 @@ internal object TvMovie {
             }
             val videoCounts = IntArray(chunks) { minOf(FramesPerChunk, frames - it * FramesPerChunk) }
 
+            val videoSizes = IntArray(frames) { drawn[it]?.size ?: held[it]!!.size }
             val videoAt = IntArray(chunks)
             val audioAt = IntArray(chunks)
             fun place(start: Long): Long {
@@ -56,16 +60,15 @@ internal object TvMovie {
                 var a = 0
                 for (chunk in 0 until chunks) {
                     videoAt[chunk] = at.toInt()
-                    repeat(videoCounts[chunk]) { at += samples[v++]!!.size }
+                    repeat(videoCounts[chunk]) { at += videoSizes[v++] }
                     audioAt[chunk] = at.toInt()
                     repeat(audioCounts[chunk]) { at += audio.sizes[a++] }
                 }
                 return at
             }
 
-            val videoSizes = IntArray(frames) { samples[it]!!.size }
             val keys = IntArray(shown.size) { shown[it].frame + 1 }
-            fun moov(): ByteArray = moov(audio, still, width, height, frames, videoSizes, keys, videoCounts, videoAt, audioCounts, audioAt)
+            fun moov(): ByteArray = moov(audio, still, show.width, show.height, frames, videoSizes, keys, videoCounts, videoAt, audioCounts, audioAt)
             val ftyp = box("ftyp") {
                 writeBytes("mp42")
                 writeInt(0)
@@ -85,7 +88,18 @@ internal object TvMovie {
                 var buf = ByteArray(8 * 1024)
                 for (chunk in 0 until chunks) {
                     keepGoing()
-                    repeat(videoCounts[chunk]) { out.write(samples[v++]!!) }
+                    repeat(videoCounts[chunk]) {
+                        val picture = drawn[v]
+                        if (picture == null) {
+                            out.write(held[v]!!)
+                        } else {
+                            if (picture.size > buf.size) buf = ByteArray(picture.size)
+                            kept.seek(picture.at)
+                            kept.readFully(buf, 0, picture.size)
+                            out.write(buf, 0, picture.size)
+                        }
+                        v++
+                    }
                     repeat(audioCounts[chunk]) {
                         val size = audio.sizes[a]
                         if (size > buf.size) buf = ByteArray(size)
@@ -95,7 +109,7 @@ internal object TvMovie {
                     }
                 }
             }
-        }
+        } }
     }
 
     private fun readAudio(raf: RandomAccessFile): Track {

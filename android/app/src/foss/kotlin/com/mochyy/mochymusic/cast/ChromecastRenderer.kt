@@ -36,7 +36,7 @@ import javax.net.ssl.SSLSocket
 import javax.net.ssl.X509TrustManager
 
 /** a chromecast, google tv or nest speaker driven over the cast protocol itself, no play services (docs/notes/cast.md) */
-class ChromecastRenderer(val host: String, private val port: Int) : RemoteRenderer {
+class ChromecastRenderer(val host: String, private val port: Int, private val model: String = "", private val screen: Boolean = false) : RemoteRenderer {
 
     private val _state = MutableStateFlow(RemoteState())
     override val state: StateFlow<RemoteState> = _state.asStateFlow()
@@ -52,6 +52,11 @@ class ChromecastRenderer(val host: String, private val port: Int) : RemoteRender
     @Volatile private var sessionId: String? = null
     @Volatile private var mediaSessionId: Int? = null
     private val appReady = CompletableDeferred<String>()
+    @Volatile private var loadRequest = 0
+
+    fun showsVideo(): Boolean = screen
+
+    fun showsFullVideo(): Boolean = !model.contains("Hub", ignoreCase = true)
 
     // when the last status came in, so the position can run on between them
     @Volatile private var statusAt = 0L
@@ -94,9 +99,9 @@ class ChromecastRenderer(val host: String, private val port: Int) : RemoteRender
     override suspend fun load(media: RemoteMedia, startMs: Long) = withContext(Dispatchers.IO) {
         val transport = transportId ?: return@withContext
         val metadata = JSONObject()
-            .put("metadataType", MusicTrackMetadata)
+            .put("metadataType", if (media.isVideo) GenericMetadata else MusicTrackMetadata)
             .put("title", media.title)
-            .put("artist", media.artist)
+            .put(if (media.isVideo) "subtitle" else "artist", media.artist)
             .apply {
                 media.album?.let { put("albumName", it) }
                 media.artworkUrl?.let { put("images", JSONArray().put(JSONObject().put("url", it))) }
@@ -114,6 +119,7 @@ class ChromecastRenderer(val host: String, private val port: Int) : RemoteRender
             .put("media", mediaObj)
             .put("autoplay", true)
             .put("currentTime", startMs / 1000.0)
+        loadRequest = load.getInt("requestId")
         mediaSessionId = null
         seekTargetMs = -1L
         seekGuardUntil = 0L
@@ -217,7 +223,7 @@ class ChromecastRenderer(val host: String, private val port: Int) : RemoteRender
             NsReceiver -> if (payload.optString("type") == "RECEIVER_STATUS") onReceiverStatus(payload.getJSONObject("status"))
             NsMedia -> when (payload.optString("type")) {
                 "MEDIA_STATUS" -> payload.optJSONArray("status")?.optJSONObject(0)?.let(::onMediaStatus)
-                "LOAD_FAILED", "LOAD_CANCELLED", "INVALID_REQUEST" -> {
+                "LOAD_FAILED", "LOAD_CANCELLED", "INVALID_REQUEST" -> if (payload.optInt("requestId").let { it == 0 || it >= loadRequest }) {
                     Timber.w("Chromecast rejected media: ${payload.optString("type")} reason=${payload.optString("reason")} code=${payload.optInt("detailedErrorCode")}")
                     _state.update { it.copy(failed = true, playing = false, buffering = false) }
                 }
@@ -293,6 +299,7 @@ class ChromecastRenderer(val host: String, private val port: Int) : RemoteRender
         // google's default media receiver: plays any plain link with its title and cover on the tv
         const val DefaultMediaReceiver = "CC1AD845"
         const val MusicTrackMetadata = 3
+        const val GenericMetadata = 0
         const val ConnectTimeoutMs = 5000
         const val LaunchTimeoutMs = 12_000L
         const val HeartbeatMs = 5000L

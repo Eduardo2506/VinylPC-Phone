@@ -48,11 +48,10 @@ internal class AvcStill private constructor(val sps: ByteArray, val pps: ByteArr
 
     companion object {
         private val HighProfiles = setOf(100, 110, 122, 244, 44, 83, 86, 118, 128, 138, 139, 134, 135)
-        private const val Level = 31
 
-        fun from(sps: ByteArray, pps: ByteArray): AvcStill? = runCatching { read(sps, pps) }.getOrNull()
+        fun from(sps: ByteArray, pps: ByteArray, level: Int): AvcStill? = runCatching { read(sps, pps, level) }.getOrNull()
 
-        private fun read(sps: ByteArray, pps: ByteArray): AvcStill? {
+        private fun read(sps: ByteArray, pps: ByteArray, level: Int): AvcStill? {
             val raw = plain(sps)
             val s = BitReader(raw)
             val profile = s.take(8)
@@ -96,7 +95,7 @@ internal class AvcStill private constructor(val sps: ByteArray, val pps: ByteArr
             repeat(vuiAt - afterRefs) { clean.put(copy.take(1), 1) }
             clean.put(0, 1)
             val fixed = clean.done()
-            fixed[2] = Level.toByte()
+            fixed[2] = level.toByte()
 
             val p = BitReader(plain(pps))
             val ppsId = p.ue()
