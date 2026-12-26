@@ -688,7 +688,11 @@ fn hand_over(shell: &mut Shell, name: &str, songs: &[SongItem]) {
         return shell.toast("The songs in this list only live on this computer, so they can't be shared.".into());
     }
     if let Some(link) = handed::link(name, songs) {
+        let long = link.len() > handed::ONE_MESSAGE;
         if crate::system::copy_text(link) {
+            if long {
+                return shell.good_news("Link copied. This list is long, so its link fits in WhatsApp but not in one Discord message.".into());
+            }
             return shell.good_news("Link copied. Paste it in WhatsApp, Discord or wherever you want.".into());
         }
         return shell.toast("Couldn't copy the link. Try again in a moment.".into());

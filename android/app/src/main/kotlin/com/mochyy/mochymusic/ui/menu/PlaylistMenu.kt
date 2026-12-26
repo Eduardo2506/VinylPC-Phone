@@ -550,7 +550,11 @@ fun PlaylistMenu(
                                 onDismiss = onDismiss,
                             )
                         )
-                    } else if (externalUrl != null) {
+                    }
+                    val given = if (downloadPlaylist == true) emptyList() else songs
+                    val canGive = HandedList.canShare(given)
+                    val givenName = if (autoPlaylist == true) context.getString(R.string.handed_list_likes) else currentPlaylist.playlist.name
+                    if (canGive || (ytUrl == null && externalUrl != null)) {
                         add(
                             Material3MenuItemData(
                                 title = { Text(text = stringResource(R.string.copy_link)) },
@@ -561,14 +565,14 @@ fun PlaylistMenu(
                                     )
                                 },
                                 onClick = {
-                                    copyPlaylistLink(context, currentPlaylist.playlist.name, externalUrl, R.string.link_copied)
+                                    if (!canGive || !HandedList.copyLink(context, givenName, given)) {
+                                        externalUrl?.let { copyPlaylistLink(context, currentPlaylist.playlist.name, it, R.string.link_copied) }
+                                    }
                                     onDismiss()
                                 }
                             )
                         )
                     }
-                    val given = if (downloadPlaylist == true) emptyList() else songs
-                    val canGive = HandedList.canShare(given)
                     (effectiveShareLink ?: "".takeIf { canGive })?.let { shareLink ->
                         add(
                             Material3MenuItemData(
@@ -582,8 +586,7 @@ fun PlaylistMenu(
                                 },
                                 onClick = {
                                     if (canGive) {
-                                        val name = if (autoPlaylist == true) context.getString(R.string.handed_list_likes) else currentPlaylist.playlist.name
-                                        sharing.launch { HandedList.share(context, name, given) }
+                                        sharing.launch { HandedList.share(context, givenName, given) }
                                         onDismiss()
                                         return@Material3MenuItemData
                                     }

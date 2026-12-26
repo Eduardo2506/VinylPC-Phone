@@ -366,7 +366,10 @@ fun LocalPlaylistMenu(
                             onDismiss = onDismiss,
                         )
                     )
-                } else if (externalUrl != null) {
+                }
+                val given = songs.sortedWith(compareBy({ it.map.position }, { it.map.id })).map { it.song }
+                val canGive = HandedList.canShare(given)
+                if (canGive || (ytUrl == null && externalUrl != null)) {
                     add(
                         Material3MenuItemData(
                             title = { Text(stringResource(R.string.copy_link)) },
@@ -377,7 +380,9 @@ fun LocalPlaylistMenu(
                                 )
                             },
                             onClick = {
-                                copyPlaylistLink(context, playlist.playlist.name, externalUrl, R.string.link_copied)
+                                if (!canGive || !HandedList.copyLink(context, playlist.playlist.name, given)) {
+                                    externalUrl?.let { copyPlaylistLink(context, playlist.playlist.name, it, R.string.link_copied) }
+                                }
                                 onDismiss()
                             }
                         )
@@ -395,8 +400,7 @@ fun LocalPlaylistMenu(
                             )
                         },
                         onClick = {
-                            val given = songs.sortedWith(compareBy({ it.map.position }, { it.map.id })).map { it.song }
-                            if (HandedList.canShare(given)) {
+                            if (canGive) {
                                 sharing.launch { HandedList.share(context, playlist.playlist.name, given) }
                                 onDismiss()
                                 return@Material3MenuItemData

@@ -682,6 +682,28 @@ object LinkImporter {
         }
     }
 
+    private suspend fun songCard(id: String): ImportedTrack? = try {
+        val answer = client.get("https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3D$id&format=json")
+        val card = if (answer.status.value == 200) json.parseToJsonElement(answer.bodyAsText()) as? JsonObject else null
+        val title = (card?.get("title") as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+        val artist = (card?.get("author_name") as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+        if (title.isEmpty()) {
+            null
+        } else {
+            ImportedTrack(
+                title = title,
+                artist = artist.removeSuffix(" - Topic"),
+                album = null,
+                videoId = id,
+                thumbnailUrl = "https://i.ytimg.com/vi/$id/hqdefault.jpg",
+            )
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
+
     private suspend fun fetchHanded(link: String): ParsedImport {
         val given = HandedLink.read(link) ?: throw LinkImportException(App.string(R.string.handed_list_cut))
         val found = HashMap<String, ImportedTrack>()
@@ -690,6 +712,7 @@ object LinkImporter {
                 .getOrElse { throw LinkImportException(App.string(R.string.handed_list_offline)) }
                 .forEach { found[it.id] = it.toImportedTrack() }
         }
+        given.ids.distinct().filterNot(found::containsKey).take(40).forEach { id -> songCard(id)?.let { found[id] = it } }
         val tracks = given.ids.distinct().mapNotNull(found::get)
         if (tracks.isEmpty()) throw LinkImportException(App.string(R.string.handed_list_offline))
         val name = given.name.ifBlank { App.string(R.string.imported_playlist) }

@@ -12,9 +12,17 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 object HandedList {
-    private const val FileType = "application/octet-stream"
+    private const val FileType = "application/x-vinyl"
 
     fun canShare(songs: List<Song>): Boolean = songs.any { songId(it) != null }
+
+    fun copyLink(context: Context, name: String, songs: List<Song>): Boolean {
+        val link = HandedLink.make(name, songs.mapNotNull(::songId)) ?: return false
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager ?: return false
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText(name, link))
+        TopToaster.show(text = context.getString(R.string.link_copied), iconRes = R.drawable.link)
+        return true
+    }
 
     suspend fun share(context: Context, name: String, songs: List<Song>) {
         val ready = songs.filter { songId(it) != null }

@@ -18,7 +18,7 @@ const ADDR_WAIT: Duration = Duration::from_millis(500);
 const ADDR_STEP: Duration = Duration::from_millis(25);
 // how long a self-restarted process (profile switch or in-app update) waits for the outgoing one to exit
 const HANDOFF_WAIT: Duration = Duration::from_secs(5);
-const MAX_LINE_BYTES: usize = 8192;
+const MAX_LINE_BYTES: usize = 16384;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Nudge {

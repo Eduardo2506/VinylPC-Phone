@@ -244,7 +244,9 @@
 
                 <category android:name="android.intent.category.DEFAULT" />
 
-                <data android:scheme="content" android:mimeType="application/octet-stream" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/x-vinyl" />
+                <data android:mimeType="application/octet-stream" />
             </intent-filter>
 
             <!-- Share filter -->

@@ -8,7 +8,9 @@ use std::sync::LazyLock;
 pub const PAGE: &str = "https://eduardo2506.github.io/VinylPC-Phone/lista/";
 pub const SCHEME: &str = "vinyl://lista/";
 pub const EXTENSION: &str = "vinyl";
-pub const LONGEST_LINK: usize = 1850;
+pub const PASTE: &str = "vinyl://lista/pegar";
+pub const LONGEST_LINK: usize = 8000;
+pub const ONE_MESSAGE: usize = 2000;
 const ID: usize = 11;
 const LONGEST_NAME: usize = 60;
 const COLUMNS: &str = "Type,Playlist name,Track name,Artist name,Album,Duration (ms),Video ID,Thumbnail\r\n";
@@ -23,6 +25,10 @@ pub struct Handed {
 
 pub fn is_song(id: &str) -> bool {
     id.len() == ID && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+pub fn asks_to_paste(text: &str) -> bool {
+    text.trim().trim_end_matches('/').eq_ignore_ascii_case(PASTE)
 }
 
 pub fn is_ours(text: &str) -> bool {
@@ -138,9 +144,12 @@ mod tests {
     #[test]
     fn long_lists_go_in_a_file_that_reads_back_the_same() {
         let songs: Vec<SongItem> = (0..150).map(|i| song(&format!("abcdefgh{i:03}"), &format!("Canción {i}, \"en vivo\""))).collect();
-        assert!(link(&"ñ".repeat(20), &songs).is_some());
+        assert!(link(&"ñ".repeat(20), &songs).unwrap().len() < ONE_MESSAGE);
         let more: Vec<SongItem> = songs.iter().chain(&songs).cloned().collect();
-        assert_eq!(link("Larga", &more), None);
+        assert_eq!(read(&link("Larga", &more).unwrap()).unwrap().ids.len(), 300);
+        let huge: Vec<SongItem> = more.iter().cycle().take(900).cloned().collect();
+        assert_eq!(link("Enorme", &huge), None);
+        assert!(asks_to_paste("vinyl://lista/pegar") && asks_to_paste("vinyl://lista/pegar/") && !asks_to_paste(SCHEME));
         for name in ["Larga, muy larga", "Tus me gusta", "Liked songs"] {
             let lists = csv::parse(&file(name, &more).unwrap(), "otro").unwrap();
             assert_eq!((lists.len(), lists[0].name.as_str(), lists[0].liked, lists[0].tracks.len()), (1, name, false, 300));

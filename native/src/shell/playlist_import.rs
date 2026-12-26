@@ -9,7 +9,7 @@ use crate::pages::{Covers, Opened};
 use crate::theme::{bold, font, ACCENT, ACCENT_INK, TEXT, TEXT_SECONDARY, TEXT_TERTIARY};
 use crate::ui::{col, div, icon, id, id_at, image, row, text, text_raw, El, Id, Ui};
 use crate::widgets::{bounce, hover, text_field, TextFieldOpts};
-use vinyl_core::import::{ImportList, ImportTrack};
+use vinyl_core::import::{handed, ImportList, ImportTrack};
 use std::collections::HashSet;
 
 const WIDTH: f32 = 440.0;
@@ -99,6 +99,7 @@ pub(crate) struct PlaylistImport {
     stage: Stage,
     look: Look,
     given: bool,
+    fresh: bool,
 }
 
 impl PlaylistImport {
@@ -131,6 +132,7 @@ impl PlaylistImport {
 
     fn ready(&mut self, lists: Vec<ImportList>) {
         self.look = Look::of(&lists);
+        self.fresh = true;
         self.stage = Stage::Ready(lists, HashSet::new());
     }
 }
@@ -207,7 +209,17 @@ pub(super) fn given(shell: &mut Shell, list: &str) {
     shell.sheet.close();
     shell.playlist_import.restart();
     shell.playlist_import.open = true;
-    if vinyl_core::import::handed::is_ours(list) {
+    if handed::asks_to_paste(list) {
+        match crate::system::paste_text().filter(|text| handed::is_ours(text) && !handed::asks_to_paste(text)) {
+            Some(text) => {
+                shell.playlist_import.link = text.trim().to_string();
+                read_link(shell);
+            }
+            None => shell.playlist_import.problem = Some("Copy the playlist's link and paste it here.".into()),
+        }
+        return;
+    }
+    if handed::is_ours(list) {
         shell.playlist_import.link = list.to_string();
         return read_link(shell);
     }
@@ -229,7 +241,7 @@ fn read_link(shell: &mut Shell) {
         return;
     }
     shell.playlist_import.problem = None;
-    shell.playlist_import.given = vinyl_core::import::handed::is_ours(&link);
+    shell.playlist_import.given = handed::is_ours(&link);
     shell.playlist_import.stage = Stage::Reading;
     shell.backend.import_link(link);
 }
@@ -448,6 +460,9 @@ pub(super) fn draw(shell: &mut Shell, ui: &mut Ui, scene: &mut Scene, text_syste
             shell.open(opened, None);
         }
     }
+    if std::mem::take(&mut shell.playlist_import.fresh) {
+        ui.scroll_to(id("pi-rows"), 0.0);
+    }
     if let Stage::Ready(lists, off) = &mut shell.playlist_import.stage {
         for i in (0..lists.len().min(SHOWN)).filter(|_| lists.len() > 1) {
             if ui.clicked(id_at("pi-pick", i)) && !off.remove(&i) {
@@ -457,7 +472,7 @@ pub(super) fn draw(shell: &mut Shell, ui: &mut Ui, scene: &mut Scene, text_syste
     }
 
     let field = if matches!(shell.playlist_import.stage, Stage::Ask) {
-        let opts = TextFieldOpts { placeholder: "Playlist link", max_len: 2400, height: BUTTON_H, radius: 16.0, clearable: true, icon: Some("link"), ..TextFieldOpts::default() };
+        let opts = TextFieldOpts { placeholder: "Playlist link", max_len: 9000, height: BUTTON_H, radius: 16.0, clearable: true, icon: Some("link"), ..TextFieldOpts::default() };
         let (field, _, entered) = text_field(ui, id("pi-link"), &mut shell.playlist_import.link, opts);
         if entered || ui.clicked(id("pi-read")) {
             read_link(shell);

@@ -27,6 +27,7 @@ pub struct InnerTube {
 
 const SESSION_ATTEMPTS: usize = 3;
 const SONGS_AT_ONCE: usize = 50;
+const CARDS: usize = 40;
 
 impl InnerTube {
     pub fn new() -> Arc<Self> {
@@ -410,7 +411,32 @@ impl InnerTube {
                 }
             }
         }
+        let absent: Vec<&String> = ids.iter().filter(|id| !found.contains_key(*id)).take(CARDS).collect();
+        for id in absent {
+            if let Some(song) = self.song_card(id).await {
+                found.insert(id.clone(), song);
+            }
+        }
         Ok(ids.iter().filter_map(|id| found.remove(id)).collect())
+    }
+
+    async fn song_card(&self, id: &str) -> Option<SongItem> {
+        let watch = format!("https://www.youtube.com/watch?v={id}");
+        let asked = self.http.get("https://www.youtube.com/oembed").query(&[("url", watch.as_str()), ("format", "json")]);
+        let card: Value = asked.timeout(Duration::from_secs(10)).send().await.ok()?.error_for_status().ok()?.json().await.ok()?;
+        let words = |key: &str| card.get(key).and_then(Value::as_str).map(str::trim).filter(|w| !w.is_empty());
+        let artist = words("author_name").unwrap_or_default();
+        Some(SongItem {
+            id: id.to_string(),
+            title: words("title")?.to_string(),
+            artists: vec![ArtistRef { name: artist.trim_end_matches(" - Topic").to_string(), id: None }],
+            album: None,
+            duration: None,
+            thumbnail: format!("https://i.ytimg.com/vi/{id}/hqdefault.jpg"),
+            explicit: false,
+            music_video_type: None,
+            source: None,
+        })
     }
 
     // turns a pasted youtube or youtube music url directly into the matching song, album, artist or playlist
@@ -2095,6 +2121,7 @@ mod tests {
         let songs = InnerTube::new().songs(&ids).await.unwrap();
         let back: Vec<&str> = songs.iter().map(|s| s.id.as_str()).collect();
         println!("pedidas {} recibidas {} otras {}", ids.len(), songs.len(), back.iter().filter(|id| !ids.iter().any(|i| i == *id)).count());
+        println!("faltan {:?}", ids.iter().filter(|i| !back.contains(&i.as_str())).collect::<Vec<_>>());
         println!("{:?}", songs.iter().take(3).map(|s| (&s.title, s.artist_names(), s.duration)).collect::<Vec<_>>());
         assert!(songs.len() * 10 >= ids.len() * 9);
     }
