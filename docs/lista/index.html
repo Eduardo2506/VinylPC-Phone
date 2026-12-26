@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Una lista de Vinyl</title>
+<meta name="description" content="Mira las canciones y guárdala en tu Vinyl.">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Te compartieron una lista de Vinyl">
+<meta property="og:description" content="Mira las canciones y guárdala en tu Vinyl.">
+<meta property="og:url" content="https://eduardo2506.github.io/VinylPC-Phone/lista/">
+<meta property="og:image" content="https://eduardo2506.github.io/VinylPC-Phone/vista.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0a0a0c">
+<link rel="icon" href="../icono.png">
+<style>
+  :root { color-scheme: dark; --ink: #f5f5f6; --soft: #a5a5ae; --line: #26262b; --card: #141417; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; min-height: 100vh; min-height: 100dvh; background: #0a0a0c; color: var(--ink); font: 16px/1.5 Inter, "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; overflow-x: hidden; }
+  main { max-width: 460px; margin: 0 auto; padding: 40px 24px 56px; }
+  .cover { position: relative; width: 208px; height: 208px; margin: 0 auto 26px; left: -24px; }
+  .cover .disc { position: absolute; inset: 6px -58px 6px auto; width: 196px; height: 196px; animation: spin 9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .art { position: relative; display: grid; width: 208px; height: 208px; border-radius: 22px; overflow: hidden; background: #1b1b1f; box-shadow: 0 12px 40px rgb(0 0 0 / .55); }
+  .art.four { grid-template: 1fr 1fr / 1fr 1fr; }
+  .art img { width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: cover; }
+  h1 { margin: 0; text-align: center; font-size: 32px; line-height: 1.12; letter-spacing: -0.035em; font-weight: 740; overflow-wrap: anywhere; text-wrap: balance; }
+  .count { margin: 8px 0 26px; text-align: center; color: var(--soft); font-size: 16px; }
+  .go { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 58px; padding: 0 22px; border: 0; border-radius: 20px; background: #fff; color: #0a0a0c; font: inherit; font-size: 17px; font-weight: 680; letter-spacing: -0.015em; text-decoration: none; cursor: pointer; transition: transform .15s ease, background-color .15s ease; }
+  .go:hover { background: #ececef; }
+  .go:active { transform: scale(.98); }
+  .less { display: flex; gap: 10px; margin-top: 10px; }
+  .less > * { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--ink); font: inherit; font-size: 15px; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; }
+  .less > *:hover { background: #1d1d21; }
+  .note { margin: 14px 4px 0; color: var(--soft); font-size: 14.5px; text-align: center; text-wrap: pretty; }
+  ol { margin: 34px 0 0; padding: 0; list-style: none; }
+  li { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 8px 0; border-top: 1px solid var(--line); }
+  li img { flex: none; width: 46px; height: 46px; border-radius: 10px; object-fit: cover; background: #1b1b1f; }
+  li div { min-width: 0; }
+  li b, li small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  li b { font-size: 15.5px; font-weight: 600; letter-spacing: -0.01em; }
+  li small { color: var(--soft); font-size: 14px; }
+  :focus-visible { outline: 3px solid #8ab4ff; outline-offset: 3px; }
+  @media (min-width: 720px) { main { padding-top: 64px; } }
+  @media (prefers-reduced-motion: reduce) { .disc { animation: none !important; } .go { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="cover">
+    <svg class="disc" viewBox="0 0 168 168" aria-hidden="true">
+      <circle cx="84" cy="84" r="84" fill="#fff"/>
+      <path d="M33 84a51 51 0 0 1 51-51M135 84a51 51 0 0 1-51 51" fill="none" stroke="#0a0a0c" stroke-width="19" stroke-linecap="round"/>
+      <circle cx="84" cy="84" r="22" fill="#0a0a0c"/>
+      <circle cx="84" cy="84" r="3" fill="#fff"/>
+    </svg>
+    <div class="art" id="art"></div>
+  </div>
+  <h1 id="name">Una lista de Vinyl</h1>
+  <p class="count" id="count"></p>
+  <a class="go" id="open" href="../">Abrir en Vinyl</a>
+  <div class="less">
+    <button type="button" id="copy">Copiar enlace</button>
+    <a id="get" href="../">Descargar Vinyl</a>
+  </div>
+  <p class="note" id="note" aria-live="polite">¿No tienes Vinyl? Descárgala gratis y vuelve a abrir este enlace.</p>
+  <ol id="songs"></ol>
+</main>
+<script>
+  const byId = id => document.getElementById(id);
+  const agent = navigator.userAgent;
+  const apple = /iPhone|iPad|iPod/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1);
+  const android = /Android/.test(agent);
+  const Home = "https://eduardo2506.github.io/VinylPC-Phone/";
+
+  function read() {
+    const found = /^#1\.([\w-]*)\.([\w-]+)\.(\d+)$/.exec(location.hash);
+    if (!found || Number(found[3]) * 11 !== found[2].length) return null;
+    try {
+      const bytes = Uint8Array.from(atob(found[1].replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+      const name = new TextDecoder("utf-8", { fatal: true }).decode(bytes).trim();
+      return { name: name || "Una lista de Vinyl", ids: found[2].match(/.{11}/g), packed: found[0].slice(1) };
+    } catch {
+      return null;
+    }
+  }
+
+  function picture(id) {
+    const image = new Image();
+    image.alt = "";
+    image.loading = "lazy";
+    image.src = `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
+    return image;
+  }
+
+  async function names(id, title, artist) {
+    const video = encodeURIComponent(`https://www.youtube.com/watch?v=${id}`);
+    try {
+      const answer = await fetch(`https://www.youtube.com/oembed?url=${video}&format=json`);
+      if (!answer.ok) return;
+      const song = await answer.json();
+      title.textContent = song.title;
+      artist.textContent = song.author_name.replace(/ - Topic$/, "");
+    } catch {}
+  }
+
+  function show(list) {
+    document.title = `${list.name} · Vinyl`;
+    byId("name").textContent = list.name;
+    byId("count").textContent = list.ids.length === 1 ? "1 canción" : `${list.ids.length} canciones`;
+    const all = [...new Set(list.ids)];
+    const covers = all.length < 4 ? all.slice(0, 1) : [0, 1, 2, 3].map(at => all[Math.floor(at * all.length / 4)]);
+    byId("art").classList.toggle("four", covers.length === 4);
+    byId("art").replaceChildren(...covers.map(picture));
+    const waiting = new IntersectionObserver(rows => {
+      for (const row of rows) {
+        if (!row.isIntersecting) continue;
+        waiting.unobserve(row.target);
+        names(row.target.dataset.id, ...row.target.querySelectorAll("b, small"));
+      }
+    }, { rootMargin: "400px" });
+    byId("songs").replaceChildren(...list.ids.map((id, at) => {
+      const [row, words, title, artist] = ["li", "div", "b", "small"].map(tag => document.createElement(tag));
+      row.dataset.id = id;
+      title.textContent = `Canción ${at + 1}`;
+      artist.textContent = "\u00a0";
+      words.append(title, artist);
+      row.append(picture(id), words);
+      waiting.observe(row);
+      return row;
+    }));
+    byId("open").hidden = apple;
+    byId("copy").hidden = false;
+    byId("open").href = android
+      ? `intent://lista/${list.packed}#Intent;scheme=vinyl;S.browser_fallback_url=${encodeURIComponent(Home)};end`
+      : `vinyl://lista/${list.packed}`;
+    if (apple) byId("note").textContent = "Por ahora Vinyl no está disponible para iPhone ni iPad. Abre este enlace en un Android o en una PC.";
+  }
+
+  function broken() {
+    byId("name").textContent = "Este enlace está incompleto";
+    byId("count").textContent = "Pide que te lo envíen otra vez y ábrelo entero.";
+    byId("open").hidden = true;
+    byId("copy").hidden = true;
+    byId("note").textContent = "";
+    byId("art").replaceChildren();
+    byId("songs").replaceChildren();
+  }
+
+  function start() {
+    const list = read();
+    if (list) show(list);
+    else broken();
+  }
+
+  byId("open").addEventListener("click", () => {
+    setTimeout(() => { byId("note").textContent = "¿No se abrió? Instala Vinyl o actualízala a la última versión y vuelve a intentarlo."; }, 1500);
+  });
+  byId("copy").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(location.href);
+      byId("note").textContent = "Enlace copiado. En Vinyl para PC también puedes pegarlo en «Importar lista».";
+    } catch {
+      byId("note").textContent = "No se pudo copiar. Copia la dirección de arriba, en tu navegador.";
+    }
+  });
+  addEventListener("hashchange", start);
+  start();
+</script>
+</body>
+</html>
