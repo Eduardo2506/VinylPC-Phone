@@ -150,22 +150,38 @@
     byId("songs").replaceChildren();
   }
 
+  const long = () => !android && byId("open").href.length > 1900;
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(location.href);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   function start() {
     const list = read();
     if (list) show(list);
     else broken();
   }
 
-  byId("open").addEventListener("click", () => {
+  byId("open").addEventListener("click", async event => {
+    if (long()) {
+      event.preventDefault();
+      if (!await copy()) {
+        byId("note").textContent = "Copia la dirección de arriba y pégala en Vinyl, en «Importar lista».";
+        return;
+      }
+      location.href = "vinyl://lista/pegar";
+    }
     setTimeout(() => { byId("note").textContent = "¿No se abrió? Instala Vinyl o actualízala a la última versión y vuelve a intentarlo."; }, 1500);
   });
   byId("copy").addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(location.href);
-      byId("note").textContent = "Enlace copiado. En Vinyl para PC también puedes pegarlo en «Importar lista».";
-    } catch {
-      byId("note").textContent = "No se pudo copiar. Copia la dirección de arriba, en tu navegador.";
-    }
+    byId("note").textContent = await copy()
+      ? "Enlace copiado. En Vinyl para PC también puedes pegarlo en «Importar lista»."
+      : "No se pudo copiar. Copia la dirección de arriba, en tu navegador.";
   });
   addEventListener("hashchange", start);
   start();
