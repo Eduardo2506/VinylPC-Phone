@@ -144,4 +144,8 @@
     <string name="handed_list_cut">That Vinyl link is incomplete. Ask for it again and open it whole.</string>
     <string name="handed_list_offline">Couldn\'t load the songs in this list. Check your connection and try again.</string>
     <string name="handed_list_likes">Shared liked songs</string>
+    <string name="handed_list_over">Someone shared this playlist with you</string>
+    <string name="handed_list_save">Save to my library</string>
+    <string name="handed_list_later">Not now</string>
+    <string name="handed_list_count">%1$d playlists</string>
 </resources>

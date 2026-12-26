@@ -5,6 +5,7 @@ import java.util.Base64
 data class Handed(val name: String, val ids: List<String>)
 
 object HandedLink {
+    const val Label = "Vinyl"
     private const val Page = "https://eduardo2506.github.io/VinylPC-Phone/lista/"
     private const val LongestLink = 1850
     private const val LongestName = 60

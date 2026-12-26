@@ -8,14 +8,20 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -34,19 +40,28 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.InnerTubeCookieKey
+import com.mochyy.mochymusic.importer.HandedLink
+import com.mochyy.mochymusic.importer.ImportedTrack
 import com.mochyy.mochymusic.importer.LinkSource
 import com.mochyy.mochymusic.importer.ParsedImport
 import com.mochyy.mochymusic.ui.component.AppSwitch
 import com.mochyy.mochymusic.ui.component.DefaultDialog
+import com.mochyy.mochymusic.ui.component.PlaylistThumbnail
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+import com.mochyy.mochymusic.utils.joinByBullet
+import com.mochyy.mochymusic.utils.makeTimeString
 import com.mochyy.mochymusic.utils.rememberPreference
 import com.mochyy.mochymusic.viewmodels.ImportSyncViewModel
 import com.mochyy.mochymusic.viewmodels.PendingImport
@@ -139,6 +154,7 @@ fun LinkInputDialog(
 fun PendingImportHost(
     viewModel: ImportSyncViewModel,
     navController: NavController,
+    given: Boolean = false,
 ) {
     val pending by viewModel.pending.collectAsState()
     val context = LocalContext.current
@@ -178,6 +194,7 @@ fun PendingImportHost(
                 parsed = state.parsed,
                 sourceLabel = state.sourceLabel,
                 signedIn = signedIn,
+                given = given || state.sourceLabel == HandedLink.Label,
                 onDismiss = viewModel::dismissPending,
                 onImport = { mirror ->
                     if (!viewModel.startImport(state.parsed, mirror)) {
@@ -191,64 +208,137 @@ fun PendingImportHost(
     }
 }
 
+private data class ReviewedList(val name: String, val tracks: List<ImportedTrack>, val cover: String?) {
+    val covers: List<String> by lazy {
+        val own = tracks.asSequence().mapNotNull { it.thumbnailUrl?.takeIf(String::isNotBlank) }.distinct().take(4).toList()
+        when {
+            cover != null -> listOf(cover)
+            own.size == 4 -> own
+            else -> own.take(1)
+        }
+    }
+}
+
+@Composable
+private fun ReviewCover(covers: List<String>, size: Dp, corner: Dp) {
+    PlaylistThumbnail(
+        thumbnails = covers,
+        size = size,
+        placeHolder = {
+            Icon(
+                painter = painterResource(R.drawable.queue_music),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(size / 3),
+            )
+        },
+        shape = RoundedCornerShape(corner),
+    )
+}
+
+@Composable
+private fun ReviewRow(covers: List<String>, title: String, detail: String, end: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+    ) {
+        ReviewCover(covers, 46.dp, 10.dp)
+        Spacer(Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (detail.isNotBlank()) {
+                Text(
+                    detail,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (end.isNotEmpty()) {
+            Spacer(Modifier.width(12.dp))
+            Text(end, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+private fun lengthOf(tracks: List<ImportedTrack>): String? {
+    val minutes = tracks.sumOf { it.durationMs ?: 0L } / 60_000
+    return when {
+        minutes <= 0 -> null
+        minutes < 60 -> "$minutes min"
+        minutes % 60 == 0L -> "${minutes / 60} h"
+        else -> "${minutes / 60} h ${minutes % 60} min"
+    }
+}
+
 @Composable
 private fun ImportReviewDialog(
     parsed: ParsedImport,
     sourceLabel: String,
     signedIn: Boolean,
+    given: Boolean,
     onDismiss: () -> Unit,
     onImport: (mirrorToYouTube: Boolean) -> Unit,
 ) {
-    var mirror by rememberSaveable { mutableStateOf(signedIn) }
-    val names = parsed.playlists.keys.toList()
+    var mirror by rememberSaveable { mutableStateOf(signedIn && !given) }
+    val likedName = stringResource(R.string.liked)
+    val lists = remember(parsed, likedName) {
+        buildList {
+            if (parsed.likedSongs.isNotEmpty()) add(ReviewedList(likedName, parsed.likedSongs, null))
+            parsed.playlists.forEach { (name, tracks) -> add(ReviewedList(name, tracks, parsed.playlistCovers[name]?.takeIf(String::isNotBlank))) }
+        }
+    }
+    val only = lists.singleOrNull()
+    val everything = remember(lists) { lists.flatMap { it.tracks } }
 
     DefaultDialog(
         onDismiss = onDismiss,
+        modifier = Modifier.widthIn(max = 520.dp),
         horizontalAlignment = Alignment.Start,
-        title = {
-            Text(
-                text =
-                    names.singleOrNull()?.takeIf { parsed.likedSongs.isEmpty() }
-                        ?: stringResource(R.string.import_component_from_source, sourceLabel),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
         buttons = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.yt_sync_cancel)) }
-            TextButton(onClick = { onImport(mirror && signedIn) }) { Text(stringResource(R.string.import_sync_import_title)) }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.handed_list_later)) }
+            Spacer(Modifier.width(8.dp))
+            Button(onClick = { onImport(mirror && signedIn) }) { Text(stringResource(R.string.handed_list_save)) }
         },
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (parsed.likedSongs.isNotEmpty()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ReviewCover(only?.covers ?: ReviewedList("", everything, null).covers, 104.dp, 18.dp)
+            Spacer(Modifier.width(18.dp))
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    stringResource(R.string.import_component_liked_songs_count, parsed.likedSongs.size),
-                    style = MaterialTheme.typography.bodyLarge,
+                    text = if (given) stringResource(R.string.handed_list_over) else stringResource(R.string.import_component_from_source, sourceLabel),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = only?.name ?: stringResource(R.string.handed_list_count, lists.size),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = joinByBullet(pluralStringResource(R.plurals.n_song, everything.size, everything.size), lengthOf(everything)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (names.isNotEmpty()) {
-                val songCount = parsed.playlists.values.sumOf { it.size }
-                Text(
-                    text =
-                        if (names.size == 1) {
-                            stringResource(R.string.import_component_playlists_summary_single, songCount)
-                        } else {
-                            stringResource(R.string.import_component_playlists_summary_multiple, names.size, songCount)
-                        },
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-                if (names.size > 1) {
-                    Text(
-                        text =
-                            names.take(6).joinToString(", ") +
-                                if (names.size > 6) stringResource(R.string.import_component_and_more, names.size - 6) else "",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 4,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+        }
+        Spacer(Modifier.height(14.dp))
+        LazyColumn(modifier = Modifier.weight(1f, fill = false).heightIn(max = 340.dp)) {
+            if (only != null) {
+                items(only.tracks) { track ->
+                    ReviewRow(listOfNotNull(track.thumbnailUrl?.takeIf(String::isNotBlank)), track.title, track.artist, makeTimeString(track.durationMs))
+                }
+            } else {
+                items(lists) { list ->
+                    ReviewRow(list.covers, list.name, pluralStringResource(R.plurals.n_song, list.tracks.size, list.tracks.size), "")
                 }
             }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val needsSearch =
                 parsed.likedSongs.any { it.videoId == null } || parsed.playlists.values.any { list -> list.any { it.videoId == null } }
             if (needsSearch) {

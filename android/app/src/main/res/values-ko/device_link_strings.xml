@@ -135,4 +135,8 @@
     <string name="handed_list_cut">이 Vinyl 링크는 완전하지 않아요. 다시 받아서 전체를 여세요.</string>
     <string name="handed_list_offline">이 목록의 곡을 불러오지 못했어요. 연결을 확인하고 다시 시도하세요.</string>
     <string name="handed_list_likes">공유한 좋아요 곡</string>
+    <string name="handed_list_over">누군가 이 플레이리스트를 공유했어요</string>
+    <string name="handed_list_save">보관함에 저장</string>
+    <string name="handed_list_later">나중에</string>
+    <string name="handed_list_count">플레이리스트 %1$d개</string>
 </resources>

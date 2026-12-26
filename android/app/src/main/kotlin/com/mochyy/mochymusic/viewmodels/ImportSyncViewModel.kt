@@ -74,7 +74,7 @@ class ImportSyncViewModel @Inject constructor(
     private var loadJob: Job? = null
 
     fun loadLink(link: String) {
-        val source = if (HandedLink.isOurs(link)) "Vinyl" else LinkImporter.detect(link)?.label ?: context.getString(R.string.sweep_ui1_link_source)
+        val source = if (HandedLink.isOurs(link)) HandedLink.Label else LinkImporter.detect(link)?.label ?: context.getString(R.string.sweep_ui1_link_source)
         loadJob?.cancel()
         _pending.value = PendingImport.Loading(context.getString(R.string.sweep_ui1_reading_source_playlist, source))
         loadJob = viewModelScope.launch(Dispatchers.IO) {

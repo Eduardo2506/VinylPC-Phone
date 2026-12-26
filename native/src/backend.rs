@@ -260,7 +260,7 @@ pub enum ImportNews {
     Fetching { run: u64, done: usize, total: usize },
     Refused { run: u64, message: String },
     Progress { run: u64, done: usize, total: usize, found: usize },
-    Finished { run: u64, made: usize, found: usize, missing: Vec<String>, rest: Vec<ImportList>, trouble: Option<String> },
+    Finished { run: u64, made: usize, found: usize, missing: Vec<String>, rest: Vec<ImportList>, trouble: Option<String>, saved: Option<String> },
 }
 
 // a playlist cover chosen in its sheet, one of the drawn styles by its key, or a picture on disk still to be cropped
@@ -2467,6 +2467,7 @@ async fn run_import(links: &Links, library: &Library, lists: Vec<ImportList>, ru
     let (mut made, mut found) = (0, 0);
     let mut rest = Vec::new();
     let mut trouble = None;
+    let mut last = None;
     let held = library.waiting_ids().await;
     for mut list in lists {
         if trouble.is_some() {
@@ -2498,6 +2499,7 @@ async fn run_import(links: &Links, library: &Library, lists: Vec<ImportList>, ru
             Ok(()) => {
                 made += 1;
                 found += count;
+                last = if list.liked { Some(LOCAL_LIKED_ID.to_string()) } else { list.saved_as };
             }
             Err(message) => {
                 trouble = Some(message);
@@ -2505,7 +2507,7 @@ async fn run_import(links: &Links, library: &Library, lists: Vec<ImportList>, ru
             }
         }
     }
-    ImportNews::Finished { run, made, found, missing: Vec::new(), rest, trouble }
+    ImportNews::Finished { run, made, found, missing: Vec::new(), rest, trouble, saved: last }
 }
 
 const PHOTO_LIMIT: usize = 8 * 1024 * 1024;

@@ -136,4 +136,8 @@
     <string name="handed_list_cut">Ese enlace de Vinyl está incompleto. Pídelo otra vez y ábrelo entero.</string>
     <string name="handed_list_offline">No se pudieron cargar las canciones de esta lista. Revisa tu conexión e inténtalo de nuevo.</string>
     <string name="handed_list_likes">Me gusta compartidos</string>
+    <string name="handed_list_over">Te compartieron esta lista</string>
+    <string name="handed_list_save">Guardar en mi biblioteca</string>
+    <string name="handed_list_later">Ahora no</string>
+    <string name="handed_list_count">%1$d listas</string>
 </resources>

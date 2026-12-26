@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
+import com.mochyy.mochymusic.importer.HandedLink
 import com.mochyy.mochymusic.viewmodels.ImportSyncViewModel
 
 sealed interface GivenList {
@@ -22,10 +23,10 @@ fun GivenListOpener(
     LaunchedEffect(given) {
         when (given) {
             is GivenList.Link -> viewModel.loadLink(given.text)
-            is GivenList.File -> viewModel.loadFile(given.uri, "Vinyl")
+            is GivenList.File -> viewModel.loadFile(given.uri, HandedLink.Label)
             null -> return@LaunchedEffect
         }
         onTaken()
     }
-    PendingImportHost(viewModel = viewModel, navController = navController)
+    PendingImportHost(viewModel = viewModel, navController = navController, given = true)
 }
