@@ -383,6 +383,13 @@ fun AutoPlaylistScreen(
                     onDismiss = { menuState.dismiss() },
                     onSearch = { isSearching = true },
                     autoDownloadId = if (isLiked) com.mochyy.mochymusic.playback.AutoDownloads.LikedId else null,
+                    onShare = if (isLiked && com.mochyy.mochymusic.importer.HandedList.canShare(current)) {
+                        {
+                            coroutineScope.launch {
+                                com.mochyy.mochymusic.importer.HandedList.share(context, context.getString(R.string.handed_list_likes), current)
+                            }
+                        }
+                    } else null,
                 )
             }
         },

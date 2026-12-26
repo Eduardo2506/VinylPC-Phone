@@ -195,9 +195,11 @@ pub fn run() {
     #[cfg(target_os = "ios")]
     ios::prepare();
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    let given = given_list(&args);
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     let instance = {
         let wait_for_release = args.iter().any(|a| a == "--wait-instance");
-        match instance::acquire(&vinyl_core::profiles::base_dir(), wait_for_release) {
+        match instance::acquire(&vinyl_core::profiles::base_dir(), wait_for_release, given.as_deref()) {
             instance::Outcome::Primary(guard) => Some(guard),
             instance::Outcome::Secondary => return,
         }
@@ -210,7 +212,22 @@ pub fn run() {
         gpu_prefs,
         #[cfg(not(any(target_os = "android", target_os = "ios")))]
         instance,
+        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+        given,
     );
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+fn given_list(args: &[String]) -> Option<String> {
+    use vinyl_core::import::handed::{EXTENSION, SCHEME};
+    args.iter().skip(1).find_map(|arg| {
+        if arg.get(..SCHEME.len()).is_some_and(|start| start.eq_ignore_ascii_case(SCHEME)) {
+            return Some(arg.clone());
+        }
+        let path = std::path::Path::new(arg);
+        let ours = path.extension().is_some_and(|e| e.eq_ignore_ascii_case(EXTENSION)) && path.is_file();
+        ours.then(|| std::path::absolute(path).map_or_else(|_| arg.clone(), |p| p.display().to_string()))
+    })
 }
 
 // android hands over its activity, which the event loop has to be built around, and a private folder for the library and caches
@@ -231,6 +248,7 @@ fn run_window(
     event_loop: Result<EventLoop<()>, winit::error::EventLoopError>,
     gpu_prefs: gfx::GpuPrefs,
     #[cfg(not(any(target_os = "android", target_os = "ios")))] mut instance: Option<instance::Guard>,
+    #[cfg(not(any(target_os = "android", target_os = "ios")))] given: Option<String>,
 ) {
     let event_loop = match event_loop {
         Ok(l) => l,
@@ -243,12 +261,18 @@ fn run_window(
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     let pending_raise: Arc<Mutex<Option<Option<String>>>> = Arc::new(Mutex::new(None));
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    let pending_list = Arc::new(Mutex::new(given));
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     if let Some(guard) = instance.as_mut() {
         let slot = pending_raise.clone();
+        let lists = pending_list.clone();
         let wake_proxy = proxy.clone();
-        guard.listen(move |token| {
+        guard.listen(move |nudge| {
+            if let Some(mut pending) = nudge.given.is_some().then(|| lists.lock().ok()).flatten() {
+                *pending = nudge.given;
+            }
             if let Ok(mut pending) = slot.lock() {
-                *pending = Some(token);
+                *pending = Some(nudge.activation);
             }
             if let Ok(p) = wake_proxy.lock() {
                 let _ = p.send_event(());
@@ -261,6 +285,8 @@ fn run_window(
         gpu_prefs,
         #[cfg(not(any(target_os = "android", target_os = "ios")))]
         pending_raise,
+        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+        pending_list,
     };
     if let Err(e) = event_loop.run_app(&mut app) {
         diag::log(&format!("The window closed unexpectedly ({e})."));
@@ -276,6 +302,8 @@ struct App {
     // set by the single-instance listener when a second launch asks to bring this window forward
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     pending_raise: Arc<Mutex<Option<Option<String>>>>,
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    pending_list: Arc<Mutex<Option<String>>>,
 }
 
 struct Running {
@@ -707,6 +735,13 @@ impl App {
         #[cfg(not(any(target_os = "android", target_os = "ios")))]
         if let Some(token) = self.pending_raise.lock().ok().and_then(|mut p| p.take()) {
             r.raise_window(event_loop, token);
+        }
+        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+        if r.shell.ready_for_list() {
+            if let Some(list) = self.pending_list.lock().ok().and_then(|mut p| p.take()) {
+                r.shell.open_list(&list);
+                r.dirty = true;
+            }
         }
         #[cfg(any(target_os = "linux", windows))]
         if let Some(token) = r.tray.pending_show.take() {

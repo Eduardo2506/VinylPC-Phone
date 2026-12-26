@@ -43,6 +43,7 @@ import com.mochyy.mochymusic.LocalDatabase
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.db.entities.Playlist
 import com.mochyy.mochymusic.db.entities.PlaylistSong
+import com.mochyy.mochymusic.importer.HandedList
 import com.mochyy.mochymusic.playback.AutoDownloads
 import com.mochyy.mochymusic.ui.component.AppSwitch
 import com.mochyy.mochymusic.ui.component.Material3MenuGroup
@@ -104,6 +105,7 @@ fun LocalPlaylistMenu(
         title = playlist.playlist.name,
         cover = playlist.playlist.thumbnailUrl ?: songs.firstOrNull()?.song?.song?.thumbnailUrl,
     )
+    val sharing = rememberSharingScope()
     var showAddToPlaylist by remember { mutableStateOf(false) }
     val topSong = remember(songs) {
         songs.minWithOrNull(compareBy({ it.map.position }, { it.map.id }))?.song
@@ -393,6 +395,12 @@ fun LocalPlaylistMenu(
                             )
                         },
                         onClick = {
+                            val given = songs.sortedWith(compareBy({ it.map.position }, { it.map.id })).map { it.song }
+                            if (HandedList.canShare(given)) {
+                                sharing.launch { HandedList.share(context, playlist.playlist.name, given) }
+                                onDismiss()
+                                return@Material3MenuItemData
+                            }
                             val shareText = shareUrl ?: songs.joinToString("\n") { item ->
                                 val artists = item.song.artists.joinToString(", ") { it.name }
                                 if (artists.isNotBlank()) "${item.song.song.title} - $artists" else item.song.song.title
@@ -453,7 +461,8 @@ fun AutoPlaylistMenu(
     onSearch: (() -> Unit)? = null,
     // the list whose new songs can download by themselves (liked songs), or none
     autoDownloadId: String? = null,
-) = QueueAndDownloadCards(downloadState, onQueue, onDownload, onDismiss, onSearch, autoDownloadId)
+    onShare: (() -> Unit)? = null,
+) = QueueAndDownloadCards(downloadState, onQueue, onDownload, onDismiss, onSearch, autoDownloadId, onShare)
 
 @Composable
 fun TopPlaylistMenu(
@@ -480,6 +489,7 @@ private fun QueueAndDownloadCards(
     onDismiss: () -> Unit,
     onSearch: (() -> Unit)? = null,
     autoDownloadId: String? = null,
+    onShare: (() -> Unit)? = null,
 ) {
     val bottom = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
     if (onSearch != null) {
@@ -493,7 +503,7 @@ private fun QueueAndDownloadCards(
         Spacer(Modifier.height(16.dp))
     }
     SheetActionCardRow(
-        modifier = Modifier.padding(bottom = if (autoDownloadId != null) 10.dp else bottom),
+        modifier = Modifier.padding(bottom = if (autoDownloadId != null || onShare != null) 10.dp else bottom),
     ) {
         SheetActionCard(
             icon = R.drawable.queue_music,
@@ -517,6 +527,22 @@ private fun QueueAndDownloadCards(
             },
             modifier = Modifier.weight(1f),
         )
+    }
+    if (onShare != null) {
+        Material3MenuGroup(
+            items = listOf(
+                Material3MenuItemData(
+                    title = { Text(stringResource(R.string.share)) },
+                    description = { Text(stringResource(R.string.share_playlist_desc)) },
+                    icon = { Icon(painter = painterResource(R.drawable.share), contentDescription = null) },
+                    onClick = {
+                        onShare()
+                        onDismiss()
+                    },
+                ),
+            ),
+        )
+        Spacer(Modifier.height(if (autoDownloadId != null) 10.dp else bottom))
     }
     if (autoDownloadId != null) {
         AutoDownloadRow(autoDownloadId)

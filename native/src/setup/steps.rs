@@ -20,6 +20,8 @@ const LINK: &str = "Vinyl.lnk";
 const SHELF: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall";
 const FIRST_KEY: &str = "{7A0B6B2E-3C1D-4E57-9C0A-5D2F8E41B7C3}_is1";
 const HOME: &str = "https://github.com/Eduardo2506/VinylPC-Phone";
+const CLASSES: &str = "Software\\Classes";
+const LIST_KIND: &str = "Vinyl.Lista";
 const LEAVING: &str = "vinyl-adios-";
 const QUIET: u32 = 0x0800_0000;
 const NAMED: PROPERTYKEY = PROPERTYKEY { fmtid: GUID::from_u128(0x9F4C2855_9F79_4B39_A8D0_E1D42DE1D5F3), pid: 5 };
@@ -30,6 +32,7 @@ pub struct Places {
     pub programs: PathBuf,
     pub desktop: PathBuf,
     pub shelf: String,
+    pub classes: String,
     pub data: PathBuf,
     pub scraps: PathBuf,
 }
@@ -52,6 +55,7 @@ impl Places {
             programs: known(&FOLDERID_Programs)?,
             desktop: known(&FOLDERID_Desktop)?,
             shelf: SHELF.into(),
+            classes: CLASSES.into(),
             data: vinyl_core::profiles::base_dir(),
             scraps: local.join("vinyl"),
         })
@@ -63,6 +67,7 @@ impl Places {
             programs: root.join("inicio"),
             desktop: root.join("escritorio"),
             shelf: shelf.into(),
+            classes: format!("{shelf}\\Clases"),
             data: root.join("datos").join("Vinyl"),
             scraps: root.join("local").join("vinyl"),
         }
@@ -137,6 +142,40 @@ fn list(places: &Places) -> Result<(), String> {
     Ok(())
 }
 
+fn opener(places: &Places) -> String {
+    format!("\"{}\" \"%1\"", places.exe().display())
+}
+
+fn answers(places: &Places) -> bool {
+    let ours = opener(places);
+    let at = |kind: &str| words(&format!("{}\\{kind}\\shell\\open\\command", places.classes), "").is_some_and(|c| c == ours);
+    at("vinyl") && at(LIST_KIND) && words(&format!("{}\\.vinyl", places.classes), "").is_some_and(|k| k == LIST_KIND)
+}
+
+fn answer_links(places: &Places) -> Result<(), String> {
+    let make = |path: &str| Key::make(&format!("{}\\{path}", places.classes));
+    let icon = format!("\"{}\",0", places.exe().display());
+    let link = make("vinyl")?;
+    link.words("", "URL:Vinyl");
+    link.words("URL Protocol", "");
+    make(LIST_KIND)?.words("", "Vinyl");
+    for kind in ["vinyl", LIST_KIND] {
+        make(&format!("{kind}\\DefaultIcon"))?.words("", &icon);
+        make(&format!("{kind}\\shell\\open\\command"))?.words("", &opener(places));
+    }
+    make(".vinyl")?.words("", LIST_KIND);
+    Ok(())
+}
+
+fn stop_answering(places: &Places) {
+    if !answers(places) {
+        return;
+    }
+    for kind in ["vinyl", LIST_KIND, ".vinyl"] {
+        let _ = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(format!("{}\\{kind}", places.classes))) };
+    }
+}
+
 fn drop_first_installer(places: &Places) {
     let _ = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(places.first_key())) };
     for name in ["unins000.exe", "unins000.dat", "unins000.msg"] {
@@ -151,6 +190,9 @@ pub fn keep_listed() {
     let listed = words(&places.key(), "DisplayVersion");
     if here && (first || listed.is_some_and(|v| v != VERSION)) && list(&places).is_ok() && first {
         drop_first_installer(&places);
+    }
+    if here && !answers(&places) && answer_links(&places).is_ok() {
+        refresh();
     }
 }
 
@@ -259,6 +301,7 @@ pub fn install(places: &Places, source: &Path, desktop: bool, step: impl Fn(f32)
     }
     step(0.85);
     list(places)?;
+    answer_links(places)?;
     drop_first_installer(places);
     refresh();
     step(1.0);
@@ -278,6 +321,7 @@ pub fn remove(places: &Places, erase: bool, step: impl Fn(f32)) -> Result<(), St
         let _ = gone(&folder.join(LINK));
     }
     let _ = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(places.key())) };
+    stop_answering(places);
     drop_first_installer(places);
     let _ = std::fs::remove_dir(&places.folder);
     refresh();
@@ -351,6 +395,9 @@ mod tests {
         assert!(places.has_desktop_link() && places.programs.join(LINK).exists());
         assert!(words(&places.key(), "UninstallString").unwrap().ends_with("Vinyl.exe\" --uninstall"));
 
+        assert!(answers(&places));
+        assert!(words(&format!("{}\\vinyl", places.classes), "URL Protocol").is_some());
+
         Key::make(&places.first_key()).unwrap().words("DisplayName", "Vinyl");
         std::fs::write(places.folder.join("unins000.exe"), b"x").unwrap();
         std::fs::write(&source, b"dos").unwrap();
@@ -363,6 +410,7 @@ mod tests {
         assert!(!places.folder.exists() && !places.programs.join(LINK).exists());
         assert!(places.present().is_none() && words(&places.key(), "DisplayName").is_none());
         assert!(places.data.join("Library.json").exists());
+        assert!(!answers(&places) && words(&format!("{}\\vinyl", places.classes), "").is_none());
 
         install(&places, &source, true, |_| {}).unwrap();
         std::fs::write(places.folder.join("mia.txt"), b"x").unwrap();

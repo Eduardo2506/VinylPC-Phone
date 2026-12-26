@@ -1314,6 +1314,14 @@ impl Shell {
         playlist_import::snapshot(self, link, run);
     }
 
+    pub fn ready_for_list(&self) -> bool {
+        !self.onboarding.open && !self.playlist_import.busy()
+    }
+
+    pub fn open_list(&mut self, list: &str) {
+        playlist_import::given(self, list);
+    }
+
     pub fn import_busy(&self) -> bool {
         self.playlist_import.busy()
     }

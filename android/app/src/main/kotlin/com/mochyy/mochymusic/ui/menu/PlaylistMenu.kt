@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.media3.exoplayer.offline.Download
 import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.LocalDatabase
+import com.mochyy.mochymusic.importer.HandedList
 import com.mochyy.mochymusic.LocalDownloadUtil
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
@@ -118,6 +119,7 @@ fun PlaylistMenu(
     val mochyUrl = currentPlaylist.playlist.remoteId?.let { com.mochyy.mochymusic.social.SharedPlaylists.webUrl(it) }
     val ytUrl = remember(currentPlaylist.playlist.browseId, imported) { youtubePlaylistUrl(currentPlaylist.playlist.browseId, imported) }
     val externalUrl = remember(imported) { externalPlaylistUrl(imported) }
+    val sharing = rememberSharingScope()
     val effectiveShareLink = mochyUrl ?: ytUrl ?: externalUrl ?: currentPlaylist.playlist.shareLink
     val profileShare = if (autoPlaylist != true && downloadPlaylist != true) {
         com.mochyy.mochymusic.ui.screens.social.rememberLocalPlaylistProfileShare(
@@ -565,7 +567,9 @@ fun PlaylistMenu(
                             )
                         )
                     }
-                    effectiveShareLink?.let { shareLink ->
+                    val given = if (downloadPlaylist == true) emptyList() else songs
+                    val canGive = HandedList.canShare(given)
+                    (effectiveShareLink ?: "".takeIf { canGive })?.let { shareLink ->
                         add(
                             Material3MenuItemData(
                                 title = { Text(text = stringResource(R.string.share)) },
@@ -577,6 +581,12 @@ fun PlaylistMenu(
                                     )
                                 },
                                 onClick = {
+                                    if (canGive) {
+                                        val name = if (autoPlaylist == true) context.getString(R.string.handed_list_likes) else currentPlaylist.playlist.name
+                                        sharing.launch { HandedList.share(context, name, given) }
+                                        onDismiss()
+                                        return@Material3MenuItemData
+                                    }
                                     val intent = Intent().apply {
                                         action = Intent.ACTION_SEND
                                         type = "text/plain"

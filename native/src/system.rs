@@ -45,6 +45,16 @@ pub(crate) fn copy_text(text: String) -> bool {
     arboard::Clipboard::new().and_then(|mut c| c.set_text(text)).is_ok()
 }
 
+pub(crate) fn show_file(path: &std::path::Path) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let _ = std::process::Command::new("explorer").raw_arg(format!("/select,\"{}\"", path.display())).spawn();
+    }
+    #[cfg(not(windows))]
+    let _ = path;
+}
+
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub(crate) fn paste_text() -> Option<String> {
     arboard::Clipboard::new().and_then(|mut c| c.get_text()).ok()

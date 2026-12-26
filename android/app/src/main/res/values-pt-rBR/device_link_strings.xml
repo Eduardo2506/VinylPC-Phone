@@ -134,4 +134,10 @@
     <string name="cast_screen">Tela do Vinyl na TV</string>
     <string name="cast_screen_on">Disco, capa e letra. Toque para enviar só a música</string>
     <string name="cast_screen_off">Só a música. Toque para mostrar disco, capa e letra</string>
+    <string name="handed_list_words">Escute minha lista “%1$s” no Vinyl: %2$s</string>
+    <string name="handed_list_only_here">As músicas desta lista só existem neste celular, então não dá para compartilhar.</string>
+    <string name="handed_list_file_failed">Não foi possível criar o arquivo da lista. Tente de novo em instantes.</string>
+    <string name="handed_list_cut">Esse link do Vinyl está incompleto. Peça de novo e abra inteiro.</string>
+    <string name="handed_list_offline">Não foi possível carregar as músicas desta lista. Verifique sua conexão e tente de novo.</string>
+    <string name="handed_list_likes">Curtidas compartilhadas</string>
 </resources>

@@ -7,6 +7,9 @@
         name="song_share"
         path="song_share/" />
     <cache-path
+        name="list_share"
+        path="list_share/" />
+    <cache-path
         name="images"
         path="images/" />
     <cache-path

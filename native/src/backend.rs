@@ -386,6 +386,7 @@ enum Request {
     ModuleAdd(String),
     ImportLink(String),
     ImportFile,
+    ImportPaths(Vec<PathBuf>),
     ImportWatch { run: u64, folder: PathBuf },
     ImportSpotify(u64),
     ImportAccount { name: String, photo: Option<String> },
@@ -1686,13 +1687,17 @@ impl Backend {
                                     Err(message) => Some(Reply::Toast(message)),
                                 },
                                 Request::ImportLink(link) => Some(Reply::Import(ImportNews::Read(import::links::fetch(&innertube, &link).await.map(|list| vec![list])))),
-                                Request::ImportFile => match crate::system::pick_files("Choose a playlist file", "Playlists", &["csv", "zip", "txt"]).await {
+                                Request::ImportFile => match crate::system::pick_files("Choose a playlist file", "Playlists", &["vinyl", "csv", "zip", "txt"]).await {
                                     paths if !paths.is_empty() => {
                                         let read = tokio::task::spawn_blocking(move || import::files::read(&paths)).await;
                                         Some(Reply::Import(ImportNews::Read(read.unwrap_or_else(|_| Err(UNREADABLE_FILE.into())))))
                                     }
                                     _ => Some(Reply::Import(ImportNews::NothingPicked)),
                                 },
+                                Request::ImportPaths(paths) => {
+                                    let read = tokio::task::spawn_blocking(move || import::files::read(&paths)).await;
+                                    Some(Reply::Import(ImportNews::Read(read.unwrap_or_else(|_| Err(UNREADABLE_FILE.into())))))
+                                }
                                 Request::ImportWatch { run, folder } => {
                                     let stopped = || import_now.load(std::sync::atomic::Ordering::SeqCst) != run;
                                     let lists = import::watch::wait_for_export(&folder, stopped).await;
@@ -1995,6 +2000,10 @@ impl Backend {
 
     pub fn import_file(&self) {
         let _ = self.requests.send(Request::ImportFile);
+    }
+
+    pub fn import_paths(&self, paths: Vec<PathBuf>) {
+        let _ = self.requests.send(Request::ImportPaths(paths));
     }
 
     pub fn import_watch(&self, folder: PathBuf) -> u64 {

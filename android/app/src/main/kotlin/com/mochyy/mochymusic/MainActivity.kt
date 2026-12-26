@@ -304,6 +304,7 @@ class MainActivity : ComponentActivity() {
 
     /** Bumped when launched from an update notification; the composition opens the version sheet. */
     private var openUpdateRequests by mutableStateOf(0)
+    private var givenList by mutableStateOf<com.mochyy.mochymusic.ui.screens.settings.importsync.GivenList?>(null)
 
     // the device link's notification asks for its sheet through this
     private var openDevicesRequests by mutableStateOf(0)
@@ -987,6 +988,13 @@ class MainActivity : ComponentActivity() {
                             navController.navigate("developer_space?person=$personIndex")
                         },
                     )
+                    if (setupCompleted) {
+                        com.mochyy.mochymusic.ui.screens.settings.importsync.GivenListOpener(
+                            given = givenList,
+                            onTaken = { givenList = null },
+                            navController = navController,
+                        )
+                    }
                     com.mochyy.mochymusic.ui.screens.donate.DonatePromptScheduler(
                         enabled = false,
                     )
@@ -1776,6 +1784,21 @@ class MainActivity : ComponentActivity() {
         return true
     }
 
+    private fun takeGivenList(intent: Intent): Boolean {
+        val uri = intent.data
+        val text = uri?.toString() ?: intent.extras?.getString(Intent.EXTRA_TEXT)
+        givenList = when {
+            text != null && com.mochyy.mochymusic.importer.HandedLink.isOurs(text) ->
+                com.mochyy.mochymusic.ui.screens.settings.importsync.GivenList.Link(text)
+            intent.action == Intent.ACTION_VIEW && uri?.scheme == "content" ->
+                com.mochyy.mochymusic.ui.screens.settings.importsync.GivenList.File(uri)
+            else -> return false
+        }
+        intent.data = null
+        intent.removeExtra(Intent.EXTRA_TEXT)
+        return true
+    }
+
     private fun handleDeepLinkIntent(intent: Intent, navController: NavHostController) {
         // the device link's notification opens its sheet
         if (intent.action == com.mochyy.mochymusic.link.phone.PhoneLinkService.ActionOpenTvLink) {
@@ -1789,6 +1812,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (importSharedAudio(intent)) return
+        if (takeGivenList(intent)) return
         val uri = intent.data ?: intent.extras?.getString(Intent.EXTRA_TEXT)?.toUri() ?: return
         intent.data = null
         intent.removeExtra(Intent.EXTRA_TEXT)

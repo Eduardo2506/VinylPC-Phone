@@ -17,7 +17,7 @@ const PAD: f32 = 20.0;
 const BUTTON_H: f32 = 44.0;
 const SHOWN: usize = 200;
 
-const HELP: &str = "Links work for public playlists on Spotify, Apple Music, Deezer and YouTube Music. To bring all your Spotify playlists and liked songs, sign in with the button below.";
+const HELP: &str = "Links work for lists shared from Vinyl and public playlists on Spotify, Apple Music, Deezer and YouTube Music. To bring all your Spotify playlists and liked songs, sign in with the button below.";
 
 #[derive(Default)]
 enum Stage {
@@ -135,6 +135,18 @@ pub(super) fn snapshot(shell: &mut Shell, link: &str, run: bool) {
             read_link(shell);
         }
     }
+}
+
+pub(super) fn given(shell: &mut Shell, list: &str) {
+    shell.sheet.close();
+    shell.playlist_import.restart();
+    shell.playlist_import.open = true;
+    if vinyl_core::import::handed::is_ours(list) {
+        shell.playlist_import.link = list.to_string();
+        return read_link(shell);
+    }
+    shell.playlist_import.stage = Stage::Reading;
+    shell.backend.import_paths(vec![list.into()]);
 }
 
 fn summary(found: usize, missing: usize) -> String {
@@ -298,7 +310,7 @@ pub(super) fn draw(shell: &mut Shell, ui: &mut Ui, scene: &mut Scene, text_syste
     }
 
     let field = if matches!(shell.playlist_import.stage, Stage::Ask) {
-        let opts = TextFieldOpts { placeholder: "Playlist link", max_len: 600, height: BUTTON_H, radius: 16.0, clearable: true, icon: Some("link"), ..TextFieldOpts::default() };
+        let opts = TextFieldOpts { placeholder: "Playlist link", max_len: 2400, height: BUTTON_H, radius: 16.0, clearable: true, icon: Some("link"), ..TextFieldOpts::default() };
         let (field, _, entered) = text_field(ui, id("pi-link"), &mut shell.playlist_import.link, opts);
         if entered || ui.clicked(id("pi-read")) {
             read_link(shell);

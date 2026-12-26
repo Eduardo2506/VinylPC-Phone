@@ -138,4 +138,10 @@
     <string name="cast_screen">Écran Vinyl sur la télé</string>
     <string name="cast_screen_on">Disque, pochette et paroles. Touchez pour n\'envoyer que la musique</string>
     <string name="cast_screen_off">Musique seule. Touchez pour afficher disque, pochette et paroles</string>
+    <string name="handed_list_words">Écoute ma liste « %1$s » sur Vinyl : %2$s</string>
+    <string name="handed_list_only_here">Les titres de cette liste n\'existent que sur ce téléphone, ils ne peuvent donc pas être partagés.</string>
+    <string name="handed_list_file_failed">Impossible de créer le fichier de la liste. Réessayez dans un instant.</string>
+    <string name="handed_list_cut">Ce lien Vinyl est incomplet. Redemandez-le et ouvrez-le en entier.</string>
+    <string name="handed_list_offline">Impossible de charger les titres de cette liste. Vérifiez votre connexion et réessayez.</string>
+    <string name="handed_list_likes">Titres aimés partagés</string>
 </resources>

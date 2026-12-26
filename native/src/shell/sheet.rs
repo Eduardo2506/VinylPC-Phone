@@ -8,6 +8,7 @@ use crate::pages::Opened;
 use crate::theme::{bold, font, BORDER_GLASS, GLASS_BLUR, GLASS_SATURATION, GLASS_TINT, PANEL as THEME_PANEL, SURFACE, SURFACE_HOVER, TEXT, TEXT_SECONDARY};
 use crate::ui::{col, div, icon, id, id_at, row, text, El, Id, Ui};
 use crate::widgets::{bounce, hover};
+use vinyl_core::import::{handed, watch::downloads_folder};
 use vinyl_core::youtube::models::{AlbumItem, PlaylistItem, SongItem, YTItem};
 use serde_json::json;
 
@@ -104,6 +105,7 @@ enum Then {
     Radio,
     AddTo(String, String),
     NewPlaylist,
+    Share(String),
 }
 
 // whose songs a sheet is waiting on
@@ -326,7 +328,7 @@ fn layout(shell: &Shell, target: &Target) -> ([Item; 2], Vec<Vec<Item>>) {
             let mut groups = vec![lists.to_vec()];
             if *editable {
                 let pinned = shell.library.snapshot().is_some_and(|s| s.playlists.iter().any(|p| p.id == *id && p.is_pinned));
-                groups.push(vec![Item(Act::Edit, "list", "Edit"), Item(Act::Pin, "pin", if pinned { "Unpin" } else { "Pin" }), Item(Act::Delete, "close", "Delete")]);
+                groups.push(vec![Item(Act::Edit, "list", "Edit"), Item(Act::Share, "share", "Share"), Item(Act::Pin, "pin", if pinned { "Unpin" } else { "Pin" }), Item(Act::Delete, "close", "Delete")]);
             } else if let Some(shown) = shell.library.snapshot().and_then(|s| s.device_playlists.iter().find(|p| p.id == *id).map(|p| p.in_my_playlists)) {
                 // a device's playlist can't be changed here, but it can sit among your own
                 groups.push(vec![if shown {
@@ -598,7 +600,8 @@ fn share(shell: &mut Shell, target: &Target) {
         },
         Target::Playlist(p) => format!("https://music.youtube.com/playlist?list={}", p.id.strip_prefix("VL").unwrap_or(&p.id)),
         Target::Artist { id, .. } => format!("https://music.youtube.com/channel/{id}"),
-        Target::Own { .. } => return shell.toast("Playlists on this computer don't have a link to share yet.".into()),
+        Target::Own { id, .. } if id == LOCAL_LIKED_ID => return with_songs(shell, target, Then::Share("Shared liked songs".into())),
+        Target::Own { name, .. } => return with_songs(shell, target, Then::Share(name.clone())),
     };
     let copied = crate::system::copy_text(link);
     shell.toast(if copied { "Link copied." } else { "Couldn't copy the link. Try again in a moment." }.into());
@@ -676,6 +679,30 @@ fn finish(shell: &mut Shell, songs: Vec<SongItem>, then: Then) {
         }
         Then::AddTo(playlist_id, name) => shell.backend.playlist(PlaylistEdit::AddAll { songs, playlist_id, name }),
         Then::NewPlaylist => super::playlist_form::open_new(shell, songs),
+        Then::Share(name) => hand_over(shell, &crate::i18n::tr(name.into()), &songs),
+    }
+}
+
+fn hand_over(shell: &mut Shell, name: &str, songs: &[SongItem]) {
+    if !songs.iter().any(|s| handed::is_song(&s.id)) {
+        return shell.toast("The songs in this list only live on this computer, so they can't be shared.".into());
+    }
+    if let Some(link) = handed::link(name, songs) {
+        if crate::system::copy_text(link) {
+            return shell.good_news("Link copied. Paste it in WhatsApp, Discord or wherever you want.".into());
+        }
+        return shell.toast("Couldn't copy the link. Try again in a moment.".into());
+    }
+    let saved = handed::file(name, songs).zip(downloads_folder()).and_then(|(bytes, folder)| {
+        let path = folder.join(handed::file_name(name));
+        std::fs::write(&path, bytes).ok().map(|_| path)
+    });
+    match saved {
+        Some(path) => {
+            crate::system::show_file(&path);
+            shell.good_news("This list is long, so it was saved as a file in Downloads. Drag it into your chat.".into());
+        }
+        None => shell.toast("Couldn't save the list's file. Try again in a moment.".into()),
     }
 }
 

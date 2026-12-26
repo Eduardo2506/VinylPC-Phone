@@ -107,6 +107,7 @@ object LinkImporter {
     }
 
     suspend fun fetch(link: String): ParsedImport {
+        if (HandedLink.isOurs(link)) return fetchHanded(link)
         val text = extractUrl(link.trim()) ?: throw LinkImportException(App.string(R.string.s3_link_not_a_link))
         val resolved = if (SHORT_LINK_HOSTS.any { text.contains(it, ignoreCase = true) }) resolveShortLink(text) else text
         return when (detect(resolved) ?: detect(text)) {
@@ -679,6 +680,20 @@ object LinkImporter {
             videoId != null -> fetchYouTubeSingleTrack(videoId)
             else -> throw LinkImportException(App.string(R.string.s3_link_paste_youtube))
         }
+    }
+
+    private suspend fun fetchHanded(link: String): ParsedImport {
+        val given = HandedLink.read(link) ?: throw LinkImportException(App.string(R.string.handed_list_cut))
+        val found = HashMap<String, ImportedTrack>()
+        for (some in given.ids.chunked(50)) {
+            CatalogBackend.queue(videoIds = some)
+                .getOrElse { throw LinkImportException(App.string(R.string.handed_list_offline)) }
+                .forEach { found[it.id] = it.toImportedTrack() }
+        }
+        val tracks = given.ids.distinct().mapNotNull(found::get)
+        if (tracks.isEmpty()) throw LinkImportException(App.string(R.string.handed_list_offline))
+        val name = given.name.ifBlank { App.string(R.string.imported_playlist) }
+        return ParsedImport(likedSongs = emptyList(), playlists = mapOf(name to tracks))
     }
 
     suspend fun fetchYouTubePlaylist(playlistId: String): ParsedImport {

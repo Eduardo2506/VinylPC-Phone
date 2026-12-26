@@ -129,4 +129,10 @@
     <string name="cast_screen">TV에 Vinyl 화면 표시</string>
     <string name="cast_screen_on">디스크, 커버, 가사. 음악만 보내려면 누르세요</string>
     <string name="cast_screen_off">음악만 보내는 중. 디스크, 커버, 가사를 표시하려면 누르세요</string>
+    <string name="handed_list_words">Vinyl에서 내 목록 ‘%1$s’을(를) 들어보세요: %2$s</string>
+    <string name="handed_list_only_here">이 목록의 곡은 이 휴대폰에만 있어서 공유할 수 없어요.</string>
+    <string name="handed_list_file_failed">목록 파일을 만들지 못했어요. 잠시 후 다시 시도하세요.</string>
+    <string name="handed_list_cut">이 Vinyl 링크는 완전하지 않아요. 다시 받아서 전체를 여세요.</string>
+    <string name="handed_list_offline">이 목록의 곡을 불러오지 못했어요. 연결을 확인하고 다시 시도하세요.</string>
+    <string name="handed_list_likes">공유한 좋아요 곡</string>
 </resources>

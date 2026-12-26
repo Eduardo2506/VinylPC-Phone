@@ -18,7 +18,13 @@ const ADDR_WAIT: Duration = Duration::from_millis(500);
 const ADDR_STEP: Duration = Duration::from_millis(25);
 // how long a self-restarted process (profile switch or in-app update) waits for the outgoing one to exit
 const HANDOFF_WAIT: Duration = Duration::from_secs(5);
-const MAX_LINE_BYTES: usize = 1024;
+const MAX_LINE_BYTES: usize = 8192;
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Nudge {
+    pub activation: Option<String>,
+    pub given: Option<String>,
+}
 
 pub(crate) enum Outcome {
     Primary(Guard),
@@ -55,7 +61,7 @@ impl Guard {
     }
 
     // starts listening for later launches and calls `on_raise` with any wayland activation token they passed along
-    pub(crate) fn listen(&mut self, on_raise: impl Fn(Option<String>) + Send + 'static) {
+    pub(crate) fn listen(&mut self, on_raise: impl Fn(Nudge) + Send + 'static) {
         let Some(listener) = self.listener.take() else {
             return;
         };
@@ -86,12 +92,17 @@ impl Drop for Guard {
     }
 }
 
-pub(crate) fn acquire(dir: &Path, wait_for_release: bool) -> Outcome {
+pub(crate) fn acquire(dir: &Path, wait_for_release: bool, given: Option<&str>) -> Outcome {
     let activation = activation_token();
-    acquire_with_options(dir, activation.as_deref(), wait_for_release)
+    acquire_giving(dir, activation.as_deref(), wait_for_release, given)
 }
 
+#[cfg(test)]
 fn acquire_with_options(dir: &Path, activation: Option<&str>, wait_for_release: bool) -> Outcome {
+    acquire_giving(dir, activation, wait_for_release, None)
+}
+
+fn acquire_giving(dir: &Path, activation: Option<&str>, wait_for_release: bool, given: Option<&str>) -> Outcome {
     if fs::create_dir_all(dir).is_err() {
         return Outcome::Primary(Guard::unlocked());
     }
@@ -109,7 +120,7 @@ fn acquire_with_options(dir: &Path, activation: Option<&str>, wait_for_release: 
                     thread::sleep(ADDR_STEP);
                     continue;
                 }
-                let _ = notify_running(&addr_path, activation);
+                let _ = notify_running(&addr_path, activation, given);
                 return Outcome::Secondary;
             }
             Err(fs::TryLockError::Error(_)) => return Outcome::Primary(Guard::unlocked()),
@@ -140,14 +151,14 @@ fn bind_primary(lock: File, addr_path: PathBuf) -> Guard {
     }
 }
 
-fn notify_running(addr_path: &Path, activation: Option<&str>) -> bool {
+fn notify_running(addr_path: &Path, activation: Option<&str>, given: Option<&str>) -> bool {
     let deadline = Instant::now() + ADDR_WAIT;
     loop {
         if let Some((port, token, pid)) = read_addr(addr_path) {
             if let Some(pid) = pid {
                 allow_foreground(pid);
             }
-            if send_raise(port, &token, activation) {
+            if send_raise(port, &token, activation, given) {
                 return true;
             }
         }
@@ -185,16 +196,17 @@ fn allow_foreground(pid: u32) {
 #[cfg(not(target_os = "windows"))]
 fn allow_foreground(_pid: u32) {}
 
-fn send_raise(port: u16, token: &str, activation: Option<&str>) -> bool {
+fn send_raise(port: u16, token: &str, activation: Option<&str>, given: Option<&str>) -> bool {
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
     let Ok(mut stream) = TcpStream::connect_timeout(&addr, CONNECT_TIMEOUT) else {
         return false;
     };
     let _ = stream.set_read_timeout(Some(IO_TIMEOUT));
     let _ = stream.set_write_timeout(Some(IO_TIMEOUT));
-    let line = match activation.and_then(clean_token) {
-        Some(act) => format!("RAISE {token} {act}\n"),
-        None => format!("RAISE {token}\n"),
+    let line = match (given.and_then(clean_token), activation.and_then(clean_token)) {
+        (Some(given), _) => format!("OPEN {token} {given}\n"),
+        (_, Some(act)) => format!("RAISE {token} {act}\n"),
+        _ => format!("RAISE {token}\n"),
     };
     if stream.write_all(line.as_bytes()).is_err() || stream.flush().is_err() {
         return false;
@@ -208,7 +220,7 @@ fn serve(
     listener: TcpListener,
     expected_token: String,
     shutdown: Arc<AtomicBool>,
-    on_raise: impl Fn(Option<String>) + Send + 'static,
+    on_raise: impl Fn(Nudge) + Send + 'static,
 ) {
     for stream in listener.incoming() {
         if shutdown.load(Ordering::Acquire) {
@@ -218,8 +230,8 @@ fn serve(
         let _ = stream.set_read_timeout(Some(IO_TIMEOUT));
         let _ = stream.set_write_timeout(Some(IO_TIMEOUT));
         let Some(line) = read_bounded_line(&stream) else { continue };
-        if let Some(activation) = parse_raise(&line, &expected_token) {
-            on_raise(activation);
+        if let Some(nudge) = parse_nudge(&line, &expected_token) {
+            on_raise(nudge);
             let _ = stream.write_all(b"OK\n");
             let _ = stream.flush();
         }
@@ -233,14 +245,20 @@ fn read_bounded_line(stream: &TcpStream) -> Option<String> {
     String::from_utf8(buf).ok()
 }
 
-fn parse_raise(line: &str, expected_token: &str) -> Option<Option<String>> {
-    let trimmed = line.trim();
-    let rest = trimmed.strip_prefix("RAISE ")?;
-    let (token, activation) = match rest.split_once(' ') {
-        Some((t, a)) => (t, clean_token(a).map(str::to_string)),
+fn parse_nudge(line: &str, expected_token: &str) -> Option<Nudge> {
+    let (asked, rest) = line.trim().split_once(' ')?;
+    let (token, words) = match rest.split_once(' ') {
+        Some((t, w)) => (t, clean_token(w).map(str::to_string)),
         None => (rest, None),
     };
-    (token == expected_token).then_some(activation)
+    if token != expected_token {
+        return None;
+    }
+    match asked {
+        "RAISE" => Some(Nudge { activation: words, given: None }),
+        "OPEN" => Some(Nudge { activation: None, given: words }),
+        _ => None,
+    }
 }
 
 fn clean_token(raw: &str) -> Option<&str> {
@@ -301,7 +319,15 @@ mod tests {
         });
 
         assert!(matches!(acquire_with_options(&dir, Some("tok-123"), false), Outcome::Secondary));
-        assert_eq!(rx.recv_timeout(Duration::from_secs(2)).unwrap(), Some("tok-123".into()));
+        assert_eq!(rx.recv_timeout(Duration::from_secs(2)).unwrap(), Nudge { activation: Some("tok-123".into()), given: None });
+
+        let list = "vinyl://lista/1.QQ.dQw4w9WgXcQ.1";
+        assert!(matches!(acquire_giving(&dir, None, false, Some(list)), Outcome::Secondary));
+        assert_eq!(rx.recv_timeout(Duration::from_secs(2)).unwrap(), Nudge { activation: None, given: Some(list.into()) });
+
+        let file = "C:\\Mis cosas\\Viaje al sur.vinyl";
+        assert!(matches!(acquire_giving(&dir, None, false, Some(file)), Outcome::Secondary));
+        assert_eq!(rx.recv_timeout(Duration::from_secs(2)).unwrap().given.as_deref(), Some(file));
 
         drop(primary);
         let _ = fs::remove_dir_all(&dir);
@@ -319,7 +345,7 @@ mod tests {
             let _ = tx.send(token);
         });
 
-        assert!(!send_raise(port, "not-the-right-token", None));
+        assert!(!send_raise(port, "not-the-right-token", None, None));
         assert!(rx.recv_timeout(Duration::from_millis(150)).is_err());
 
         drop(primary);

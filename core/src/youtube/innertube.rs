@@ -26,6 +26,7 @@ pub struct InnerTube {
 }
 
 const SESSION_ATTEMPTS: usize = 3;
+const SONGS_AT_ONCE: usize = 50;
 
 impl InnerTube {
     pub fn new() -> Arc<Self> {
@@ -386,6 +387,30 @@ impl InnerTube {
             }
         }
         first
+    }
+
+    pub async fn songs(&self, ids: &[String]) -> Result<Vec<SongItem>, String> {
+        let mut found: HashMap<String, SongItem> = HashMap::new();
+        for some in ids.chunks(SONGS_AT_ONCE) {
+            let response = self.post("music/get_queue", &YouTubeClient::WEB_REMIX, json!({ "videoIds": some }), &[]).await?;
+            let given = response.get("queueDatas").array();
+            for (at, data) in given.iter().enumerate() {
+                let content = data.get("content");
+                let renderer = if content.get("playlistPanelVideoRenderer").exists() {
+                    content.get("playlistPanelVideoRenderer")
+                } else {
+                    content.get("playlistPanelVideoWrapperRenderer").get("primaryRenderer").get("playlistPanelVideoRenderer")
+                };
+                if let Some(song) = renderers::queue_item(&renderer) {
+                    if some.contains(&song.id) {
+                        found.insert(song.id.clone(), song);
+                    } else if given.len() == some.len() {
+                        found.entry(some[at].clone()).or_insert(song);
+                    }
+                }
+            }
+        }
+        Ok(ids.iter().filter_map(|id| found.remove(id)).collect())
     }
 
     // turns a pasted youtube or youtube music url directly into the matching song, album, artist or playlist
@@ -2062,6 +2087,17 @@ fn split_artists(raw: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    #[ignore]
+    async fn live_a_whole_list_by_its_ids() {
+        let ids: Vec<String> = std::env::var("VINYL_TEST_IDS").unwrap().split(',').map(str::to_string).collect();
+        let songs = InnerTube::new().songs(&ids).await.unwrap();
+        let back: Vec<&str> = songs.iter().map(|s| s.id.as_str()).collect();
+        println!("pedidas {} recibidas {} otras {}", ids.len(), songs.len(), back.iter().filter(|id| !ids.iter().any(|i| i == *id)).count());
+        println!("{:?}", songs.iter().take(3).map(|s| (&s.title, s.artist_names(), s.duration)).collect::<Vec<_>>());
+        assert!(songs.len() * 10 >= ids.len() * 9);
+    }
 
     // a real song's link before and after playback starts fresh, the second asked anew and served over the new connections
     #[tokio::test]

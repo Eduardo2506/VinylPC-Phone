@@ -24,6 +24,8 @@ import com.mochyy.mochymusic.ui.component.Material3MenuItemData
 import com.mochyy.mochymusic.ui.component.TopToaster
 import com.mochyy.mochymusic.utils.rememberPreference
 import dagger.hilt.android.EntryPointAccessors
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CoroutineScope
 
 /** Builds a clean YouTube Music playlist URL from a browseId or imported YouTube playlist record, if available. */
 internal fun youtubePlaylistUrl(
@@ -58,6 +60,12 @@ internal fun externalPlaylistUrl(imported: ImportedPlaylist?): String? {
         "apple_music" -> id.takeIf { it.startsWith("pl.") }?.let { "https://music.apple.com/playlist/$it" }
         else -> null
     }
+}
+
+@Composable
+internal fun rememberSharingScope(): CoroutineScope {
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    return owner.lifecycleScope
 }
 
 internal fun copyPlaylistLink(

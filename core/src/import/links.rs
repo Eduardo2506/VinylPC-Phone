@@ -1,4 +1,4 @@
-use super::{ImportList, ImportTrack};
+use super::{handed, ImportList, ImportTrack};
 use crate::youtube::innertube::InnerTube;
 use crate::youtube::models::SongItem;
 use base64::Engine;
@@ -16,6 +16,7 @@ const TIDAL: &str = "Tidal doesn't show its playlists without an account. Export
 const OFFLINE: &str = "Couldn't reach that service. Check your connection and try again.";
 const PRIVATE: &str = "Couldn't open that playlist. Make sure it's public and the link is right.";
 const UNREADABLE: &str = "That page came back without songs. Export the playlist as CSV and choose the file here.";
+const CUT: &str = "That Vinyl link is incomplete. Ask for it again and copy it whole.";
 const BUSY: &str = "That service is getting too many requests. Wait a minute and try again.";
 
 macro_rules! pattern {
@@ -71,6 +72,9 @@ fn is_short(url: &str) -> bool {
 
 pub async fn fetch(innertube: &InnerTube, input: &str) -> Result<ImportList, String> {
     let input = input.trim();
+    if handed::is_ours(input) {
+        return ours(innertube, input).await;
+    }
     let text = URL.find(input).map_or(input, |m| m.as_str());
     let link = match detect(text) {
         Some(link) => link,
@@ -258,6 +262,15 @@ fn known(name: String, songs: Vec<SongItem>, partial: bool) -> ImportList {
         })
         .collect();
     ImportList { name, tracks, partial, saved_as: None, liked: false }
+}
+
+async fn ours(innertube: &InnerTube, input: &str) -> Result<ImportList, String> {
+    let given = handed::read(input).ok_or(CUT)?;
+    let songs = innertube.songs(&given.ids).await.map_err(|_| OFFLINE)?;
+    if songs.is_empty() {
+        return Err(UNREADABLE.into());
+    }
+    Ok(handed::list(given.name, songs))
 }
 
 async fn youtube_list(innertube: &InnerTube, id: &str) -> Result<ImportList, String> {

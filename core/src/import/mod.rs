@@ -1,6 +1,7 @@
 pub mod csv;
 pub mod links;
 pub mod files;
+pub mod handed;
 pub mod later;
 pub mod matcher;
 pub mod spotify;
