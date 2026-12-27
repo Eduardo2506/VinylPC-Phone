@@ -1387,6 +1387,9 @@ impl Shell {
     }
 
     pub fn open_list(&mut self, list: &str) {
+        if list.to_ascii_lowercase().starts_with(&vinyl_core::integrations::discord_live::scheme(DISCORD_APP)) {
+            return self.backend.discord().finish(list);
+        }
         playlist_import::given(self, list);
     }
 

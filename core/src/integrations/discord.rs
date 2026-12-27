@@ -1,8 +1,9 @@
 // discord rich presence through the discord app's local socket, no login, and discord shows listening to on the profile while it runs
 
+use super::discord_live::{Hosts, Keep, Live, View};
 use serde_json::{json, Value};
 use std::io::{Read, Write};
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -42,19 +43,23 @@ enum Msg {
 pub struct Discord {
     tx: Sender<Msg>,
     status: Arc<AtomicU8>,
+    live: Live,
 }
 
 impl Discord {
-    pub fn start(client_id: String) -> Self {
+    pub fn start(client_id: String, keep: Keep) -> Self {
+        let live = Live::start(client_id.clone(), Hosts::default(), keep);
+        let signed = live.signed.clone();
         let (tx, rx) = mpsc::channel();
         let status = Arc::new(AtomicU8::new(0));
         let shared = status.clone();
-        let _ = std::thread::Builder::new().name("vinyl-discord".into()).spawn(move || run(rx, client_id, shared));
-        Self { tx, status }
+        let _ = std::thread::Builder::new().name("vinyl-discord".into()).spawn(move || run(rx, client_id, shared, signed));
+        Self { tx, status, live }
     }
 
     // none clears the status
     pub fn set(&self, activity: Option<Activity>) {
+        self.live.show(activity.clone());
         let _ = self.tx.send(Msg::Set(activity));
     }
 
@@ -62,8 +67,29 @@ impl Discord {
         let _ = self.tx.send(Msg::ClientId(id));
     }
 
+    pub fn sign_in(&self) -> bool {
+        super::open_in_browser(&self.live.begin())
+    }
+
+    pub fn cancel(&self) {
+        self.live.cancel();
+    }
+
+    pub fn finish(&self, link: &str) {
+        self.live.finish(link);
+    }
+
+    pub fn sign_out(&self) {
+        self.live.leave();
+    }
+
+    pub fn account(&self) -> View {
+        self.live.view()
+    }
+
     pub fn status(&self) -> DiscordStatus {
-        match self.status.load(Ordering::Acquire) {
+        let status = if self.live.signed.load(Ordering::Acquire) { &self.live.status } else { &self.status };
+        match status.load(Ordering::Acquire) {
             2 => DiscordStatus::Connected,
             1 => DiscordStatus::Looking,
             _ => DiscordStatus::Off,
@@ -71,7 +97,7 @@ impl Discord {
     }
 }
 
-fn run(rx: Receiver<Msg>, mut client_id: String, status: Arc<AtomicU8>) {
+fn run(rx: Receiver<Msg>, mut client_id: String, status: Arc<AtomicU8>, signed: Arc<AtomicBool>) {
     let mut wanted: Option<Activity> = None;
     let mut sent: Option<Option<Activity>> = None;
     let mut pipe: Option<Pipe> = None;
@@ -101,7 +127,7 @@ fn run(rx: Receiver<Msg>, mut client_id: String, status: Arc<AtomicU8>) {
                 }
             }
         }
-        if client_id.trim().is_empty() || (wanted.is_none() && pipe.is_none()) {
+        if signed.load(Ordering::Acquire) || client_id.trim().is_empty() || (wanted.is_none() && pipe.is_none()) {
             status.store(0, Ordering::Release);
             pipe = None;
             sent = None;
@@ -139,7 +165,7 @@ fn run(rx: Receiver<Msg>, mut client_id: String, status: Arc<AtomicU8>) {
 
 const SHOW_DETAILS: u8 = 2;
 
-fn activity_json(a: &Activity) -> Value {
+pub(super) fn activity_json(a: &Activity) -> Value {
     let mut v = json!({ "type": a.kind, "instance": false });
     if let Some(d) = &a.details {
         v["details"] = json!(d);

@@ -252,7 +252,7 @@ pub fn now_ms() -> i64 {
 }
 
 #[cfg(not(windows))]
-mod vault {
+pub(crate) mod vault {
     pub fn seal(_: &[u8]) -> Option<Vec<u8>> {
         None
     }
@@ -263,7 +263,7 @@ mod vault {
 }
 
 #[cfg(windows)]
-mod vault {
+pub(crate) mod vault {
     use std::ffi::c_void;
     use std::ptr::null;
 

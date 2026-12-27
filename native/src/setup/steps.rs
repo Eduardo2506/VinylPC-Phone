@@ -167,7 +167,26 @@ fn answer_links(places: &Places) -> Result<(), String> {
     Ok(())
 }
 
+pub fn answer_discord(app: &str) -> bool {
+    let (Some(places), Ok(exe)) = (Places::find(), std::env::current_exe()) else { return false };
+    answer_sign_in(&places, app, &exe).is_ok()
+}
+
+fn sign_in_key(places: &Places, app: &str) -> String {
+    format!("{}\\{}", places.classes, vinyl_core::integrations::discord_live::scheme(app))
+}
+
+fn answer_sign_in(places: &Places, app: &str, exe: &Path) -> Result<(), String> {
+    let path = sign_in_key(places, app);
+    let link = Key::make(&path)?;
+    link.words("", "URL:Vinyl");
+    link.words("URL Protocol", "");
+    Key::make(&format!("{path}\\shell\\open\\command"))?.words("", &format!("\"{}\" \"%1\"", exe.display()));
+    Ok(())
+}
+
 fn stop_answering(places: &Places) {
+    let _ = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(sign_in_key(places, crate::shell::DISCORD_APP))) };
     if !answers(places) {
         return;
     }

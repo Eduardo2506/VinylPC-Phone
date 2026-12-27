@@ -18,7 +18,7 @@ const QUIET: &str = "--quiet";
 const PICTURE: &str = "--setup-shot";
 const FRAME: Duration = Duration::from_millis(15);
 
-pub(crate) use steps::keep_listed;
+pub(crate) use steps::{answer_discord, keep_listed};
 
 pub(crate) fn run(args: &[String]) -> bool {
     let has = |name: &str| args.iter().any(|a| a == name);

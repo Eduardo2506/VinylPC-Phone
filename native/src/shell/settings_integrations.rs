@@ -7,9 +7,10 @@ use super::Shell;
 use crate::backend::Backend;
 use crate::gfx::{Color, Rect};
 use crate::theme::{bold, font, TEXT, TEXT_SECONDARY, TEXT_TERTIARY};
-use crate::ui::{col, div, icon, id, id_at, image, paint, row, text, El, Painter, Ui};
+use crate::ui::{col, div, icon, id, id_at, image, paint, row, text, text_raw, El, Painter, Ui};
 use crate::widgets::{hover, text_field, TextFieldOpts};
 use vinyl_core::integrations::discord::DiscordStatus;
+use vinyl_core::integrations::discord_live::Stage;
 use vinyl_core::youtube::models::{AlbumRef, ArtistRef, SongItem};
 use serde_json::json;
 
@@ -82,9 +83,12 @@ fn load_fields(shell: &mut Shell) {
 fn hub<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'a> {
     let s = &shell.settings;
     let discord_on = pref_bool(s, &["integrations", "discord", "enabled"], true);
+    let discord = shell.backend.discord().account();
     let (discord_line, discord_live) = match (discord_on, shell.backend.discord_status()) {
         (false, _) => ("Off".to_string(), false),
         (true, DiscordStatus::Connected) => ("Showing on your profile".to_string(), true),
+        (true, _) if discord.stage == Stage::In => (discord.name, true),
+        (true, _) if discord.stage == Stage::Expired => ("Sign in again to show your music".to_string(), false),
         (true, _) => ("Waiting for the Discord app".to_string(), false),
     };
     let lfm_user = pref_str(s, &["integrations", "lastfm", "user"], "").to_string();
@@ -217,11 +221,13 @@ fn discord_page<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'a> 
         *dirty = true;
     }
 
+    let account = cfg!(windows).then(|| discord_account(shell, ui));
     let preview = discord_preview(shell, ui);
     col()
         .w_full()
         .child(back_button(ui, id("int-back"), "Integrations"))
         .child(page_title("Discord"))
+        .child_opt(account)
         .child(preview)
         .child(card_group().margin(14.0, 0.0, 0.0, 0.0).child(r_on).child(row_divider()).child(r_hide).child(row_divider()).child(r_btn))
         .child(section_title("Activity"))
@@ -230,6 +236,44 @@ fn discord_page<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'a> 
         .child(lines)
         .child(section_title("Discord app"))
         .child(card_group().pad(14.0, 14.0, 14.0, 14.0).child(id_field))
+}
+
+fn discord_account<'a>(shell: &mut Shell, ui: &mut Ui) -> El<'a> {
+    let [sign, stop, leave] = ["dc-sign", "dc-stop", "dc-leave"].map(id);
+    if ui.clicked(sign) && !shell.backend.discord_sign_in() {
+        shell.toast("Couldn't open your browser. Try again.".into());
+    }
+    if ui.clicked(stop) {
+        shell.backend.discord().cancel();
+    }
+    if ui.clicked(leave) {
+        shell.backend.discord().sign_out();
+    }
+    let view = shell.backend.discord().account();
+    let photo = view.picture.as_ref().and_then(|url| shell.images.get(&shell.backend, url, 48.0, 48.0, 2.0));
+    let face = match photo {
+        Some(photo) => image(photo).size(48.0, 48.0).radius(24.0).no_shrink(),
+        None => row().size(48.0, 48.0).radius(24.0).center().no_shrink().bg(Color::WHITE.with_alpha(0.1)).child(icon("profile", 20.0, TEXT)),
+    };
+    let note = match (view.stage, shell.backend.discord_status()) {
+        (Stage::Out, _) => "Your song shows even with Discord closed",
+        (Stage::Waiting, _) => "Finish signing in in your browser",
+        (Stage::Finishing, _) => "Signing in…",
+        (Stage::Trouble, _) => "Couldn't sign in. Try again in a moment.",
+        (Stage::Expired, _) => "Sign in again to show your music",
+        (Stage::In, DiscordStatus::Connected) => "Showing on your profile",
+        (Stage::In, DiscordStatus::Looking) => "Connecting to Discord…",
+        (Stage::In, DiscordStatus::Off) => "Connected",
+    };
+    let name = if view.name.is_empty() { text("Your Discord account", bold(15.5, TEXT).lines(1)) } else { text_raw(view.name.clone(), bold(15.5, TEXT).lines(1)) };
+    let button = match view.stage {
+        Stage::In => Some(action_pill(ui, leave, "Sign out", true, false)),
+        Stage::Waiting => Some(action_pill(ui, stop, "Cancel", false, false)),
+        Stage::Finishing => None,
+        _ => Some(action_pill(ui, sign, "Sign in", false, true)),
+    };
+    let words = col().grow(1.0).min_w(0.0).gap(3.0).child(name).child(text(note, font(13.0, TEXT_SECONDARY).lines(2)));
+    card_group().margin(0.0, 0.0, 14.0, 0.0).pad(16.0, 16.0, 16.0, 16.0).child(row().w_full().gap(14.0).align_center().child(face).child(words).child_opt(button))
 }
 
 fn chip<'a>(ui: &mut Ui, me: crate::ui::Id, label: &'static str, active: bool) -> El<'a> {

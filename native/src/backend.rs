@@ -459,6 +459,7 @@ impl Backend {
         let ear = Arc::new(Ear::default());
         let ear_now = ear.clone();
         let profile_dir = profiles::active_data_dir();
+        let wake_discord = wake.clone();
         let desk = Arc::new(Desk::open(&profile_dir));
         let desk_now = desk.clone();
         let tv = vinyl_core::tv::Desk::new(profile_dir.clone(), wake.clone());
@@ -1895,7 +1896,7 @@ impl Backend {
                 });
             })
             .map_err(|e| format!("Couldn't start the background worker ({e})."))?;
-        let discord = Discord::start(crate::shell::DISCORD_APP.to_string());
+        let discord = Discord::start(crate::shell::DISCORD_APP.to_string(), crate::discord_desk::keep(&profiles::active_data_dir(), wake_discord));
         Ok(Self { downloads, requests, import_run, ear, desk, tv, discord, replies, library_replies, link_replies, mcp_commands })
     }
 
@@ -2384,6 +2385,20 @@ impl Backend {
 
     pub fn discord_client(&self, id: String) {
         self.discord.set_client_id(id);
+    }
+
+    #[cfg(windows)]
+    pub fn discord_sign_in(&self) -> bool {
+        crate::setup::answer_discord(crate::shell::DISCORD_APP) && self.discord.sign_in()
+    }
+
+    #[cfg(not(windows))]
+    pub fn discord_sign_in(&self) -> bool {
+        false
+    }
+
+    pub fn discord(&self) -> &Discord {
+        &self.discord
     }
 
     pub fn discord_status(&self) -> DiscordStatus {

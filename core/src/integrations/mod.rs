@@ -1,6 +1,7 @@
 // things outside vinyl that follow what's playing, discord's status and the scrobble sites
 
 pub mod discord;
+pub mod discord_live;
 pub mod scrobble;
 
 fn is_web_url(url: &str) -> bool {

@@ -34,6 +34,7 @@ mod thumb_bar;
 #[cfg(windows)]
 mod spotify_window;
 mod youtube_desk;
+mod discord_desk;
 #[cfg(windows)]
 mod youtube_window;
 mod system;
@@ -225,8 +226,9 @@ pub fn run() {
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 fn given_list(args: &[String]) -> Option<String> {
     use vinyl_core::import::handed::{EXTENSION, SCHEME};
+    let discord = format!("{}:", vinyl_core::integrations::discord_live::scheme(shell::DISCORD_APP));
     args.iter().skip(1).find_map(|arg| {
-        if arg.get(..SCHEME.len()).is_some_and(|start| start.eq_ignore_ascii_case(SCHEME)) {
+        if [SCHEME, &discord].iter().any(|kind| arg.get(..kind.len()).is_some_and(|start| start.eq_ignore_ascii_case(kind))) {
             return Some(arg.clone());
         }
         let path = std::path::Path::new(arg);
