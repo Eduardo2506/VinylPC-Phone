@@ -754,7 +754,6 @@ fn slab(pen: &mut Pen<'_>, flat: &impl Fn(f32, f32, f32, f32) -> Rect, (middle, 
         let tone = Color::hex(0x8d8b88).lerp(Color::hex(0x3b3d3d), 1.0 - k * 0.8);
         pen.scene.fill(side(k, 1.0 + 3.0 * k), round, tone);
     }
-    pen.scene.fill(flat(9.0, top + 4.5, wide, tall), round, accent);
     let glass = Fill::Linear { from: (body.x, body.y), to: (body.right(), body.bottom()), start: Color::hex(0x6b6c69), end: Color::hex(0x3a3e3e) };
     pen.scene.fill(body, round, glass);
     let sheen = Fill::Linear { from: (body.x, body.y), to: (body.x, body.y + body.h * 0.55), start: Color::WHITE.with_alpha(0.13), end: Color::WHITE.with_alpha(0.0) };

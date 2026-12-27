@@ -1209,7 +1209,13 @@ impl Shell {
     }
 
     fn pause_decoders(&self) {
-        for canvas in [self.canvas.as_ref(), self.col_canvas.as_ref(), self.artist_canvas.as_ref()].into_iter().flatten() {
+        for canvas in [self.col_canvas.as_ref(), self.artist_canvas.as_ref()].into_iter().flatten() {
+            canvas.set_visible(false);
+        }
+        if self.desk_shows() {
+            return;
+        }
+        if let Some(canvas) = self.canvas.as_ref() {
             canvas.set_visible(false);
         }
         for yt in [self.yt_video.as_ref(), self.yt_next.as_ref()].into_iter().flatten() {
