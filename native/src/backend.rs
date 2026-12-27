@@ -1693,7 +1693,7 @@ impl Backend {
                                         Some(None) => None,
                                         None => fetch_image(&innertube, url, 96, 96, 0.0, false).await,
                                     };
-                                    Some(Reply::CoverTones { song_id, grid: pixels.map(|p| p.grid).filter(|g| !g.is_empty()) })
+                                    Some(Reply::CoverTones { song_id, grid: pixels.map(|p| p.rgba.iter().map(|v| f32::from(*v) / 255.0).collect()) })
                                 }
                                 Request::FilmTiming { song_id, video_id, lines } => {
                                     let words = innertube.caption_lyrics(&video_id, false).await.ok().flatten().unwrap_or_default();

@@ -1,6 +1,5 @@
 use super::settings::{card_group, page_title, row_divider, slider_row, toggle_row, toggle_row_note};
 use super::settings_prefs::{animations_enabled, pref_bool, pref_f32, set_pref};
-use super::visualizer::{from_hue, hue};
 use super::Shell;
 use crate::audio::Pulse;
 use crate::gfx::{Color, Fill, Rect};
@@ -33,7 +32,7 @@ impl Shell {
     }
 
     fn light_ways(&self) -> [bool; 3] {
-        [("everyScreen", false), ("twoTones", false), ("sparks", true)].map(|(key, usual)| pref_bool(&self.settings, &["ambience", key], usual))
+        [("everyScreen", false), ("twoTones", true), ("sparks", true)].map(|(key, usual)| pref_bool(&self.settings, &["ambience", key], usual))
     }
 
     pub(crate) fn cover_tones(&mut self, song_id: &str, grid: Option<Vec<f32>>) {
@@ -75,28 +74,40 @@ impl Shell {
     }
 }
 
-fn flame(h: f32, s: f32) -> [f32; 3] {
-    let c = from_hue(h, s.clamp(0.72, 0.86), 1.0);
-    [c.r, c.g, c.b]
+fn lit(c: [f32; 3]) -> [f32; 3] {
+    let top = c[0].max(c[1]).max(c[2]).max(0.01);
+    c.map(|v| v * top.max(0.88) / top)
 }
 
-fn true_tones(grid: &[f32]) -> [[f32; 3]; 2] {
-    let cells: Vec<(f32, f32, f32)> = grid.chunks_exact(4).map(|c| hue(Color::rgba(c[0], c[1], c[2], 1.0))).collect();
-    let vivid: Vec<(f32, f32, f32)> = cells.iter().copied().filter(|c| c.1 * c.2 > 0.13 && c.2 > 0.16).collect();
-    let apart = |a: f32, b: f32| (a - b).abs().min(1.0 - (a - b).abs());
-    let weight = |h: f32| vivid.iter().filter(|c| apart(c.0, h) < 0.05).map(|c| c.1 * c.2).sum::<f32>();
-    let enough = cells.len() as f32 * 0.012;
-    let best = |taken: Option<f32>| {
-        vivid
-            .iter()
-            .filter(|c| taken.is_none_or(|t| apart(t, c.0) > 0.1))
-            .map(|c| (weight(c.0), c.0, c.1))
-            .filter(|(w, ..)| *w >= enough)
-            .max_by(|a, b| a.0.total_cmp(&b.0))
-    };
-    let Some((_, first, rich)) = best(None) else { return PLAIN };
-    let second = best(Some(first)).map_or_else(|| flame((first + 0.045).fract(), rich), |(_, h, s)| flame(h, s));
-    [flame(first, rich), second]
+fn apart(a: [f32; 3], b: [f32; 3]) -> f32 {
+    a.iter().zip(b).map(|(x, y)| (x - y).powi(2)).sum::<f32>().sqrt()
+}
+
+fn true_tones(pixels: &[f32]) -> [[f32; 3]; 2] {
+    let mut bins = std::collections::BTreeMap::<[u8; 3], ([f32; 3], f32)>::new();
+    for p in pixels.chunks_exact(4).filter(|p| p[3] > 0.5) {
+        let color = [p[0], p[1], p[2]];
+        let (sum, count) = bins.entry(color.map(|v| (v * 11.99) as u8)).or_default();
+        sum.iter_mut().zip(color).for_each(|(s, v)| *s += v);
+        *count += 1.0;
+    }
+    let all: f32 = bins.values().map(|b| b.1).sum();
+    let bins: Vec<([f32; 3], f32)> = bins.into_values().map(|(sum, count)| (sum.map(|v| v / count), count / all.max(1.0))).collect();
+    let mut found: Vec<([f32; 3], f32)> = bins
+        .iter()
+        .filter_map(|(middle, _)| {
+            let near = || bins.iter().filter(|(c, _)| apart(*c, *middle) < 0.17);
+            let share: f32 = near().map(|b| b.1).sum();
+            let mean = near().fold([0.0; 3], |sum, (c, n)| std::array::from_fn(|i| sum[i] + c[i] * n / share));
+            let (top, low) = (mean[0].max(mean[1]).max(mean[2]), mean[0].min(mean[1]).min(mean[2]));
+            let vivid = top - low;
+            (top > 0.2 && share > 0.02 && (vivid > 0.1 || top > 0.4)).then(|| (lit(mean), share.sqrt() * (0.16 + vivid)))
+        })
+        .collect();
+    found.sort_by(|a, b| b.1.total_cmp(&a.1));
+    let Some(&(first, best)) = found.first() else { return PLAIN };
+    let second = found.iter().find(|(c, score)| apart(*c, first) > 0.34 && *score > best * 0.14).map_or(first, |f| f.0);
+    [first, second]
 }
 
 fn preview<'a>(shell: &mut Shell, ui: &mut Ui, on: bool) -> El<'a> {
@@ -221,16 +232,29 @@ mod tests {
     }
 
     #[test]
-    fn a_red_cover_gives_only_reds() {
-        let tones = true_tones(&cover(&[([0.7, 0.1, 0.1], 200), ([0.9, 0.9, 0.9], 60), ([0.1, 0.5, 0.12], 2)]));
-        assert!(tones.iter().all(|[r, g, b]| r > g && r > b), "{tones:?}");
+    fn the_light_keeps_the_exact_colour_of_the_cover() {
+        let near = |a: [f32; 3], b: [f32; 3]| assert!(apart(a, b) < 0.03, "{a:?} {b:?}");
+        let pink = true_tones(&cover(&[([0.96, 0.72, 0.8], 300)]));
+        near(pink[0], [0.96, 0.72, 0.8]);
+        near(pink[1], pink[0]);
+        let wine = true_tones(&cover(&[([0.44, 0.11, 0.11], 300), ([0.02, 0.02, 0.02], 300)]));
+        near(wine[0], [0.88, 0.22, 0.22]);
+        near(wine[1], wine[0]);
     }
 
     #[test]
-    fn two_real_colours_share_the_screen_and_grey_stays_white() {
-        let tones = true_tones(&cover(&[([0.1, 0.2, 0.8], 120), ([0.9, 0.5, 0.1], 100)]));
-        assert!(tones[0][2] > tones[0][0] && tones[1][0] > tones[1][2], "{tones:?}");
-        assert_eq!(true_tones(&cover(&[([0.5, 0.5, 0.5], 200)])), PLAIN);
+    fn two_real_colours_share_the_screen_and_specks_are_ignored() {
+        let tones = true_tones(&cover(&[([0.1, 0.2, 0.9], 120), ([0.9, 0.5, 0.1], 100), ([0.1, 0.9, 0.1], 3)]));
+        assert!(tones.iter().any(|c| apart(*c, [0.1, 0.2, 0.9]) < 0.03) && tones.iter().any(|c| apart(*c, [0.9, 0.5, 0.1]) < 0.03), "{tones:?}");
+        let red = true_tones(&cover(&[([0.7, 0.1, 0.1], 200), ([0.93, 0.93, 0.93], 110)]));
+        assert!(red[0][0] > 0.85 && red[0][1] < 0.2 && apart(red[1], [0.93; 3]) < 0.03, "{red:?}");
+    }
+
+    #[test]
+    fn a_black_and_white_cover_gives_plain_white() {
+        let [first, _] = true_tones(&cover(&[([0.5, 0.5, 0.5], 200), ([0.0, 0.0, 0.0], 200)]));
+        assert!(first.iter().all(|v| (v - 0.88).abs() < 0.02), "{first:?}");
+        assert_eq!(true_tones(&cover(&[([0.02, 0.02, 0.02], 200)])), PLAIN);
         assert_eq!(true_tones(&[]), PLAIN);
     }
 }

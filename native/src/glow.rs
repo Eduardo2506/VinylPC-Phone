@@ -123,7 +123,7 @@ struct Glowing {
     thin: f32,
     body: f32,
     wide: f32,
-    tone: usize,
+    tone: [f32; 3],
     light: f32,
     stop: f32,
 }
@@ -164,10 +164,12 @@ impl Light {
         (self.luck >> 8) as f32 / 16_777_216.0
     }
 
-    fn comet(&self, at: f32) -> (f32, usize) {
+    fn comet(&self, at: f32) -> (f32, f32) {
         let turn = ((at - self.lap).rem_euclid(1.0)) * 2.0;
-        let (place, which) = (turn.fract(), turn as usize & 1);
-        ((place / 0.87).min(1.0).powf(1.2) * (1.0 - ease(0.86, 0.995, place)), which)
+        let place = turn.fract();
+        let own = 0.5 + 0.5 * ease(0.0, 0.08, place).min(1.0 - ease(0.9, 1.0, place));
+        let first = if turn < 1.0 { own } else { 1.0 - own };
+        ((place / 0.87).min(1.0).powf(1.2) * (1.0 - ease(0.86, 0.995, place)), first)
     }
 
     pub fn step(&mut self, wish: &Wish, bands: [f32; 4], screen: [f32; 2], dt: f32) {
@@ -211,7 +213,8 @@ impl Light {
         let mut widest = 0.0f32;
         for i in 0..SEGMENTS {
             let at = i as f32 / SEGMENTS as f32;
-            let (comet, which) = self.comet(at);
+            let (comet, first) = self.comet(at);
+            let first = if wish.two { first } else { 1.0 };
             let light = comet * self.level;
             let bump = 0.5 + 0.5 * (0.62 * ((at - self.waves[0]) * 15.0 * TAU).sin() + 0.38 * ((at - self.waves[1]) * 9.0 * TAU).sin());
             let along = (at * 2.0 * half) % half;
@@ -224,7 +227,7 @@ impl Light {
                 thin: 32.0 / ((2.4 + 2.6 * light) * self.scale),
                 body: (0.08 + 1.24 * light) * power,
                 wide: 100.0 / wide,
-                tone: if wish.two { which } else { 0 },
+                tone: std::array::from_fn(|c| self.tones[0][c] * first + self.tones[1][c] * (1.0 - first)),
                 light,
                 stop: wide * 2.56,
             };
@@ -255,15 +258,15 @@ impl Light {
         }
     }
 
-    fn energy(&self, segment: usize, far: f32) -> (f32, usize) {
+    fn energy(&self, segment: usize, far: f32) -> (f32, [f32; 3]) {
         let g = &self.glow[segment];
         let look = |table: &[f32; 256], at: f32| table.get(at as usize).copied().unwrap_or(0.0);
         (g.core * look(&self.core, far * g.thin) + g.body * look(&self.body, far * g.wide), g.tone)
     }
 
-    fn burn(&self, tone: usize, energy: f32) -> [f32; 3] {
-        let white = (energy - 1.3).max(0.0) * 0.17;
-        self.tones[tone].map(|c| (c * energy + white).min(1.0))
+    fn burn(tone: [f32; 3], energy: f32) -> [f32; 3] {
+        let white = ((energy - 1.0).max(0.0) * 0.2).min(0.62);
+        tone.map(|c| (c * energy.min(1.0)) * (1.0 - white) + white)
     }
 
     #[inline]
@@ -276,14 +279,14 @@ impl Light {
         if alpha == 0 {
             return 0;
         }
-        let [r, g, b] = self.burn(tone, energy).map(|c| (c * 255.0) as u32);
+        let [r, g, b] = Self::burn(tone, energy).map(|c| (c * 255.0) as u32);
         alpha << 24 | r.min(alpha) << 16 | g.min(alpha) << 8 | b.min(alpha)
     }
 
     pub fn edge(&self, at: f32) -> ([[f32; 3]; 2], f32, f32) {
         let segment = ((at.rem_euclid(1.0) * SEGMENTS as f32) as usize).min(SEGMENTS - 1);
         let (energy, tone) = self.energy(segment, 1.5);
-        ([self.burn(tone, energy), self.tones[tone]], energy.min(1.0), 100.0 / self.glow[segment].wide)
+        ([Self::burn(tone, energy), tone], energy.min(1.0), 100.0 / self.glow[segment].wide)
     }
 
     fn lit_sparks(&self) -> impl Iterator<Item = (f32, f32, f32, [f32; 3], f32)> + '_ {
@@ -291,7 +294,7 @@ impl Light {
             let near = &self.glow[((s.at * SEGMENTS as f32) as usize).min(SEGMENTS - 1)];
             let fade = ease(0.0, 0.06, s.age) * (1.0 - ease(s.life * 0.45, s.life, s.age));
             let light = (0.45 + 1.5 * near.light) * fade * self.shown;
-            (s.at, s.far * self.scale, s.size * self.scale.sqrt(), self.tones[near.tone].map(|c| 0.72 + 0.28 * c), light)
+            (s.at, s.far * self.scale, s.size * self.scale.sqrt(), near.tone.map(|c| 0.5 + 0.5 * c), light)
         })
     }
 }
@@ -665,7 +668,7 @@ mod tests {
     use super::*;
 
     fn wish(playing: bool) -> Wish {
-        Wish { playing, tones: [[1.0, 0.56, 0.22], [0.3, 0.5, 1.0]], two: false, sparks: true, pulse: None, strength: 0.75, reach: 0.7, every_screen: false }
+        Wish { playing, tones: [[0.88, 0.05, 0.24], [0.89, 0.71, 0.05]], two: true, sparks: true, pulse: None, strength: 0.75, reach: 0.7, every_screen: false }
     }
 
     fn drum(t: f32) -> [f32; 4] {
@@ -731,10 +734,22 @@ mod tests {
         light.step(&wish(true), [0.0; 4], [1280.0, 720.0], 0.0);
         let segment = (0..SEGMENTS).max_by(|a, b| light.glow[*a].core.total_cmp(&light.glow[*b].core)).unwrap();
         let rgb = |far: f32| { let p = light.shade(segment, far); [p >> 16 & 255, p >> 8 & 255, p & 255] };
-        assert!(rgb(0.5)[2] > 180, "{:?}", rgb(0.5));
+        assert!(rgb(0.5)[2] > 150, "{:?}", rgb(0.5));
         let far = (0..90).map(|d| rgb(d as f32)).find(|c| c[0] < 130 && c[0] > 60).unwrap();
-        assert!(far[0] > far[1] && far[1] > far[2], "{far:?}");
+        let tone = light.glow[segment].tone;
+        for c in 1..3 {
+            assert!((far[c] as f32 / far[0] as f32 - tone[c] / tone[0]).abs() < 0.03, "{far:?} {tone:?}");
+        }
         assert_eq!(light.shade(segment, 99.0), 0);
+    }
+
+    #[test]
+    fn the_two_colours_melt_into_each_other() {
+        let light = played(3.0, drum);
+        for i in 0..SEGMENTS {
+            let (a, b) = (light.glow[i].tone, light.glow[(i + 1) % SEGMENTS].tone);
+            assert!(a.iter().zip(b).all(|(a, b)| (a - b).abs() < 0.04), "{i}: {a:?} {b:?}");
+        }
     }
 
     #[test]
