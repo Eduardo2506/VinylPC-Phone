@@ -66,6 +66,7 @@ mod window_controls;
 mod ambience;
 mod film;
 pub(crate) mod desk;
+mod desk_words;
 mod karaoke;
 mod listen;
 mod player_ipod;
@@ -667,6 +668,9 @@ impl Shell {
             if let Ok(shader) = renderer.shader(gpu, include_str!("../shaders/warp.agsl")) {
                 self.warp = Some(shader);
             }
+        }
+        if self.desk_on() {
+            self.load_desk(|source| renderer.shader(gpu, source).map_err(|e| eprintln!("{e}")).ok());
         }
         if self.visual.wants_sky() {
             if let Ok(shader) = renderer.shader(gpu, include_str!("../shaders/visual.agsl")) {

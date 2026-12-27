@@ -86,6 +86,18 @@ impl Shell {
         }
     }
 
+    pub(super) fn flip_mute(&mut self, now: f32) {
+        let level = self.shown_volume();
+        let next = if level <= 0.001 {
+            self.volume.prev_volume.clamp(0.1, 1.0)
+        } else {
+            self.volume.prev_volume = level;
+            0.0
+        };
+        self.move_volume(next, now);
+        self.settle_volume(now);
+    }
+
     // moves this computer's volume, or the steered phone's a few times a second while the drag goes on
     fn move_volume(&mut self, level: f32, now: f32) {
         if self.steered().and_then(|r| r.volume).is_none() {

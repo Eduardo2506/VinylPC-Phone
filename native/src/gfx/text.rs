@@ -40,8 +40,26 @@ pub enum Align {
     Right,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Face {
+    Poster,
+    Slab,
+    Pen,
+}
+
+type FaceNames = (String, cosmic_text::Weight, cosmic_text::Style);
+
+fn face_choices(face: Face) -> [(&'static str, &'static str); 2] {
+    match face {
+        Face::Poster => [("Impact", "impact.ttf"), ("Arial Black", "ariblk.ttf")],
+        Face::Slab => [("Rockwell Extra Bold", "ROCKEB.TTF"), ("Georgia", "georgiab.ttf")],
+        Face::Pen => [("Ink Free", "Inkfree.ttf"), ("Segoe Print", "segoepr.ttf")],
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct TextStyle {
+    pub face: Option<Face>,
     pub size: f32,
     pub weight: Weight,
     pub color: Color,
@@ -57,7 +75,7 @@ pub struct TextStyle {
 
 impl TextStyle {
     pub fn new(size: f32, weight: Weight, color: Color) -> Self {
-        Self { size, weight, color, line_height: 1.25, max_width: None, align: Align::Left, tracking: TRACKING, max_lines: None, mono: false }
+        Self { face: None, size, weight, color, line_height: 1.25, max_width: None, align: Align::Left, tracking: TRACKING, max_lines: None, mono: false }
     }
 
     pub fn wrap(mut self, width: f32) -> Self {
@@ -82,6 +100,11 @@ impl TextStyle {
 
     pub fn tracking(mut self, em: f32) -> Self {
         self.tracking = em;
+        self
+    }
+
+    pub fn face(mut self, face: Face) -> Self {
+        self.face = Some(face);
         self
     }
 
@@ -159,6 +182,7 @@ pub struct TextSystem {
     module_font_paths: Vec<std::path::PathBuf>,
     module_font_faces: Vec<fontdb::ID>,
     module_font_family: Option<String>,
+    faces: [Option<Option<FaceNames>>; 3],
     use_module_font: bool,
     swash: SwashCache,
     mask_alloc: AtlasAllocator,
@@ -214,6 +238,7 @@ impl TextSystem {
             module_font_paths: Vec::new(),
             module_font_faces: Vec::new(),
             module_font_family: None,
+            faces: [None, None, None],
             use_module_font: false,
             swash: SwashCache::new(),
             mask_alloc: AtlasAllocator::new(size2(MASK_ATLAS as i32, MASK_ATLAS as i32)),
@@ -240,6 +265,7 @@ impl TextSystem {
         match rx.try_recv() {
             Ok(full) => {
                 self.fonts = full;
+                self.faces = [None, None, None];
                 self.pending_fonts = None;
                 self.module_font_faces.clear();
                 self.load_module_fonts();
@@ -494,9 +520,33 @@ impl TextSystem {
         let _ = self.sweep_idle();
     }
 
+    fn find_face(&mut self, face: Face) -> Option<FaceNames> {
+        if let Some(known) = &self.faces[face as usize] {
+            return known.clone();
+        }
+        let folder = std::env::var_os("SystemRoot").map(|root| std::path::Path::new(&root).join("Fonts"));
+        let mut found = None;
+        for (family, file) in face_choices(face) {
+            let wanted = |f: &fontdb::FaceInfo| f.families.iter().any(|(name, _)| name == family) || f.post_script_name.replace('-', "").eq_ignore_ascii_case(&family.replace(' ', ""));
+            let bold = |f: &fontdb::FaceInfo| (f.style != fontdb::Style::Normal, f.weight.0.abs_diff(700));
+            let look = |db: &fontdb::Database| db.faces().filter(|f| wanted(f)).min_by_key(|f| bold(f)).map(|f| (f.families[0].0.clone(), f.weight, f.style));
+            found = look(self.fonts.db()).or_else(|| {
+                let path = folder.as_ref()?.join(file);
+                self.fonts.db_mut().load_font_file(path).ok()?;
+                look(self.fonts.db())
+            });
+            if found.is_some() {
+                break;
+            }
+        }
+        self.faces[face as usize] = Some(found.clone());
+        found
+    }
+
     // measures text without building a placed-glyph vec, so layout probes stay light
     fn shape_metrics(&mut self, text: &str, style: &TextStyle) -> (f32, f32) {
         self.shape_misses += 1;
+        let special = style.face.and_then(|face| self.find_face(face));
         let metrics = Metrics::new(style.size, style.size * style.line_height);
         let mut buffer = Buffer::new(&mut self.fonts, metrics);
         let single = style.max_lines == Some(1);
@@ -511,7 +561,10 @@ impl TextSystem {
             Weight::SemiBold => cosmic_text::Weight::SEMIBOLD,
             Weight::Bold => cosmic_text::Weight::BOLD,
         };
-        let attrs = Attrs::new().family(if style.mono { MONO_FAMILY } else { Family::Name(family.unwrap_or(INTER_FAMILY)) }).weight(weight).letter_spacing(style.tracking);
+        let attrs = match &special {
+            Some((name, weight, slant)) => Attrs::new().family(Family::Name(name)).weight(*weight).style(*slant).letter_spacing(style.tracking),
+            None => Attrs::new().family(if style.mono { MONO_FAMILY } else { Family::Name(family.unwrap_or(INTER_FAMILY)) }).weight(weight).letter_spacing(style.tracking),
+        };
         let align = match style.align {
             Align::Left => None,
             Align::Center => Some(cosmic_text::Align::Center),
@@ -528,6 +581,7 @@ impl TextSystem {
     }
 
     fn shape(&mut self, text: &str, style: &TextStyle, scale: f32) -> Laid {
+        let special = style.face.and_then(|face| self.find_face(face));
         let metrics = Metrics::new(style.size, style.size * style.line_height);
         let mut buffer = Buffer::new(&mut self.fonts, metrics);
         let single = style.max_lines == Some(1);
@@ -542,7 +596,10 @@ impl TextSystem {
             Weight::SemiBold => cosmic_text::Weight::SEMIBOLD,
             Weight::Bold => cosmic_text::Weight::BOLD,
         };
-        let attrs = Attrs::new().family(if style.mono { MONO_FAMILY } else { Family::Name(family.unwrap_or(INTER_FAMILY)) }).weight(weight).letter_spacing(style.tracking);
+        let attrs = match &special {
+            Some((name, weight, slant)) => Attrs::new().family(Family::Name(name)).weight(*weight).style(*slant).letter_spacing(style.tracking),
+            None => Attrs::new().family(if style.mono { MONO_FAMILY } else { Family::Name(family.unwrap_or(INTER_FAMILY)) }).weight(weight).letter_spacing(style.tracking),
+        };
         let align = match style.align {
             Align::Left => None,
             Align::Center => Some(cosmic_text::Align::Center),
@@ -674,7 +731,7 @@ fn layout_key(text: &str, style: &TextStyle, scale: f32) -> u64 {
     mix(&mut h, style.size.to_bits() as u64 | ((style.line_height.to_bits() as u64) << 32));
     mix(&mut h, style.tracking.to_bits() as u64 | ((scale.to_bits() as u64) << 32));
     mix(&mut h, style.max_width.map_or(u64::MAX, |w| w.to_bits() as u64));
-    let flags = (style.weight as u64) | ((style.align as u64) << 2) | (style.max_lines.map_or(0, |n| n as u64 + 1) << 8) | (u64::from(style.mono) << 7);
+    let flags = (style.weight as u64) | ((style.align as u64) << 2) | (style.max_lines.map_or(0, |n| n as u64 + 1) << 8) | (u64::from(style.mono) << 7) | (style.face.map_or(0, |f| f as u64 + 1) << 60);
     mix(&mut h, flags);
     h ^ (h >> 32)
 }

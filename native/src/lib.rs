@@ -2353,15 +2353,45 @@ fn headless(args: &[String], gpu_prefs: &gfx::GpuPrefs) -> Result<(), String> {
         own.input.pointer = pair("--pointer");
         let until = Instant::now() + Duration::from_secs_f32(value("--desk-for").and_then(|v| v.parse().ok()).unwrap_or(4.0));
         let begun = Instant::now();
+        let mut taken = -1;
+        let (mut tapped, mut told) = (0, 0);
         while Instant::now() < until {
             shell.prepare_desk(true);
             shell.pump(&gpu, &mut renderer);
+            if let Some(taps) = value("--desk-taps") {
+                let step = begun.elapsed().as_secs_f32() - 2.0;
+                let spots: Vec<(f32, f32)> = taps.split(';').filter_map(|t| t.split_once(',').and_then(|(x, y)| Some((x.parse().ok()?, y.parse().ok()?)))).collect();
+                let (at, part) = ((step.max(0.0) / 1.2) as usize, step.rem_euclid(1.2));
+                if let Some((x, y)) = spots.get(at).filter(|_| step > 0.0) {
+                    own.input.pointer = Some((*x, *y));
+                    if part > 0.3 && tapped == at * 2 {
+                        own.pointer_button(true);
+                        tapped += 1;
+                    } else if part > 0.45 && tapped == at * 2 + 1 {
+                        own.pointer_button(false);
+                        tapped += 1;
+                    } else if part > 1.0 && told == at {
+                        println!("{x},{y} -> {}", shell.desk_state());
+                        told += 1;
+                    }
+                }
+            }
             scene.begin(w, h, scale);
             own.begin(time + begun.elapsed().as_secs_f32(), 1.0 / 30.0);
             shell.draw_desk(&mut own, &mut scene, &mut text, (w, h), 48.0);
             own.end();
             renderer.render(&gpu, &mut scene, &mut text, pw, ph, Some((&stand_in, surface_format, wgpu::SurfaceColorSpace::Srgb)));
-            std::thread::sleep(Duration::from_millis(25));
+            let left = until.saturating_duration_since(Instant::now()).as_secs_f32();
+            if let (Some(shots), Some(path)) = (value("--desk-shots").and_then(|v| v.parse::<f32>().ok()), value("--snapshot")) {
+                let due = ((shots * 0.1 - left) / 0.1) as i32;
+                if left < shots * 0.1 && due > taken {
+                    taken = due;
+                    if let Some((width, height, pixels)) = renderer.read_pixels(&gpu) {
+                        image::save_buffer(format!("{path}-{taken:02}.png"), &pixels, width, height, image::ColorType::Rgba8).map_err(|e| e.to_string())?;
+                    }
+                }
+            }
+            std::thread::sleep(Duration::from_millis(12));
         }
         println!("desk film {:?}", shell.film.stream.as_ref().map(|(_, s)| (s.width, s.height)));
     }

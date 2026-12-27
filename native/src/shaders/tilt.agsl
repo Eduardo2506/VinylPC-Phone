@@ -1,0 +1,21 @@
+uniform shader content;
+uniform float2 size;
+uniform float2 pivot;
+uniform float sine;
+uniform float cosine;
+uniform float deep;
+
+half4 seen(float2 p) {
+    float dx = p.x - pivot.x;
+    float u = dx * deep / (cosine * deep - dx * sine);
+    float k = (deep + u * sine) / deep;
+    float2 at = float2(pivot.x + u, pivot.y + (p.y - pivot.y) * k);
+    if (at.x < 0.5 || at.y < 0.5 || at.x > size.x - 0.5 || at.y > size.y - 0.5) {
+        return half4(0.0);
+    }
+    return content.eval(at);
+}
+
+half4 main(float2 p) {
+    return (seen(p + float2(-0.25, 0.0)) + seen(p + float2(0.25, 0.0))) * 0.5;
+}
