@@ -21,6 +21,8 @@ import com.mochyy.mochymusic.songedit.SongEdits
 import com.mochyy.mochymusic.utils.VideoStreams
 import com.mochyy.mochymusic.utils.rememberPreference
 import com.mochyy.mochymusic.utils.toVideoStreams
+import com.mochyy.mochymusic.utils.youtubeIdOrNull
+import com.music.innertube.YouTube
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -74,6 +76,15 @@ private fun normalizedArtistNames(raw: String): List<String> =
 
 suspend fun ownMusicVideo(mediaId: String): OfficialMusicVideo? =
     CatalogBackend.resolveVideoStreams(mediaId).getOrNull()?.toVideoStreams()?.let { OfficialMusicVideo(mediaId, it) }
+
+private suspend fun albumVideoId(mediaId: String, title: String): String? {
+    val songId = youtubeIdOrNull(mediaId) ?: return null
+    val album = CatalogBackend.queue(videoIds = listOf(songId)).getOrNull()?.firstOrNull()?.album?.id ?: return null
+    val wanted = normalizeCanvasSongTitle(title)
+    return YouTube.albumVideos(album).getOrNull()
+        ?.firstOrNull { normalizeCanvasSongTitle(it.title).equals(wanted, ignoreCase = true) }
+        ?.id
+}
 
 suspend fun findOfficialMusicVideoId(title: String, artist: String): String? {
     if (title.isBlank() || artist.isBlank() || !CatalogBackend.isAvailable.value) return null
@@ -202,7 +213,7 @@ internal suspend fun lookUpVideo(mediaId: String, title: String, artist: String,
         val resolved = when {
             picked != null -> ownMusicVideo(picked)
             isVideoSong -> ownMusicVideo(mediaId)
-            else -> findOfficialMusicVideo(title, artist)
+            else -> albumVideoId(mediaId, title)?.let { ownMusicVideo(it) } ?: findOfficialMusicVideo(title, artist)
         }
         resolved?.let { YouTubeVideoUrlCache.put(key, it) }
         resolved

@@ -19,6 +19,7 @@ import com.music.innertube.models.Run
 import com.music.innertube.models.SongItem
 import com.music.innertube.models.WatchEndpoint
 import com.music.innertube.models.WatchEndpoint.WatchEndpointMusicSupportedConfigs.WatchEndpointMusicConfig.Companion.MUSIC_VIDEO_TYPE_ATV
+import com.music.innertube.models.WatchEndpoint.WatchEndpointMusicSupportedConfigs.WatchEndpointMusicConfig.Companion.MUSIC_VIDEO_TYPE_OMV
 import com.music.innertube.models.YouTubeClient
 import com.music.innertube.models.YouTubeClient.Companion.WEB
 import com.music.innertube.models.YouTubeClient.Companion.WEB_REMIX
@@ -377,6 +378,12 @@ object YouTube {
                 descriptionRuns = descriptionRuns
             )
         }
+    }
+
+    suspend fun albumVideos(browseId: String): Result<List<SongItem>> = runCatching {
+        val response = innerTube.browse(WEB_REMIX, browseId).body<BrowseResponse>()
+        val album = AlbumItem(browseId = browseId, playlistId = "", title = "", artists = null, thumbnail = "")
+        AlbumPage.getSongs(response, album).filter { it.musicVideoType == MUSIC_VIDEO_TYPE_OMV }
     }
 
     suspend fun albumSongs(playlistId: String, album: AlbumItem? = null): Result<List<SongItem>> = runCatching {

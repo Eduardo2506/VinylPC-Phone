@@ -1548,6 +1548,14 @@ impl InnerTube {
     }
 
     // finds the official music video id matching a song, or returns its own id when it already is a video
+    async fn album_video(&self, song: &SongItem) -> Option<String> {
+        let album = song.album.as_ref().map(|a| a.id.as_str()).filter(|id| id.starts_with("MPREb_"))?;
+        let want = fold_match(&song.title);
+        let page = self.album(album).await.ok()?;
+        let twin = page.songs.into_iter().find(|s| s.music_video_type.as_deref() == Some("MUSIC_VIDEO_TYPE_OMV") && fold_match(&s.title) == want)?;
+        Some(twin.id)
+    }
+
     pub async fn find_music_video_id(&self, song: &SongItem) -> Option<String> {
         if song.is_video() {
             return Some(song.id.clone());
@@ -1555,6 +1563,9 @@ impl InnerTube {
         let artist = song.artist_names();
         if song.title.trim().is_empty() || artist.trim().is_empty() {
             return None;
+        }
+        if let Some(paired) = self.album_video(song).await {
+            return Some(paired);
         }
         let found = self.search(&format!("{} {}", song.title, artist), "videos").await.ok()?;
         let want_title = fold_match(&song.title);
@@ -2113,6 +2124,16 @@ fn split_artists(raw: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    #[ignore]
+    async fn live_a_film_is_found_through_its_album() {
+        let raw = std::fs::read(std::env::var("VINYL_TEST_SONGS").unwrap()).unwrap();
+        let tube = InnerTube::new();
+        for song in serde_json::from_slice::<Vec<SongItem>>(&raw).unwrap() {
+            println!("=> {} | disco {:?} | video {:?}", song.title, tube.album_video(&song).await, tube.find_music_video_id(&song).await);
+        }
+    }
 
     #[tokio::test]
     #[ignore]
