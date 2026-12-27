@@ -17,7 +17,7 @@ use vinyl_core::youtube::models::{SongItem, VideoStreamInfo};
 
 const REST: f32 = 2.6;
 const BESIDE: f32 = 0.64;
-const QUALITIES: [u32; 3] = [1080, 720, 480];
+pub(super) const QUALITIES: [u32; 3] = [1080, 720, 480];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum Words {
@@ -144,7 +144,7 @@ impl Shell {
     }
 
     pub(crate) fn wants_film(&self) -> bool {
-        self.film.open || yt_video_enabled(&self.settings)
+        self.film.open || self.desk_film() || yt_video_enabled(&self.settings)
     }
 
     pub(crate) fn ask_film(&mut self, song: SongItem) {
@@ -166,8 +166,11 @@ impl Shell {
     }
 
     fn film_limit(&self) -> u32 {
-        if !self.film.open {
+        if !self.film_whole() {
             return if canvas_high_quality(&self.settings) { 720 } else { 480 };
+        }
+        if !self.film.open {
+            return self.desk_quality();
         }
         let saving = pref_bool(&self.settings, &["behavior", "dataSaver"], false);
         let best = if saving { 480 } else { pref_f32(&self.settings, &["film", "ceiling"], 1080.0) as u32 };
@@ -176,7 +179,7 @@ impl Shell {
 
     pub(crate) fn tune_film(&mut self, whole: bool) {
         let heavy = self.yt_video.as_ref().is_some_and(|v| v.is_whole() && v.version() == self.film.version && v.strained());
-        if whole && heavy && self.film_quality().is_none() && self.film.limit > 720 {
+        if self.film.open && whole && heavy && self.film_quality().is_none() && self.film.limit > 720 {
             set_pref(&mut self.settings, &["film", "ceiling"], serde_json::json!(720));
             self.backend.update_settings(self.settings.clone());
         }
@@ -326,13 +329,12 @@ fn pill<'a>(ui: &mut Ui, me: Id) -> El<'a> {
         .scale(press)
 }
 
-fn over(shell: &Shell, scene: &mut Scene, text_system: &mut TextSystem, area: Rect, foot: f32) {
+pub(super) fn over(shell: &Shell, scene: &mut Scene, text_system: &mut TextSystem, area: Rect, foot: f32, now: f64) {
     let LyricsState::Found(found) = &shell.lyrics else { return };
     if !found.is_synced {
         return;
     }
     let lines: Vec<&LyricLine> = found.lines.iter().filter(|l| !l.text.trim().is_empty()).collect();
-    let now = shell.lyrics_clock();
     let Some(verse) = verse(&lines, now).filter(|v| v.wait.is_none_or(|w| w <= 0.0)) else { return };
     let line = lines[verse.at];
     let next = lines.get(verse.at + 1).copied();
@@ -451,7 +453,7 @@ pub(super) fn draw(shell: &mut Shell, ui: &mut Ui, scene: &mut Scene, text_syste
         beside(shell, ui, scene, text_system, Rect::new(from + 40.0 * (1.0 - side), 0.0, w - from - 16.0, h), side, anim);
     }
     if mode == Words::Over && rolling > 0.5 {
-        over(shell, scene, text_system, area, (h * 0.075) + (148.0 - h * 0.075).max(0.0) * awake);
+        over(shell, scene, text_system, area, (h * 0.075) + (148.0 - h * 0.075).max(0.0) * awake, shell.lyrics_clock());
     }
 
     let duration = shell.duration();

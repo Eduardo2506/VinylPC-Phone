@@ -60,7 +60,7 @@ struct Steady {
     ready: bool,
 }
 
-fn steady(ui: &mut Ui, real: f64, playing: bool) -> f64 {
+pub(super) fn steady(ui: &mut Ui, real: f64, playing: bool) -> f64 {
     let dt = f64::from(ui.dt());
     let kept = ui.memory::<Steady>(id("float-clock"));
     let guess = kept.at + if playing { dt } else { 0.0 };
@@ -149,7 +149,7 @@ impl Shell {
         self.on_lyrics(self.position())
     }
 
-    fn on_lyrics(&self, position: f64) -> f64 {
+    pub(super) fn on_lyrics(&self, position: f64) -> f64 {
         (position + self.lyrics_offset_ms() as f64 / 1000.0).max(0.0)
     }
 

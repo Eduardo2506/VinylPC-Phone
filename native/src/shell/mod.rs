@@ -65,6 +65,7 @@ mod volume;
 mod window_controls;
 mod ambience;
 mod film;
+pub(crate) mod desk;
 mod karaoke;
 mod listen;
 mod player_ipod;
@@ -280,6 +281,7 @@ pub struct Shell {
     pub(crate) visual: visualizer::Visual,
     pub(crate) karaoke: karaoke::KaraokeUi,
     pub(crate) film: film::FilmUi,
+    pub(crate) desk: desk::DeskUi,
     pub(crate) ambience: ambience::Ambience,
     ipod: player_ipod::Ipod,
     youtube: settings_youtube::YouTubeUi,
@@ -475,6 +477,7 @@ impl Shell {
             visual: visualizer::Visual::default(),
             karaoke: karaoke::KaraokeUi::default(),
             film: film::FilmUi::default(),
+            desk: desk::DeskUi::default(),
             ambience: ambience::Ambience::default(),
             ipod: player_ipod::Ipod::default(),
             youtube: settings_youtube::YouTubeUi::default(),
@@ -660,7 +663,7 @@ impl Shell {
         self.poll_smtc();
         self.sync_light();
         // compile the full player's warp and lyrics bloom shaders only once they're actually needed
-        if self.warp.is_none() && (self.full_open || self.full_progress.is_some() || self.floating_on() || self.karaoke.open || self.film.open) {
+        if self.warp.is_none() && (self.full_open || self.full_progress.is_some() || self.floating_on() || self.desk_on() || self.karaoke.open || self.film.open) {
             if let Ok(shader) = renderer.shader(gpu, include_str!("../shaders/warp.agsl")) {
                 self.warp = Some(shader);
             }
@@ -761,7 +764,11 @@ impl Shell {
         let yt_pos = self.position();
         let yt_paused = !self.playing();
         self.time_film();
-        let whole = self.film.open;
+        let whole = self.film_whole();
+        let desk = self.desk_shows();
+        let near = (self.full_open || self.full_progress.is_some() || self.film.open) && !self.hidden && !self.restricted;
+        let film_shows = near || (desk && self.desk_film());
+        let wake: crate::backend::Wake = if self.desk_film() { std::sync::Arc::new(|| {}) } else { self.wake.clone() };
         if self.yt_video.as_ref().is_some_and(|v| v.is_whole() != whole) {
             if let Some(old) = self.yt_video.take() {
                 old.dispose(renderer);
@@ -779,7 +786,7 @@ impl Shell {
                     old.dispose(renderer);
                 }
                 let next = if whole {
-                    crate::video::YoutubeVideoPlayer::start_whole(song.clone(), info, self.wake.clone())
+                    crate::video::YoutubeVideoPlayer::start_whole(song.clone(), info, wake)
                 } else {
                     crate::video::YoutubeVideoPlayer::start(song.clone(), info, settings_prefs::canvas_high_quality(&self.settings), self.wake.clone())
                 };
@@ -791,7 +798,7 @@ impl Shell {
                 next.dispose(renderer);
             } else {
                 next.sync_clock(yt_pos + shift, yt_paused);
-                next.set_visible((self.full_open || self.full_progress.is_some() || whole) && !self.hidden && !self.restricted);
+                next.set_visible(film_shows);
                 if next.upload(gpu, renderer).is_some() {
                     if let Some(old) = self.yt_video.replace(next) {
                         old.dispose(renderer);
@@ -810,7 +817,7 @@ impl Shell {
                 self.yt_ambient.reset();
             }
         } else if let Some(yt) = self.yt_video.as_mut() {
-            let showing = (self.full_open || self.full_progress.is_some() || whole) && !self.hidden && !self.restricted;
+            let showing = film_shows;
             yt.sync_clock(yt_pos + shift, yt_paused);
             yt.set_visible(showing);
             if showing {
@@ -831,7 +838,8 @@ impl Shell {
             }
         } else if let Some(canvas) = self.canvas.as_mut() {
             // rest the animated cover while a youtube video is actively drawing frames over it
-            let showing = (self.full_open || self.full_progress.is_some()) && !self.hidden && !self.restricted && self.yt_video_image.is_none();
+            let full = (self.full_open || self.full_progress.is_some()) && !self.hidden && !self.restricted;
+            let showing = (full || desk) && self.yt_video_image.is_none();
             let behind = settings_prefs::canvas_background_enabled(&self.settings);
             canvas.set_visible(showing);
             canvas.set_background(showing && behind);
@@ -879,7 +887,7 @@ impl Shell {
             Reply::Image { key, pixels } => {
                 // drop decoded bitmaps that land while hidden so pending images never pile up in ram
                 self.picture_landed = true;
-                if !self.hidden || self.floating_on() {
+                if !self.hidden || self.floating_on() || self.desk_on() {
                     while self.pending_images.len() >= 64 {
                         self.pending_images.pop_front();
                     }
@@ -1209,7 +1217,8 @@ impl Shell {
         for id in self.retired_images.drain(..) {
             renderer.remove_image(id);
         }
-        if let Some(c) = self.canvas.as_mut() {
+        let desk = self.desk_shows();
+        if let Some(c) = self.canvas.as_mut().filter(|_| !desk) {
             c.release_gpu(renderer);
         }
         if let Some(c) = self.col_canvas.as_mut() {
@@ -1218,13 +1227,16 @@ impl Shell {
         if let Some(c) = self.artist_canvas.as_mut() {
             c.release_gpu(renderer);
         }
+        self.col_canvas_image = None;
+        self.artist_canvas_image = None;
+        if desk {
+            return;
+        }
         for yt in [self.yt_video.as_mut(), self.yt_next.as_mut()].into_iter().flatten() {
             yt.release_gpu(renderer);
         }
         self.canvas_image = None;
         self.canvas_bg = None;
-        self.col_canvas_image = None;
-        self.artist_canvas_image = None;
         self.yt_video_image = None;
     }
 

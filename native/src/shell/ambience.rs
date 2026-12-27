@@ -1,11 +1,14 @@
 use super::settings::{card_group, page_title, row_divider, slider_row, toggle_row, toggle_row_note};
 use super::settings_prefs::{animations_enabled, pref_bool, pref_f32, set_pref};
+use super::desk::{DESK, DESK_DIM, DESK_FILM, DESK_PLAYER, DESK_QUALITY, DESK_WORDS};
+use super::film::QUALITIES;
 use super::Shell;
 use crate::audio::Pulse;
 use crate::gfx::{Color, Fill, Rect};
 use crate::glow::{Glow, Light, Wish};
-use crate::theme::{font, BORDER_SUBTLE, TEXT_SECONDARY};
-use crate::ui::{col, id, paint, text, El, Ui};
+use crate::theme::{bold, font, BORDER_SUBTLE, TEXT, TEXT_SECONDARY};
+use crate::widgets::{bounce, hover};
+use crate::ui::{col, div, id, id_at, paint, row, text, text_raw, El, Ui};
 use serde_json::json;
 
 const LIGHT: &[&str] = &["ambience", "light"];
@@ -163,6 +166,24 @@ fn preview<'a>(shell: &mut Shell, ui: &mut Ui, on: bool) -> El<'a> {
     .h(210.0)
 }
 
+fn quality_row<'a>(ui: &mut Ui, now: u32) -> (El<'a>, Option<u32>) {
+    let mut picked = None;
+    let mut choices = row().gap(6.0).no_shrink();
+    for (at, quality) in QUALITIES.into_iter().enumerate() {
+        let me = id_at("am-desk-quality", at);
+        if ui.clicked(me) {
+            picked = Some(quality);
+        }
+        let on = quality == now;
+        let (lit, press) = (hover(ui, me), bounce(ui, me, 1.02, 0.95));
+        let ink = if on { Color::hex(0x101012) } else { TEXT };
+        let back = if on { Color::WHITE } else { Color::WHITE.with_alpha(0.08 + 0.08 * lit) };
+        choices = choices.child(row().id(me).h(30.0).px(13.0).radius(15.0).center().bg(back).scale(press).child(text_raw(format!("{quality}p"), bold(12.5, ink).lines(1))));
+    }
+    let line = row().w_full().px(20.0).py(12.0).align_center().gap(12.0).child(text("Video quality", bold(14.0, TEXT).lines(1))).child(div().grow(1.0)).child(choices);
+    (line, picked)
+}
+
 pub(super) fn page<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'a> {
     let on = shell.light_on();
     let [every, two, sparks] = shell.light_ways();
@@ -177,6 +198,15 @@ pub(super) fn page<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'
     let percent = |v: f32| format!("{}%", (v * 100.0).round() as i32);
     let (r_strength, strength_to) = slider_row(ui, id("am-strength"), "Brightness", percent(strength), strength, 0.2, 1.0, 0.05);
     let (r_reach, reach_to) = slider_row(ui, id("am-reach"), "Size", percent(reach), reach, 0.3, 1.0, 0.05);
+    let desk = shell.desk_on();
+    let [film, player, words] = [DESK_FILM, DESK_PLAYER, DESK_WORDS].map(|path| pref_bool(&shell.settings, path, true));
+    let dim = pref_f32(&shell.settings, DESK_DIM, 0.25);
+    let (r_desk, f_desk) = toggle_row_note(ui, id("am-desk"), Some("tv"), "Live desktop wallpaper", ("The song's video or its cover, behind your icons", TEXT_SECONDARY), desk);
+    let (r_film, f_film) = toggle_row(ui, id("am-desk-film"), Some("play"), "Use the song's video when it has one", film);
+    let (r_player, f_player) = toggle_row(ui, id("am-desk-player"), Some("music"), "Player with 3D covers", player);
+    let (r_words, f_words) = toggle_row(ui, id("am-desk-words"), Some("lyrics"), "Lyrics on the desktop", words);
+    let (r_dim, dim_to) = slider_row(ui, id("am-desk-dim"), "Darken", percent(dim), dim, 0.0, 0.8, 0.05);
+    let (r_quality, quality_to) = quality_row(ui, shell.desk_quality());
     let mut keep = |path: &[&str], value: serde_json::Value| {
         set_pref(&mut shell.settings, path, value);
         *dirty = true;
@@ -196,6 +226,17 @@ pub(super) fn page<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'
     if f_float {
         keep(&["floating", "on"], json!(!floating));
     }
+    for (flipped, path, was) in [(f_desk, DESK, desk), (f_film, DESK_FILM, film), (f_player, DESK_PLAYER, player), (f_words, DESK_WORDS, words)] {
+        if flipped {
+            keep(path, json!(!was));
+        }
+    }
+    if let Some(v) = quality_to {
+        keep(DESK_QUALITY, json!(v));
+    }
+    if let Some(v) = dim_to {
+        keep(DESK_DIM, json!(v));
+    }
     if let Some(v) = strength_to {
         keep(&["ambience", "strength"], json!(v));
     }
@@ -213,6 +254,17 @@ pub(super) fn page<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'
         .child_if(on, || r_two)
         .child_if(on, row_divider)
         .child_if(on, || r_every);
+    let desktop = card_group()
+        .child(r_desk)
+        .child_if(desk, row_divider)
+        .child_if(desk, || r_dim)
+        .child_if(desk, row_divider)
+        .child_if(desk, || r_film)
+        .child_if(desk && film, || r_quality)
+        .child_if(desk, row_divider)
+        .child_if(desk, || r_player)
+        .child_if(desk, row_divider)
+        .child_if(desk, || r_words);
     col()
         .w_full()
         .child(page_title("Ambience"))
@@ -220,6 +272,8 @@ pub(super) fn page<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'
         .child(crate::ui::div().h(10.0))
         .child(light)
         .child(text("The light rests when the music stops, and hides while a game or a video fills the screen.", font(12.5, TEXT_SECONDARY)).margin(10.0, 8.0, 16.0, 8.0))
+        .child_if(cfg!(windows), || desktop)
+        .child_if(cfg!(windows), || text("It rests while other windows cover the desktop, and your own wallpaper returns when you turn it off. 1080p looks sharper and uses more power.", font(12.5, TEXT_SECONDARY)).margin(10.0, 8.0, 16.0, 8.0))
         .child(card_group().child(r_float))
 }
 

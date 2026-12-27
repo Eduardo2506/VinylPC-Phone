@@ -7,6 +7,8 @@ mod downloads;
 mod firewall;
 #[cfg(any(target_os = "linux", windows))]
 mod float_window;
+#[cfg(windows)]
+mod desk_window;
 mod gfx;
 mod i18n;
 #[cfg(target_os = "linux")]
@@ -350,6 +352,10 @@ struct Running {
     close_requested: bool,
     #[cfg(any(target_os = "linux", windows))]
     float: Option<float_window::FloatWindow>,
+    #[cfg(windows)]
+    desk: Option<desk_window::DeskWindow>,
+    #[cfg(windows)]
+    desk_retry: Option<Instant>,
     #[cfg(any(target_os = "linux", windows))]
     tray: TrayWindow,
     // the finger on the glass on a touch screen, how fast a flicked list is still gliding, and whether the pointer goes once the finger's gone
@@ -708,6 +714,8 @@ impl ApplicationHandler for App {
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         #[cfg(any(target_os = "linux", windows))]
         let float = self.running.as_mut().and_then(|r| r.tick_float(event_loop));
+        #[cfg(windows)]
+        let float = float.into_iter().chain(self.running.as_mut().and_then(|r| r.tick_desk(event_loop))).min();
         self.settle(event_loop);
         #[cfg(any(target_os = "linux", windows))]
         if let Some(at) = float {
@@ -870,6 +878,43 @@ impl Running {
         next
     }
 
+    #[cfg(windows)]
+    fn tick_desk(&mut self, event_loop: &ActiveEventLoop) -> Option<Instant> {
+        if !self.shell.desk_on() {
+            if self.desk.take().is_some() {
+                self.shell.prepare_desk(false);
+            }
+            self.desk_retry = None;
+            return None;
+        }
+        let now = Instant::now();
+        if self.desk.as_ref().is_some_and(|d| d.lost()) {
+            self.desk = None;
+            self.desk_retry = Some(now + Duration::from_secs(2));
+        }
+        if self.desk.is_none() {
+            if let Some(at) = self.desk_retry.filter(|at| now < *at) {
+                return Some(at);
+            }
+            match desk_window::DeskWindow::open(event_loop, &self.gpu) {
+                Ok(desk) => self.desk = Some(desk),
+                Err(why) => {
+                    diag::log(&format!("desktop: {why}"));
+                    let again = now + Duration::from_secs(20);
+                    self.desk_retry = Some(again);
+                    self.shell.prepare_desk(false);
+                    return Some(again);
+                }
+            }
+        }
+        let time = self.started.elapsed().as_secs_f32();
+        let next = self.desk.as_mut()?.tick(now, time, &self.gpu, &mut self.renderer, &mut self.text, &mut self.shell);
+        if self.shell.window_request.is_some() {
+            self.dirty = true;
+        }
+        Some(next)
+    }
+
     fn open(event_loop: &ActiveEventLoop, wake: backend::Wake, gpu_prefs: &gfx::GpuPrefs) -> Result<Self, String> {
         let attrs = window_attributes();
         let window = Arc::new(event_loop.create_window(attrs).map_err(|e| format!("Couldn't open the window ({e})."))?);
@@ -952,6 +997,10 @@ impl Running {
             close_requested: false,
             #[cfg(any(target_os = "linux", windows))]
             float: None,
+            #[cfg(windows)]
+            desk: None,
+            #[cfg(windows)]
+            desk_retry: None,
             #[cfg(any(target_os = "linux", windows))]
             tray: TrayWindow::default(),
             finger: None,
@@ -2289,6 +2338,32 @@ fn headless(args: &[String], gpu_prefs: &gfx::GpuPrefs) -> Result<(), String> {
             renderer.render(&gpu, &mut scene, &mut text, pw, ph, Some((&stand_in, surface_format, wgpu::SurfaceColorSpace::Srgb)));
             std::thread::sleep(Duration::from_millis(16));
         }
+    }
+
+    #[cfg(windows)]
+    if let Some(long) = value("--desk-real").and_then(|v| v.parse::<f32>().ok()) {
+        let begun = Instant::now();
+        let until = begun + Duration::from_secs_f32(long);
+        let events = winit::event_loop::EventLoop::new().map_err(|e| e.to_string())?;
+        let mut trial = desk_window::Trial { gpu: &gpu, renderer: &mut renderer, text: &mut text, shell: &mut shell, begun, until, desk: None, drawn: 0 };
+        events.run_app(&mut trial).map_err(|e| e.to_string())?;
+    }
+    if flag("--desk") {
+        let mut own = ui::Ui::new();
+        own.input.pointer = pair("--pointer");
+        let until = Instant::now() + Duration::from_secs_f32(value("--desk-for").and_then(|v| v.parse().ok()).unwrap_or(4.0));
+        let begun = Instant::now();
+        while Instant::now() < until {
+            shell.prepare_desk(true);
+            shell.pump(&gpu, &mut renderer);
+            scene.begin(w, h, scale);
+            own.begin(time + begun.elapsed().as_secs_f32(), 1.0 / 30.0);
+            shell.draw_desk(&mut own, &mut scene, &mut text, (w, h), 48.0);
+            own.end();
+            renderer.render(&gpu, &mut scene, &mut text, pw, ph, Some((&stand_in, surface_format, wgpu::SurfaceColorSpace::Srgb)));
+            std::thread::sleep(Duration::from_millis(25));
+        }
+        println!("desk film {:?}", shell.film.stream.as_ref().map(|(_, s)| (s.width, s.height)));
     }
 
     if let Some(path) = value("--snapshot") {
