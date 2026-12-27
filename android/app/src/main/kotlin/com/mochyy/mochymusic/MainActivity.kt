@@ -1788,7 +1788,7 @@ class MainActivity : ComponentActivity() {
         val uri = intent.data
         val text = uri?.toString() ?: intent.extras?.getString(Intent.EXTRA_TEXT)
         givenList = when {
-            text != null && com.mochyy.mochymusic.importer.HandedLink.isOurs(text) ->
+            text != null && (com.mochyy.mochymusic.importer.HandedLink.isOurs(text) || com.mochyy.mochymusic.importer.ShortLink.find(text) != null) ->
                 com.mochyy.mochymusic.ui.screens.settings.importsync.GivenList.Link(text)
             intent.action == Intent.ACTION_VIEW && uri?.scheme == "content" ->
                 com.mochyy.mochymusic.ui.screens.settings.importsync.GivenList.File(uri)

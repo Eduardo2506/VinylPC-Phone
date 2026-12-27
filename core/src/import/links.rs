@@ -76,6 +76,12 @@ pub async fn fetch(innertube: &InnerTube, input: &str) -> Result<ImportList, Str
         return ours(innertube, input).await;
     }
     let text = URL.find(input).map_or(input, |m| m.as_str());
+    if handed::is_short(text) {
+        let short = if text.starts_with("http") { text.to_string() } else { format!("https://{text}") };
+        if let Some(whole) = handed::open_short(&short).await {
+            return ours(innertube, &whole).await;
+        }
+    }
     let link = match detect(text) {
         Some(link) => link,
         None if text.to_lowercase().contains("tidal.com") => return Err(TIDAL.into()),
@@ -301,6 +307,20 @@ async fn youtube_list(innertube: &InnerTube, id: &str) -> Result<ImportList, Str
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    #[ignore]
+    async fn live_a_short_link_brings_the_whole_list() {
+        let innertube = InnerTube::new();
+        let whole = std::env::var("VINYL_TEST_LINK").unwrap();
+        let short = handed::shorten(&innertube.http, &whole).await.unwrap();
+        println!("{short}");
+        for link in [short, "https://is.gd/C09BEk".to_string()] {
+            let list = fetch(&innertube, &link).await.unwrap();
+            println!("{} {}", list.name, list.tracks.len());
+            assert!(!list.tracks.is_empty());
+        }
+    }
 
     #[test]
     fn tells_links_apart() {

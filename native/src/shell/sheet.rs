@@ -683,19 +683,24 @@ fn finish(shell: &mut Shell, songs: Vec<SongItem>, then: Then) {
     }
 }
 
+pub(super) fn list_link(shell: &mut Shell, link: String, short: bool) {
+    let long = !short && link.len() > handed::ONE_MESSAGE;
+    if !crate::system::copy_text(link) {
+        return shell.toast("Couldn't copy the link. Try again in a moment.".into());
+    }
+    if long {
+        return shell.good_news("Link copied. This list is long, so its link fits in WhatsApp but not in one Discord message.".into());
+    }
+    shell.good_news("Link copied. Paste it in WhatsApp, Discord or wherever you want.".into());
+}
+
 fn hand_over(shell: &mut Shell, name: &str, songs: &[SongItem]) {
     if !songs.iter().any(|s| handed::is_song(&s.id)) {
         return shell.toast("The songs in this list only live on this computer, so they can't be shared.".into());
     }
     if let Some(link) = handed::link(name, songs) {
-        let long = link.len() > handed::ONE_MESSAGE;
-        if crate::system::copy_text(link) {
-            if long {
-                return shell.good_news("Link copied. This list is long, so its link fits in WhatsApp but not in one Discord message.".into());
-            }
-            return shell.good_news("Link copied. Paste it in WhatsApp, Discord or wherever you want.".into());
-        }
-        return shell.toast("Couldn't copy the link. Try again in a moment.".into());
+        shell.backend.shorten_list(link);
+        return shell.toast("Creating the link…".into());
     }
     let saved = handed::file(name, songs).zip(downloads_folder()).and_then(|(bytes, folder)| {
         let path = folder.join(handed::file_name(name));

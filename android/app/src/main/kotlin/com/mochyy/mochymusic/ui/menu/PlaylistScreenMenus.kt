@@ -380,8 +380,10 @@ fun LocalPlaylistMenu(
                                 )
                             },
                             onClick = {
-                                if (!canGive || !HandedList.copyLink(context, playlist.playlist.name, given)) {
-                                    externalUrl?.let { copyPlaylistLink(context, playlist.playlist.name, it, R.string.link_copied) }
+                                sharing.launch {
+                                    if (!canGive || !HandedList.copyLink(context, playlist.playlist.name, given)) {
+                                        externalUrl?.let { copyPlaylistLink(context, playlist.playlist.name, it, R.string.link_copied) }
+                                    }
                                 }
                                 onDismiss()
                             }

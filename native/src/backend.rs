@@ -115,6 +115,7 @@ pub enum Reply {
     // a picture picked for the playlist sheet's cover
     PickedPicture(PathBuf),
     Import(ImportNews),
+    ListLink { link: String, short: bool },
     // live shows and music videos off the pages of the artists played most
     ArtistVideos { live: Vec<SongItem>, music: Vec<SongItem> },
     Collection { id: CollectionId, result: Result<Collection, String> },
@@ -387,6 +388,7 @@ enum Request {
     ImportLink(String),
     ImportFile,
     ImportPaths(Vec<PathBuf>),
+    ShortenList(String),
     ImportWatch { run: u64, folder: PathBuf },
     ImportSpotify(u64),
     ImportAccount { name: String, photo: Option<String> },
@@ -1694,6 +1696,10 @@ impl Backend {
                                     }
                                     _ => Some(Reply::Import(ImportNews::NothingPicked)),
                                 },
+                                Request::ShortenList(link) => {
+                                    let short = import::handed::shorten(&innertube.http, &link).await;
+                                    Some(Reply::ListLink { short: short.is_some(), link: short.unwrap_or(link) })
+                                }
                                 Request::ImportPaths(paths) => {
                                     let read = tokio::task::spawn_blocking(move || import::files::read(&paths)).await;
                                     Some(Reply::Import(ImportNews::Read(read.unwrap_or_else(|_| Err(UNREADABLE_FILE.into())))))
@@ -2000,6 +2006,10 @@ impl Backend {
 
     pub fn import_file(&self) {
         let _ = self.requests.send(Request::ImportFile);
+    }
+
+    pub fn shorten_list(&self, link: String) {
+        let _ = self.requests.send(Request::ShortenList(link));
     }
 
     pub fn import_paths(&self, paths: Vec<PathBuf>) {

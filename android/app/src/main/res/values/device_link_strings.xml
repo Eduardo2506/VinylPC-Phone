@@ -138,7 +138,7 @@
     <string name="cast_screen">Vinyl screen on the TV</string>
     <string name="cast_screen_on">Disc, cover and lyrics. Tap to send only the music</string>
     <string name="cast_screen_off">Only the music. Tap to show disc, cover and lyrics</string>
-    <string name="handed_list_words">Listen to my list “%1$s” on Vinyl: %2$s</string>
+    <string name="handed_list_words">🎵 %1$s · %2$s\nListen to it on Vinyl: %3$s</string>
     <string name="handed_list_only_here">The songs in this list only live on this phone, so they can\'t be shared.</string>
     <string name="handed_list_file_failed">Couldn\'t create the list\'s file. Try again in a moment.</string>
     <string name="handed_list_cut">That Vinyl link is incomplete. Ask for it again and open it whole.</string>

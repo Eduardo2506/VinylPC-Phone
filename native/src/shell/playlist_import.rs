@@ -241,7 +241,7 @@ fn read_link(shell: &mut Shell) {
         return;
     }
     shell.playlist_import.problem = None;
-    shell.playlist_import.given = handed::is_ours(&link);
+    shell.playlist_import.given = handed::is_ours(&link) || handed::is_short(&link);
     shell.playlist_import.stage = Stage::Reading;
     shell.backend.import_link(link);
 }

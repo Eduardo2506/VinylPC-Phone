@@ -16,8 +16,9 @@ object HandedList {
 
     fun canShare(songs: List<Song>): Boolean = songs.any { songId(it) != null }
 
-    fun copyLink(context: Context, name: String, songs: List<Song>): Boolean {
-        val link = HandedLink.make(name, songs.mapNotNull(::songId)) ?: return false
+    suspend fun copyLink(context: Context, name: String, songs: List<Song>): Boolean {
+        val whole = HandedLink.make(name, songs.mapNotNull(::songId)) ?: return false
+        val link = ShortLink.make(whole) ?: whole
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager ?: return false
         clipboard.setPrimaryClip(android.content.ClipData.newPlainText(name, link))
         TopToaster.show(text = context.getString(R.string.link_copied), iconRes = R.drawable.link)
@@ -30,10 +31,12 @@ object HandedList {
             TopToaster.error(context.getString(R.string.handed_list_only_here))
             return
         }
-        val link = HandedLink.make(name, ready.map { it.song.id })
+        val whole = HandedLink.make(name, ready.map { it.song.id })
+        val link = whole?.let { ShortLink.make(it) ?: it }
+        val count = context.resources.getQuantityString(R.plurals.n_song, ready.size, ready.size)
         val send = Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_SUBJECT, name)
         if (link != null) {
-            send.setType("text/plain").putExtra(Intent.EXTRA_TEXT, context.getString(R.string.handed_list_words, name, link))
+            send.setType("text/plain").putExtra(Intent.EXTRA_TEXT, context.getString(R.string.handed_list_words, name, count, link))
         } else {
             val uri = runCatching { withContext(Dispatchers.IO) { fileOf(context, name, ready) } }.getOrElse {
                 TopToaster.error(context.getString(R.string.handed_list_file_failed))

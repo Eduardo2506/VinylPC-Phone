@@ -108,6 +108,7 @@ object LinkImporter {
 
     suspend fun fetch(link: String): ParsedImport {
         if (HandedLink.isOurs(link)) return fetchHanded(link)
+        ShortLink.find(link)?.let { short -> ShortLink.open(short)?.let { return fetchHanded(it) } }
         val text = extractUrl(link.trim()) ?: throw LinkImportException(App.string(R.string.s3_link_not_a_link))
         val resolved = if (SHORT_LINK_HOSTS.any { text.contains(it, ignoreCase = true) }) resolveShortLink(text) else text
         return when (detect(resolved) ?: detect(text)) {

@@ -925,6 +925,7 @@ impl Shell {
             Reply::LocalTracks { tracks, scanning } => self.local.accept(tracks, scanning),
             Reply::Outputs(list) => self.accept_outputs(list),
             Reply::Import(news) => playlist_import::accept(self, news),
+            Reply::ListLink { link, short } => sheet::list_link(self, link, short),
             Reply::PickedPicture(path) => self.playlist_form.picked(path),
             Reply::Toast(msg) => {
                 self.modules.adding = false;

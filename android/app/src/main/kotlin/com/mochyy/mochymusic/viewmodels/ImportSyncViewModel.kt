@@ -15,6 +15,7 @@ import com.mochyy.mochymusic.constants.SelectedYtmPlaylistsKey
 import com.mochyy.mochymusic.constants.YtSyncHoldKey
 import com.mochyy.mochymusic.db.MusicDatabase
 import com.mochyy.mochymusic.importer.HandedLink
+import com.mochyy.mochymusic.importer.ShortLink
 import com.mochyy.mochymusic.importer.ImportOptions
 import com.mochyy.mochymusic.importer.ImportProgress
 import com.mochyy.mochymusic.importer.LinkImportException
@@ -74,7 +75,7 @@ class ImportSyncViewModel @Inject constructor(
     private var loadJob: Job? = null
 
     fun loadLink(link: String) {
-        val source = if (HandedLink.isOurs(link)) HandedLink.Label else LinkImporter.detect(link)?.label ?: context.getString(R.string.sweep_ui1_link_source)
+        val source = if (HandedLink.isOurs(link) || ShortLink.find(link) != null) HandedLink.Label else LinkImporter.detect(link)?.label ?: context.getString(R.string.sweep_ui1_link_source)
         loadJob?.cancel()
         _pending.value = PendingImport.Loading(context.getString(R.string.sweep_ui1_reading_source_playlist, source))
         loadJob = viewModelScope.launch(Dispatchers.IO) {

@@ -4,6 +4,7 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
 use regex::Regex;
 use std::sync::LazyLock;
+use std::time::Duration;
 
 pub const PAGE: &str = "https://eduardo2506.github.io/VinylPC-Phone/lista/";
 pub const SCHEME: &str = "vinyl://lista/";
@@ -11,6 +12,8 @@ pub const EXTENSION: &str = "vinyl";
 pub const PASTE: &str = "vinyl://lista/pegar";
 pub const LONGEST_LINK: usize = 8000;
 pub const ONE_MESSAGE: usize = 2000;
+const SHORTENERS: [(&str, &str); 2] = [("https://tinyurl.com/", "https://tinyurl.com/api-create.php"), ("https://is.gd/", "https://is.gd/create.php?format=simple")];
+const SHORT_WAIT: Duration = Duration::from_secs(5);
 const ID: usize = 11;
 const LONGEST_NAME: usize = 60;
 const COLUMNS: &str = "Type,Playlist name,Track name,Artist name,Album,Duration (ms),Video ID,Thumbnail\r\n";
@@ -34,6 +37,46 @@ pub fn asks_to_paste(text: &str) -> bool {
 pub fn is_ours(text: &str) -> bool {
     let text = text.to_lowercase();
     text.contains("vinylpc-phone/lista") || text.contains(SCHEME)
+}
+
+pub fn is_short(text: &str) -> bool {
+    let text = text.trim().to_lowercase();
+    let bare = text.trim_start_matches("https://").trim_start_matches("http://");
+    SHORTENERS.iter().any(|(home, _)| bare.starts_with(home.trim_start_matches("https://")))
+}
+
+fn short_in(answer: &str, home: &str) -> Option<String> {
+    let link = answer.trim();
+    let code = link.strip_prefix(home)?;
+    let plain = !code.is_empty() && code.len() <= 24 && code.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
+    plain.then(|| link.to_string())
+}
+
+pub async fn shorten(http: &reqwest::Client, link: &str) -> Option<String> {
+    for (home, service) in SHORTENERS {
+        let Ok(answer) = http.get(service).query(&[("url", link)]).timeout(SHORT_WAIT).send().await else { continue };
+        if !answer.status().is_success() {
+            continue;
+        }
+        if let Some(short) = answer.text().await.ok().and_then(|text| short_in(&text, home)) {
+            return Some(short);
+        }
+    }
+    None
+}
+
+pub async fn open_short(link: &str) -> Option<String> {
+    let still = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).timeout(SHORT_WAIT).build().ok()?;
+    let mut next = link.to_string();
+    for _ in 0..3 {
+        let answer = still.get(&next).send().await.ok()?;
+        let target = answer.headers().get("location")?.to_str().ok()?.to_string();
+        if is_ours(&target) {
+            return Some(target);
+        }
+        next = target;
+    }
+    None
 }
 
 pub fn link(name: &str, songs: &[SongItem]) -> Option<String> {
@@ -156,6 +199,15 @@ mod tests {
             assert_eq!(lists[0].tracks[7].song.as_ref().unwrap().id, "abcdefgh007");
             assert_eq!((lists[0].tracks[7].title.as_str(), lists[0].tracks[7].duration_ms), ("Canción 7, \"en vivo\"", Some(185_000)));
         }
+    }
+
+    #[test]
+    fn only_a_plain_short_link_is_taken() {
+        assert_eq!(short_in(" https://tinyurl.com/27ednh6b\n", "https://tinyurl.com/").as_deref(), Some("https://tinyurl.com/27ednh6b"));
+        assert_eq!(short_in("Error: Please enter a valid URL", "https://is.gd/"), None);
+        assert_eq!(short_in("https://otro.com/abc", "https://is.gd/"), None);
+        assert_eq!(short_in("https://is.gd/<b>", "https://is.gd/"), None);
+        assert!(is_short("https://tinyurl.com/27ednh6b") && is_short("is.gd/afAiDp") && !is_short("https://otro.com/is.gd/a"));
     }
 
     #[test]
