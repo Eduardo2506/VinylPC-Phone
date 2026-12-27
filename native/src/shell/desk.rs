@@ -11,6 +11,7 @@ use crate::transport::{play_glyph, scrubbed, skip_glyph};
 use crate::ui::{div, icon, id, id_at, row, sub, Curve, El, Id, Ui};
 use crate::widgets::{bounce, hover};
 use serde_json::json;
+use std::ops::Range;
 use std::rc::Rc;
 use vinyl_core::youtube::models::SongItem;
 
@@ -19,7 +20,7 @@ pub(super) const DESK_FILM: &[&str] = &["ambience", "deskVideo"];
 pub(super) const DESK_PLAYER: &[&str] = &["ambience", "deskPlayer"];
 pub(super) const DESK_WORDS: &[&str] = &["ambience", "deskWords"];
 pub(super) const DESK_STYLE: &[&str] = &["ambience", "deskStyle"];
-pub(super) const DESK_STYLES: [&str; 3] = ["auto", "poster", "classic"];
+pub(super) const DESK_STYLES: [&str; 2] = ["poster", "classic"];
 const DESK_SMALL: &[&str] = &["ambience", "deskSmall"];
 const DESK_BARE: &[&str] = &["ambience", "deskBare"];
 pub(super) const DESK_QUALITY: &[&str] = &["ambience", "deskQuality"];
@@ -34,6 +35,8 @@ const LIST_EYE: f32 = 574.0;
 const LIST_WIDE: f32 = 453.0;
 const CARD_DEEP: f32 = 1100.0;
 const ROWS: usize = 8;
+const SEEN: usize = 7;
+const NOTCH: f32 = 2.0;
 const PLACES: [(f32, f32, f32, f32); 5] = [(0.0, 1.0, 0.0, 1.0), (200.0, 0.84, 0.7, 1.0), (305.0, 0.72, 0.73, 1.0), (366.0, 0.63, 0.75, 0.0), (420.0, 0.6, 0.75, 0.0)];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -63,7 +66,10 @@ pub(crate) struct DeskUi {
     pub visible: bool,
     asked: String,
     page: Page,
-    skip: usize,
+    roll: f32,
+    rolled: f32,
+    shown: f32,
+    rows: Range<usize>,
     browse: Option<usize>,
     song: String,
     tilt: Option<Rc<RuntimeShader>>,
@@ -119,12 +125,21 @@ fn seen_from(u: f32, y: f32) -> (f32, f32) {
     (LIST_AT + u * cos * near, LIST_EYE + (y - LIST_EYE) * near)
 }
 
-fn row_middle(slot: usize) -> f32 {
-    if slot == 0 {
-        416.0
+fn row_middle(slot: f32) -> f32 {
+    if slot < 0.0 {
+        416.0 + 46.0 * slot
     } else {
-        489.0 + 62.0 * (slot as f32 - 1.0)
+        416.0 + 73.0 * slot.min(1.0) + 62.0 * (slot - 1.0).max(0.0)
     }
+}
+
+fn row_fade(slot: f32) -> f32 {
+    (1.0 + slot.min(0.0) * 2.2).max(0.0) * (1.0 - ((slot - 5.6) / 2.6).clamp(0.0, 1.0))
+}
+
+fn rolled(base: usize, count: usize, roll: f32) -> f32 {
+    let last = count.saturating_sub(SEEN).max(base) as f32;
+    roll.clamp(-(base as f32), last - base as f32)
 }
 
 struct Pen<'a> {
@@ -193,7 +208,9 @@ impl Shell {
         if self.desk.song != song.id {
             self.desk.song = song.id.clone();
             self.desk.browse = None;
-            self.desk.skip = 0;
+            if self.desk.page == Page::Queue {
+                self.desk.roll = 0.0;
+            }
         }
         if self.desk.asked == song.id {
             return;
@@ -217,9 +234,24 @@ impl Shell {
         }
     }
 
-    fn desk_start(&self) -> usize {
-        let base = if self.desk.page == Page::Queue { self.index } else { 0 };
-        base + self.desk.skip
+    fn desk_base(&self) -> usize {
+        if self.desk.page == Page::Queue { self.index } else { 0 }
+    }
+
+    fn roll_desk(&mut self, ui: &mut Ui) {
+        let (base, count, time) = (self.desk_base(), self.desk_songs(self.desk.page).len(), ui.time());
+        let turn = ui.input.raw_scroll_y();
+        if turn != 0.0 && ui.pointer_in(id("desk-list")) {
+            self.desk.roll += turn / 48.0 * NOTCH;
+            self.desk.rolled = time;
+        }
+        if self.desk.roll.fract() != 0.0 {
+            if time - self.desk.rolled > 0.22 {
+                self.desk.roll = self.desk.roll.round();
+            }
+            ui.keep_moving();
+        }
+        self.desk.roll = rolled(base, count, self.desk.roll);
     }
 
     fn desk_centre(&self) -> usize {
@@ -237,7 +269,7 @@ impl Shell {
 
     fn turn_desk_page(&mut self, page: Page) {
         self.desk.page = page;
-        self.desk.skip = 0;
+        self.desk.roll = 0.0;
         self.desk.browse = None;
     }
 
@@ -307,14 +339,11 @@ impl Shell {
             self.turn_desk_page(page);
         }
         if hit("desk-roll") {
-            let count = self.desk_songs(self.desk.page).len();
-            self.desk.skip += ROWS - 1;
-            if self.desk_start() >= count {
-                self.desk.skip = 0;
-            }
+            let to = self.desk.roll + (SEEN - 1) as f32;
+            let end = rolled(self.desk_base(), self.desk_songs(self.desk.page).len(), to);
+            self.desk.roll = if end > self.desk.roll { end } else { 0.0 };
         }
-        if let Some(slot) = (0..ROWS).find(|i| ui.clicked(id_at("desk-row", *i))) {
-            let index = self.desk_start() + slot;
+        if let Some(index) = self.desk.rows.clone().find(|i| ui.clicked(id_at("desk-row", *i))) {
             if index < self.desk_songs(self.desk.page).len() {
                 self.play_from_desk(index);
             }
@@ -339,8 +368,8 @@ impl Shell {
     pub(crate) fn desk_state(&self) -> String {
         let on = |path: &[&str], usual: bool| pref_bool(&self.settings, path, usual);
         format!(
-            "{} | {} | page {:?} skip {} browse {:?} | words {} small {} bare {} film {} | light {} shuffle {} repeat {} liked {} volume {:.2} at {:.0}s",
-            self.current.as_ref().map_or("-", |s| s.title.as_str()), if self.playing() { "playing" } else { "paused" }, self.desk.page, self.desk.skip, self.desk.browse,
+            "{} | {} | page {:?} roll {} browse {:?} | words {} small {} bare {} film {} | light {} shuffle {} repeat {} liked {} volume {:.2} at {:.0}s",
+            self.current.as_ref().map_or("-", |s| s.title.as_str()), if self.playing() { "playing" } else { "paused" }, self.desk.page, self.desk.roll, self.desk.browse,
             on(DESK_WORDS, false), on(DESK_SMALL, false), on(DESK_BARE, false), on(DESK_FILM, true), self.light_on(), self.shuffle, self.repeat, self.current_liked(), self.shown_volume(), self.position()
         )
     }
@@ -351,6 +380,7 @@ impl Shell {
 
     pub(crate) fn draw_desk(&mut self, ui: &mut Ui, scene: &mut Scene, text_system: &mut TextSystem, (w, h): (f32, f32), bar: f32) {
         self.desk_actions(ui);
+        self.roll_desk(ui);
         let Some(song) = self.current.clone() else { return };
         let anim = animations_enabled(&self.settings);
         let playing = self.playing();
@@ -451,9 +481,17 @@ impl Shell {
     fn desk_list(&mut self, ui: &mut Ui, scene: &mut Scene, text_system: &mut TextSystem, plan: &Plan, accent: Color, alpha: f32, anim: bool) {
         let u = plan.unit;
         let page = self.desk.page;
-        let start = self.desk_start();
+        let base = self.desk_base();
         let count = self.desk_songs(page).len();
-        let songs: Vec<SongItem> = self.desk_songs(page).iter().skip(start).take(ROWS).cloned().collect();
+        let to = base as f32 + self.desk.roll;
+        let glide = if anim && (to - self.desk.shown).abs() < 14.0 { 0.32 } else { 0.0 };
+        let start = ui.anim(sub(id("desk-list-at"), page as u64), to, glide, Curve::Ios);
+        self.desk.shown = start;
+        let first = start.floor().max(0.0) as usize;
+        let slot = |index: usize| index as f32 - start;
+        let songs: Vec<SongItem> = self.desk_songs(page).iter().skip(first).take(ROWS + 1).cloned().collect();
+        self.desk.rows = first..first + songs.len();
+        let fronts: Vec<SongItem> = self.desk_songs(page).iter().skip(base).take(4).cloned().collect();
         let playing = self.current.as_ref().map(|s| s.id.clone()).unwrap_or_default();
         let scale = scene.scale();
         let mut arts: Vec<Option<ImageId>> = Vec::new();
@@ -461,12 +499,17 @@ impl Shell {
             let url = self.backend.downloads.song_cover(song);
             arts.push(self.images.get(&self.backend, &url, 52.0 * u, 52.0 * u, scale));
         }
-        let lit: Vec<f32> = (0..songs.len()).map(|i| hover(ui, id_at("desk-row", i))).collect();
+        let mut front: Vec<Option<ImageId>> = Vec::new();
+        for song in &fronts {
+            let url = self.backend.downloads.song_cover(song);
+            front.push(self.images.get(&self.backend, &url, 52.0 * u, 52.0 * u, scale));
+        }
+        let lit: Vec<f32> = (0..songs.len()).map(|i| hover(ui, id_at("desk-row", first + i))).collect();
         let roll_lit = hover(ui, id("desk-roll"));
         let (title, note) = page.names();
         let time = ui.time();
         let moving = self.playing() && anim;
-        let turned = ui.anim(sub(id("desk-list-in"), start as u64 ^ (page as u64) << 40), 1.0, if anim { 0.35 } else { 0.0 }, Curve::Ios);
+        let turned = ui.anim(sub(id("desk-list-in"), page as u64), 1.0, if anim { 0.35 } else { 0.0 }, Curve::Ios);
 
         let bounds = plan.rect(LIST_AT - 34.0, 296.0, LIST_WIDE + 60.0, 610.0);
         let left = |x: f32| plan.left + (LIST_AT + x) * u;
@@ -475,7 +518,7 @@ impl Shell {
             let mut pen = Pen { scene, text: text_system };
             let half = 32.0;
             pen.scene.push_clip(flat(1.0, 309.0, 64.0, 66.0), 11.0 * u);
-            for (i, art) in arts.iter().take(4).enumerate() {
+            for (i, art) in front.iter().enumerate() {
                 let place = flat(1.0 + half * (i % 2) as f32, 309.0 + 33.0 * (i / 2) as f32, half, 33.0);
                 match art {
                     Some(art) => pen.scene.image(*art, place, 0.0, 1.0),
@@ -492,18 +535,29 @@ impl Shell {
             pen.words(tr_str(note), flat(80.0, 343.0, 262.0, 22.0), font(16.0 * u, Color::WHITE.with_alpha(0.74)), Align::Left);
 
             pen.scene.fill(flat(398.0, 498.0, 1.4, 360.0), 0.0, Color::WHITE.with_alpha(0.12));
-            if count > ROWS {
-                let tall = (360.0 * ROWS as f32 / count as f32).max(26.0);
-                let at = (360.0 - tall) * (start as f32 / (count - 1) as f32).min(1.0);
+            if count > SEEN {
+                let tall = (360.0 * SEEN as f32 / count as f32).max(26.0);
+                let at = (360.0 - tall) * (start / (count - SEEN) as f32).clamp(0.0, 1.0);
                 pen.scene.fill(flat(397.4, 498.0 + at, 2.6, tall), 1.3 * u, Color::WHITE.with_alpha(0.42));
             }
             let order = (0..songs.len()).filter(|i| songs[*i].id != playing).chain((0..songs.len()).filter(|i| songs[*i].id == playing));
             for i in order {
                 let song = &songs[i];
-                let middle = row_middle(i);
-                let fade = (1.0 - ((i as f32 - 5.6) / 2.6).clamp(0.0, 1.0)) * turned;
+                let slot = slot(first + i);
+                let middle = row_middle(slot);
+                let fade = row_fade(slot) * turned;
+                if fade < 0.004 {
+                    continue;
+                }
                 if song.id == playing {
-                    slab(&mut pen, &flat, (middle, if i == 0 { 88.0 } else { 76.0 }), song, arts[i], accent, u, (time, moving));
+                    let solid = (fade * 1.6).min(1.0);
+                    if solid < 1.0 {
+                        pen.scene.push_layer(Layer::new(flat(-20.0, middle - 74.0, 480.0, 160.0)).opacity(solid));
+                    }
+                    slab(&mut pen, &flat, (middle, 88.0 - 12.0 * slot.abs().min(1.0)), song, arts[i], accent, u, (time, moving));
+                    if solid < 1.0 {
+                        pen.scene.pop_layer();
+                    }
                     continue;
                 }
                 if lit[i] > 0.01 {
@@ -532,11 +586,15 @@ impl Shell {
             plan.rect(x0, y0, x1 - x0, y1 - y0)
         };
         let touch = |ui: &mut Ui, scene: &mut Scene, text: &mut TextSystem, me: Id, place: Rect| ui.render(scene, text, div().id(me).w_full().h_full(), place);
+        touch(ui, scene, text_system, id("desk-list"), spot(-10.0, 420.0, 296.0, 900.0));
         touch(ui, scene, text_system, id("desk-page"), spot(0.0, 330.0, 305.0, 368.0));
         touch(ui, scene, text_system, id("desk-roll"), plan.around(x, y, 34.0, 42.0));
         for i in 0..songs.len() {
-            let tall = if i == 0 { 42.0 } else { 30.0 };
-            touch(ui, scene, text_system, id_at("desk-row", i), spot(-6.0, 392.0, row_middle(i) - tall, row_middle(i) + tall));
+            let slot = slot(first + i);
+            if row_fade(slot) > 0.12 {
+                let (middle, tall) = (row_middle(slot), 30.0 + 12.0 * (1.0 - slot.abs()).max(0.0));
+                touch(ui, scene, text_system, id_at("desk-row", first + i), spot(-6.0, 392.0, middle - tall, middle + tall));
+            }
         }
     }
 
@@ -813,6 +871,17 @@ mod tests {
         }
         assert_eq!(pose(0.0), Pose { x: 0.0, size: 1.0, turn: 0.0, alpha: 1.0 });
         assert_eq!(pose(3.0).alpha, 0.0);
+    }
+
+    #[test]
+    fn the_list_rolls_smoothly_and_stops_at_both_ends() {
+        assert_eq!([row_middle(0.0), row_middle(1.0), row_middle(2.0), row_middle(7.0)], [416.0, 489.0, 551.0, 861.0]);
+        for i in -10..80 {
+            let (a, b) = (row_middle(i as f32 * 0.1), row_middle(i as f32 * 0.1 + 0.1));
+            assert!(b > a && b - a < 8.0, "{i}: {a} {b}");
+        }
+        assert!(row_fade(0.0) == 1.0 && row_fade(-0.5) == 0.0 && row_fade(8.3) == 0.0);
+        assert_eq!([rolled(0, 40, -3.0), rolled(0, 40, 90.0), rolled(5, 40, -9.0), rolled(38, 40, 4.0), rolled(0, 3, 2.0)], [0.0, 33.0, -5.0, 0.0, 0.0]);
     }
 
     #[test]

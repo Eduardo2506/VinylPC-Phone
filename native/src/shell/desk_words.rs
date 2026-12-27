@@ -349,11 +349,7 @@ fn notes(lines: &[&LyricLine], at: usize) -> Vec<String> {
 pub(super) fn draw(shell: &Shell, scene: &mut Scene, text: &mut TextSystem, middle: (f32, f32), unit: f32, now: f64, accent: Color, alpha: f32) {
     let song = shell.current.as_ref().map(|s| s.id.as_str()).unwrap_or_default();
     let seed = seed_of(song);
-    let slab = match pref_str(&shell.settings, DESK_STYLE, "") {
-        "poster" => false,
-        "classic" => true,
-        _ => roll(seed ^ 1) < 0.4,
-    };
+    let slab = pref_str(&shell.settings, DESK_STYLE, "") == "classic";
     let board = Board { middle, unit, now, accent, slab, alpha };
     let title = |scene: &mut Scene, text: &mut TextSystem| {
         let Some(song) = &shell.current else { return };

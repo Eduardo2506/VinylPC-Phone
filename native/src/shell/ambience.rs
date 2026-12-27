@@ -6,7 +6,7 @@ use super::Shell;
 use crate::audio::Pulse;
 use crate::gfx::{Color, Fill, Rect};
 use crate::glow::{Glow, Light, Wish};
-use crate::theme::{bold, font, BORDER_SUBTLE, TEXT, TEXT_SECONDARY};
+use crate::theme::{bold, BORDER_SUBTLE, TEXT, TEXT_SECONDARY};
 use crate::widgets::{bounce, hover};
 use crate::ui::{col, div, id, id_at, paint, row, text, El, Ui};
 use serde_json::json;
@@ -216,7 +216,7 @@ pub(super) fn page<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'
     let quality = QUALITIES.iter().position(|q| *q == shell.desk_quality()).unwrap_or(1);
     let (r_quality, quality_to) = pick_row(ui, "am-desk-quality", "Video quality", &["1080p", "720p", "480p"], quality);
     let style = DESK_STYLES.iter().position(|s| *s == pref_str(&shell.settings, DESK_STYLE, "")).unwrap_or(0);
-    let (r_style, style_to) = pick_row(ui, "am-desk-style", "Lyrics style", &["Auto", "Poster", "Classic"], style);
+    let (r_style, style_to) = pick_row(ui, "am-desk-style", "Lyrics style", &["Poster", "Classic"], style);
     let mut keep = |path: &[&str], value: serde_json::Value| {
         set_pref(&mut shell.settings, path, value);
         *dirty = true;
@@ -285,9 +285,9 @@ pub(super) fn page<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'
         .child(col().w_full().radius(16.0).bg(Color::hex(0x141416)).stroke(1.0, BORDER_SUBTLE).clip().child(picture))
         .child(crate::ui::div().h(10.0))
         .child(light)
-        .child(text("The light rests when the music stops, and hides while a game or a video fills the screen.", font(12.5, TEXT_SECONDARY)).margin(10.0, 8.0, 16.0, 8.0))
+        .child(crate::ui::div().h(12.0))
         .child_if(cfg!(windows), || desktop)
-        .child_if(cfg!(windows), || text("It rests while other windows cover the desktop, and your own wallpaper returns when you turn it off. 1080p looks sharper and uses more power.", font(12.5, TEXT_SECONDARY)).margin(10.0, 8.0, 16.0, 8.0))
+        .child_if(cfg!(windows), || crate::ui::div().h(12.0))
         .child(card_group().child(r_float))
 }
 

@@ -2360,11 +2360,14 @@ fn headless(args: &[String], gpu_prefs: &gfx::GpuPrefs) -> Result<(), String> {
             shell.pump(&gpu, &mut renderer);
             if let Some(taps) = value("--desk-taps") {
                 let step = begun.elapsed().as_secs_f32() - 2.0;
-                let spots: Vec<(f32, f32)> = taps.split(';').filter_map(|t| t.split_once(',').and_then(|(x, y)| Some((x.parse().ok()?, y.parse().ok()?)))).collect();
+                let spots: Vec<Vec<f32>> = taps.split(';').map(|t| t.split(',').filter_map(|v| v.parse().ok()).collect()).filter(|t: &Vec<f32>| t.len() > 1).collect();
                 let (at, part) = ((step.max(0.0) / 1.2) as usize, step.rem_euclid(1.2));
-                if let Some((x, y)) = spots.get(at).filter(|_| step > 0.0) {
-                    own.input.pointer = Some((*x, *y));
-                    if part > 0.3 && tapped == at * 2 {
+                if let Some((x, y, wheel)) = spots.get(at).filter(|_| step > 0.0).map(|t| (t[0], t[1], t.get(2))) {
+                    own.input.pointer = Some((x, y));
+                    if let Some(wheel) = wheel.filter(|_| part > 0.3 && tapped == at * 2) {
+                        own.input.scrolled(0.0, *wheel, false);
+                        tapped += 2;
+                    } else if part > 0.3 && tapped == at * 2 {
                         own.pointer_button(true);
                         tapped += 1;
                     } else if part > 0.45 && tapped == at * 2 + 1 {

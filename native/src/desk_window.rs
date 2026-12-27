@@ -1,13 +1,16 @@
 use crate::{configure_surface, gfx, pick_alpha_mode, pick_color_space, pick_surface_format, shell, ui};
+use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use windows::core::{w, BOOL};
-use windows::Win32::Foundation::{COLORREF, HANDLE, HWND, LPARAM, POINT, RECT, WPARAM};
+use windows::Win32::Foundation::{COLORREF, HANDLE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MapWindowPoints, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTOPRIMARY};
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
-use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
+use windows::Win32::System::Threading::GetCurrentThreadId;
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_CONTROL, VK_LBUTTON};
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, FindWindowExW, FindWindowW, GetClassNameW, GetCursorPos, GetParent, GetWindowLongPtrW, IsWindow, SendMessageTimeoutW, SetLayeredWindowAttributes, SetParent, SetPropW, SetWindowLongPtrW, SetWindowPos, ShowWindow, SystemParametersInfoW, WindowFromPoint,
+    CallNextHookEx, EnumWindows, FindWindowExW, FindWindowW, GetClassNameW, GetCursorPos, GetMessageW, GetParent, GetWindowLongPtrW, IsWindow, PostThreadMessageW, SendMessageTimeoutW, SetLayeredWindowAttributes, SetParent, SetPropW, SetWindowLongPtrW, SetWindowPos, SetWindowsHookExW, ShowWindow, SystemParametersInfoW, UnhookWindowsHookEx, WindowFromPoint, MSG, MSLLHOOKSTRUCT, WH_MOUSE_LL, WM_MOUSEWHEEL, WM_QUIT,
     GWL_EXSTYLE, GWL_STYLE, HWND_TOP, LWA_ALPHA, SMTO_NORMAL, SPI_SETDESKWALLPAPER, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SW_HIDE, SW_SHOWNA, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, WS_CHILD, WS_EX_LAYERED, WS_EX_NOACTIVATE,
     WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
 };
@@ -22,6 +25,44 @@ const TOUCHED: Duration = Duration::from_millis(16);
 const REST: Duration = Duration::from_millis(120);
 const LOOK: Duration = Duration::from_millis(300);
 const PLACE: Duration = Duration::from_secs(3);
+
+static ROLLED: AtomicI32 = AtomicI32::new(0);
+
+struct Wheel {
+    thread: u32,
+}
+
+unsafe extern "system" fn heard(code: i32, kind: WPARAM, news: LPARAM) -> LRESULT {
+    if code >= 0 && kind.0 as u32 == WM_MOUSEWHEEL {
+        let turn = (unsafe { &*(news.0 as *const MSLLHOOKSTRUCT) }.mouseData >> 16) as i16;
+        ROLLED.fetch_add(i32::from(turn), Ordering::Relaxed);
+    }
+    unsafe { CallNextHookEx(None, code, kind, news) }
+}
+
+impl Wheel {
+    fn listen() -> Self {
+        ROLLED.store(0, Ordering::Relaxed);
+        let (tell, told) = std::sync::mpsc::channel();
+        let _ = std::thread::Builder::new()
+            .name("vinyl-wheel".into())
+            .spawn(move || unsafe {
+                let hook = SetWindowsHookExW(WH_MOUSE_LL, Some(heard), GetModuleHandleW(None).ok().map(Into::into), 0);
+                let _ = tell.send(hook.is_ok().then(|| GetCurrentThreadId()));
+                let Ok(hook) = hook else { return };
+                let mut message = MSG::default();
+                while GetMessageW(&mut message, None, 0, 0).0 > 0 {}
+                let _ = UnhookWindowsHookEx(hook);
+            });
+        Self { thread: told.recv().ok().flatten().unwrap_or(0) }
+    }
+}
+
+impl Drop for Wheel {
+    fn drop(&mut self) {
+        let _ = unsafe { PostThreadMessageW(self.thread, WM_QUIT, WPARAM(0), LPARAM(0)) };
+    }
+}
 
 pub(crate) struct DeskWindow {
     window: Arc<Window>,
@@ -38,6 +79,7 @@ pub(crate) struct DeskWindow {
     shown: bool,
     saving: bool,
     held: bool,
+    wheel: Option<Wheel>,
     moving: bool,
     song: Option<shell::floating::Shown>,
     looked: Option<Instant>,
@@ -129,7 +171,7 @@ impl DeskWindow {
         };
         configure_surface(&surface, &gpu.device, &config);
         let now = Instant::now();
-        let mut desk = Self { window, hwnd, parent, raised: icons.is_some(), surface, config, scene: gfx::Scene::new(), ui: ui::Ui::new(), screen: area, bar, seen: true, shown: false, saving: false, held: false, moving: true, song: None, looked: None, placed: now, last: now };
+        let mut desk = Self { window, hwnd, parent, raised: icons.is_some(), surface, config, scene: gfx::Scene::new(), ui: ui::Ui::new(), screen: area, bar, seen: true, shown: false, saving: false, held: false, wheel: None, moving: true, song: None, looked: None, placed: now, last: now };
         desk.place();
         Ok(desk)
     }
@@ -200,7 +242,17 @@ impl DeskWindow {
             self.held = hold;
             self.ui.pointer_button(hold);
         }
-        moved || turned
+        if here && self.wheel.is_none() {
+            self.wheel = Some(Wheel::listen());
+        } else if !here {
+            self.wheel = None;
+        }
+        let rolled = if here { ROLLED.swap(0, Ordering::Relaxed) } else { 0 };
+        let zooming = unsafe { GetAsyncKeyState(VK_CONTROL.0 as i32) } as u16 & 0x8000 != 0;
+        if rolled != 0 && !zooming {
+            self.ui.input.scrolled(0.0, -rolled as f32 * 0.4, false);
+        }
+        moved || turned || rolled != 0
     }
 
     pub fn tick(&mut self, now: Instant, time: f32, gpu: &gfx::Gpu, renderer: &mut gfx::Renderer, text: &mut gfx::TextSystem, shell: &mut shell::Shell) -> Instant {
@@ -212,6 +264,7 @@ impl DeskWindow {
         }
         shell.prepare_desk(self.seen && wanted);
         if !self.seen || !wanted {
+            self.wheel = None;
             return now + LOOK;
         }
         let touched = self.feel();
@@ -308,5 +361,28 @@ impl Drop for DeskWindow {
         if !self.raised {
             let _ = unsafe { SystemParametersInfoW(SPI_SETDESKWALLPAPER, 0, None, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0)) };
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_wheel_is_heard_and_its_turns_add_up() {
+        ROLLED.store(0, Ordering::Relaxed);
+        for (kind, turn) in [(WM_MOUSEWHEEL, -120i16), (WM_MOUSEWHEEL, -30), (0x0200, 500), (WM_MOUSEWHEEL, 120)] {
+            let news = MSLLHOOKSTRUCT { mouseData: u32::from(turn as u16) << 16, ..Default::default() };
+            unsafe { heard(0, WPARAM(kind as usize), LPARAM(&raw const news as isize)) };
+        }
+        assert_eq!(ROLLED.load(Ordering::Relaxed), -30);
+    }
+
+    #[test]
+    #[ignore]
+    fn listening_starts_and_ends_at_once() {
+        let begun = Instant::now();
+        let wheel = Wheel::listen();
+        assert!(wheel.thread != 0 && begun.elapsed() < Duration::from_millis(200));
     }
 }
