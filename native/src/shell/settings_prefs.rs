@@ -9,6 +9,7 @@ pub(crate) enum Category {
     AudioLab,
     Playback,
     NowPlaying,
+    Ambience,
     Behavior,
     Appearance,
     Storage,
@@ -23,10 +24,11 @@ pub(crate) enum Category {
 }
 
 impl Category {
-    pub(crate) const ALL: [Category; 14] = [
+    pub(crate) const ALL: [Category; 15] = [
         Category::AudioLab,
         Category::Playback,
         Category::NowPlaying,
+        Category::Ambience,
         Category::Behavior,
         Category::Appearance,
         Category::Integrations,
@@ -45,6 +47,7 @@ impl Category {
             Self::AudioLab => "Audio Lab",
             Self::Playback => "Playback",
             Self::NowPlaying => "Now playing",
+            Self::Ambience => "Ambience",
             Self::Behavior => "App behaviour",
             Self::Appearance => "Customisation",
             Self::Storage => "Storage",
@@ -64,6 +67,7 @@ impl Category {
             Self::AudioLab => "volume",
             Self::Playback => "play",
             Self::NowPlaying => "lyrics",
+            Self::Ambience => "glow",
             Self::Behavior => "pointer",
             Self::Appearance => "sparkles",
             Self::Storage => "download",
@@ -83,6 +87,7 @@ impl Category {
             "audiolab" | "audio" => Some(Self::AudioLab),
             "playback" => Some(Self::Playback),
             "nowplaying" | "lyrics" => Some(Self::NowPlaying),
+            "ambience" | "light" => Some(Self::Ambience),
             "behavior" | "behaviour" => Some(Self::Behavior),
             "appearance" | "customisation" => Some(Self::Appearance),
             "storage" => Some(Self::Storage),
@@ -153,6 +158,7 @@ pub(crate) const SEARCH_INDEX: &[SearchEntry] = &[
     SearchEntry { title: "Blur quality", keywords: "blur ultra low high gpu smooth blocky", cat: Category::Appearance, sub: None },
     SearchEntry { title: "Animations", keywords: "motion springs", cat: Category::Appearance, sub: None },
     SearchEntry { title: "Download liked songs automatically", keywords: "offline auto download favorites", cat: Category::Storage, sub: None },
+    SearchEntry { title: "Light around the screen", keywords: "ambient ambience glow edge desktop led luz ambiente bordes", cat: Category::Ambience, sub: None },
     SearchEntry { title: "Floating lyrics over other windows", keywords: "mini player overlay always on top", cat: Category::NowPlaying, sub: None },
     SearchEntry { title: "Automatic backup", keywords: "cloud google drive onedrive dropbox restore copy nube copia", cat: Category::Storage, sub: None },
     SearchEntry { title: "Share Vinyl", keywords: "about invite friends whatsapp discord link version license compartir", cat: Category::About, sub: None },

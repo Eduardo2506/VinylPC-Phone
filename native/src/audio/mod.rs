@@ -16,6 +16,20 @@ pub mod tap;
 
 pub use output::{devices as output_devices, OutputChoice};
 
+#[derive(Clone)]
+pub(crate) struct Pulse(Arc<Shared>);
+
+impl Pulse {
+    pub fn bands(&self) -> [f32; 4] {
+        let levels = self.0.theme_audio.load(Ordering::Relaxed).to_le_bytes();
+        levels.map(|level| f32::from(level) / 255.0)
+    }
+
+    pub fn same(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
 use decode::Command;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Sender};
@@ -282,13 +296,16 @@ impl Player {
         f32::from_bits(self.shared.playback_rate.load(Ordering::Relaxed))
     }
 
+    pub(crate) fn pulse(&self) -> Pulse {
+        Pulse(self.shared.clone())
+    }
+
     pub(crate) fn measure_theme_audio(&self, enabled: bool) {
         self.shared.measure_theme_audio.store(enabled, Ordering::Relaxed);
     }
 
     pub(crate) fn theme_audio(&self) -> [f32; 4] {
-        let levels = self.shared.theme_audio.load(Ordering::Relaxed).to_le_bytes();
-        levels.map(|level| f32::from(level) / 255.0)
+        self.pulse().bands()
     }
 
     pub fn new() -> Self {

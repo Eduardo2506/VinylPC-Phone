@@ -63,6 +63,7 @@ mod tray_bridge;
 pub(crate) mod update;
 mod volume;
 mod window_controls;
+mod ambience;
 mod film;
 mod karaoke;
 mod listen;
@@ -279,6 +280,7 @@ pub struct Shell {
     pub(crate) visual: visualizer::Visual,
     pub(crate) karaoke: karaoke::KaraokeUi,
     pub(crate) film: film::FilmUi,
+    pub(crate) ambience: ambience::Ambience,
     ipod: player_ipod::Ipod,
     youtube: settings_youtube::YouTubeUi,
     backup: settings_backup::BackupUi,
@@ -473,6 +475,7 @@ impl Shell {
             visual: visualizer::Visual::default(),
             karaoke: karaoke::KaraokeUi::default(),
             film: film::FilmUi::default(),
+            ambience: ambience::Ambience::default(),
             ipod: player_ipod::Ipod::default(),
             youtube: settings_youtube::YouTubeUi::default(),
             backup: settings_backup::BackupUi::default(),
@@ -655,6 +658,7 @@ impl Shell {
         self.poll_update();
         #[cfg(target_os = "windows")]
         self.poll_smtc();
+        self.sync_light();
         // compile the full player's warp and lyrics bloom shaders only once they're actually needed
         if self.warp.is_none() && (self.full_open || self.full_progress.is_some() || self.floating_on() || self.karaoke.open || self.film.open) {
             if let Ok(shader) = renderer.shader(gpu, include_str!("../shaders/warp.agsl")) {
@@ -865,6 +869,7 @@ impl Shell {
                 // asked for once the feed is in, so the settings are known by then
                 self.backend.recommend(self.settings.hide_explicit);
             }
+            Reply::CoverTones { song_id, grid } => self.cover_tones(&song_id, grid),
             Reply::Recommended(kind, rows) => self.home.set_recommended(kind, rows),
             Reply::ArtistVideos { live, music } => self.home.set_artist_videos(live, music),
             Reply::Home(Err(e)) => {
@@ -1122,6 +1127,7 @@ impl Shell {
         self.sync_tray();
         #[cfg(target_os = "windows")]
         self.sync_smtc();
+        self.sync_light();
     }
 
     // the window was covered, minimised or shown again, and animated covers rest while nobody can see them
@@ -1588,7 +1594,7 @@ impl Shell {
         self.theme.tick(time, self.current.as_ref().map(|song| song.id.as_str()), full > 0.001, self.playing(), self.current_liked());
         self.follow_stage_output();
         self.player.measure_theme_audio(self.theme.has_animation() && full > 0.001
-            && settings_prefs::animations_enabled(&self.settings) || effects::listening(self) || self.visual.open
+            && settings_prefs::animations_enabled(&self.settings) || effects::listening(self) || self.visual.open || self.light_on()
             || full > 0.001 && settings_prefs::player_style(&self.settings) == settings_prefs::PlayerStyle::Poster);
 
         scene.background = BG;
@@ -1969,6 +1975,11 @@ impl Shell {
         }
         if ui.clicked(id("pill-float")) {
             self.set_floating(!self.floating_on());
+        }
+        if ui.clicked(id("pill-light")) {
+            let on = !self.light_on();
+            self.set_light(on);
+            self.good_news(if on { "The light is on. Change it in Settings, in Ambience." } else { "The light is off." }.into());
         }
         if ui.clicked(id("pill-lyrics")) {
             self.toggle_pane(PaneTab::Lyrics);

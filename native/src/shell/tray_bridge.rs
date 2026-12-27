@@ -116,6 +116,10 @@ impl Shell {
                 TrayCommand::Quit => self.window_request = Some(WindowRequest::Quit),
                 _ if self.profiles.gate => {}
                 TrayCommand::PlayPause => self.toggle_play(),
+                TrayCommand::Light => {
+                    let on = !self.light_on();
+                    self.set_light(on);
+                }
                 TrayCommand::Next => self.next(),
                 TrayCommand::Previous => self.previous(),
             }
@@ -150,6 +154,7 @@ impl Shell {
         TraySnapshot {
             window_visible: self.tray.window_visible,
             playing: self.playing(),
+            light: self.light_on(),
             has_track,
             track_label,
             can_next: self.can_go_next(),

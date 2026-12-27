@@ -46,6 +46,7 @@ mod tray;
 mod ui;
 #[cfg(windows)]
 mod film_decoder;
+mod glow;
 mod video;
 mod widgets;
 

@@ -165,6 +165,7 @@ pub enum Reply {
     YouTube(youtube_desk::News),
     VideoStream { song_id: String, stream: Option<vinyl_core::youtube::models::VideoStreamInfo>, limit: u32 },
     FilmTiming { song_id: String, shift: Option<f64> },
+    CoverTones { song_id: String, grid: Option<Vec<f32>> },
     LocalTracks { tracks: Vec<vinyl_core::local::LocalTrack>, scanning: bool },
 }
 
@@ -416,6 +417,7 @@ enum Request {
     KeepPicture { name: String, width: u32, height: u32, rgba: Vec<u8> },
     VideoStream { song: SongItem, known: Option<String>, limit: u32 },
     FilmTiming { song_id: String, video_id: String, lines: Vec<(f64, String)> },
+    CoverTones { song_id: String, url: String },
     DownloadUpdate(Release),
     McpRestart,
 }
@@ -1685,6 +1687,14 @@ impl Backend {
                                     };
                                     Some(Reply::VideoStream { song_id: song.id, stream, limit })
                                 }
+                                Request::CoverTones { song_id, url } => {
+                                    let pixels = match own_art(&link, &local, &url).await {
+                                        Some(Some(bytes)) => tokio::task::spawn_blocking(move || cover_pixels(&bytes, 96, 96, 0.0, false, false)).await.ok().flatten(),
+                                        Some(None) => None,
+                                        None => fetch_image(&innertube, url, 96, 96, 0.0, false).await,
+                                    };
+                                    Some(Reply::CoverTones { song_id, grid: pixels.map(|p| p.grid).filter(|g| !g.is_empty()) })
+                                }
                                 Request::FilmTiming { song_id, video_id, lines } => {
                                     let words = innertube.caption_lyrics(&video_id, false).await.ok().flatten().unwrap_or_default();
                                     let film: Vec<(f64, String)> = vinyl_core::lyrics::providers::parse_lrc_lines(&words).into_iter().map(|l| (l.start_ms as f64 / 1000.0, l.text)).collect();
@@ -2341,6 +2351,10 @@ impl Backend {
 
     pub fn video_stream(&self, song: SongItem, known: Option<String>, limit: u32) {
         let _ = self.requests.send(Request::VideoStream { song, known, limit });
+    }
+
+    pub fn cover_tones(&self, song_id: String, url: String) {
+        let _ = self.requests.send(Request::CoverTones { song_id, url });
     }
 
     pub fn film_timing(&self, song_id: String, video_id: String, lines: Vec<(f64, String)>) {

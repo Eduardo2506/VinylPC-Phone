@@ -39,7 +39,7 @@ const MOTIF_ROSE: Color = Color::hex(0x8e727c);
 
 const SIDEBAR_GROUPS: &[(&str, &[Category])] = &[
     ("AUDIO", &[Category::AudioLab, Category::Playback, Category::Local]),
-    ("APPEARANCE", &[Category::NowPlaying, Category::Appearance, Category::Behavior]),
+    ("APPEARANCE", &[Category::NowPlaying, Category::Ambience, Category::Appearance, Category::Behavior]),
     (
         "SYSTEM",
         &[
@@ -381,6 +381,7 @@ fn build_right_pane<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool, reset_
         Category::AudioLab => render_audio_lab(shell, ui, dirty),
         Category::Playback => render_playback(shell, ui, dirty),
         Category::NowPlaying => render_now_playing(shell, ui, dirty),
+        Category::Ambience => super::ambience::page(shell, ui, dirty),
         Category::Behavior => render_behavior(shell, ui, dirty),
         Category::Appearance => render_appearance(shell, ui, dirty),
         Category::Storage => render_storage(shell, ui, dirty),
@@ -463,7 +464,6 @@ pub(super) fn toggle_row<'a>(
     toggle_row_inner(ui, me, icon_name, title, None, on)
 }
 
-#[cfg(target_os = "linux")]
 pub(super) fn toggle_row_note<'a>(
     ui: &mut Ui,
     me: Id,

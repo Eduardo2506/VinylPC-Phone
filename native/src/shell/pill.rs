@@ -185,6 +185,7 @@ pub(super) fn draw(shell: &mut Shell, ui: &mut Ui, scene: &mut Scene, text_syste
         .child(mode_button(ui, id("pill-queue"), "queue", 30.0, false, pane_on(PaneTab::Queue)))
         .child_if(!m.compact && has_song, || mode_button(ui, id("pill-visual"), "graphicEq", 30.0, false, false))
         .child_if(!m.compact, || mode_button(ui, id("pill-float"), "float", 30.0, false, shell.floating_on()))
+        .child_if(!m.compact && cfg!(windows), || mode_button(ui, id("pill-light"), "glow", 30.0, false, shell.light_on()))
         .child_if(!m.compact, || volume::mini(shell, ui))
         .child(expand_btn);
 

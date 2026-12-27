@@ -6,6 +6,7 @@ pub enum TrayCommand {
     HideWindow,
     ToggleWindow(Option<String>),
     PlayPause,
+    Light,
     Next,
     Previous,
     Quit,
@@ -20,6 +21,7 @@ pub struct TraySnapshot {
     pub can_next: bool,
     pub can_prev: bool,
     pub can_control: bool,
+    pub light: bool,
     // the tray icon hides itself while the gnome top bar buttons already show vinyl in the panel
     pub hide_icon: bool,
 }

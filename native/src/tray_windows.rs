@@ -4,7 +4,7 @@
 use std::sync::mpsc::{self, Receiver};
 use std::sync::Arc;
 
-use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
+use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
 pub use crate::tray_types::{TrayCommand, TraySnapshot};
@@ -14,6 +14,7 @@ const ID_PLAY: &str = "vinyl-play";
 const ID_NEXT: &str = "vinyl-next";
 const ID_PREV: &str = "vinyl-prev";
 const ID_QUIT: &str = "vinyl-quit";
+const ID_LIGHT: &str = "vinyl-light";
 
 pub struct TrayService {
     // none when the icon couldn't be made, which keeps is_online false so closing still quits
@@ -48,6 +49,7 @@ impl TrayService {
                 ID_NEXT => TrayCommand::Next,
                 ID_PREV => TrayCommand::Previous,
                 ID_QUIT => TrayCommand::Quit,
+                ID_LIGHT => TrayCommand::Light,
                 _ => return,
             };
             if cmd_tx.send(cmd).is_ok() {
@@ -112,6 +114,8 @@ fn build_menu(s: &TraySnapshot) -> Menu {
     let _ = menu.append(&MenuItem::with_id(ID_PLAY, crate::i18n::tr_str(play), s.can_control && s.has_track, None));
     let _ = menu.append(&MenuItem::with_id(ID_NEXT, crate::i18n::tr_str("Next"), s.can_control && s.can_next, None));
     let _ = menu.append(&MenuItem::with_id(ID_PREV, crate::i18n::tr_str("Previous"), s.can_control && s.can_prev, None));
+    let _ = menu.append(&PredefinedMenuItem::separator());
+    let _ = menu.append(&CheckMenuItem::with_id(ID_LIGHT, crate::i18n::tr_str("Light around the screen"), true, s.light, None));
     let _ = menu.append(&PredefinedMenuItem::separator());
     let _ = menu.append(&MenuItem::with_id(ID_QUIT, crate::i18n::tr_str("Quit"), true, None));
     menu
