@@ -1244,11 +1244,30 @@ pub struct YoutubeVideoPlayer {
     latest: Arc<Mutex<FrameSlot>>,
     latest_edges: Arc<Mutex<Option<VideoEdgeColors>>>,
     texture: Option<ImageId>,
+    whole: bool,
+}
+
+pub fn whole_size(width: u32, height: u32) -> (u32, u32) {
+    if width < 16 || height < 16 {
+        return (1280, 720);
+    }
+    let fit = (1280.0 / width as f32).min(720.0 / height as f32).min(1.0);
+    let even = |side: u32| ((side as f32 * fit / 2.0).round() as u32 * 2).max(2);
+    (even(width), even(height))
 }
 
 impl YoutubeVideoPlayer {
     pub fn start(song_id: String, stream: VideoStreamInfo, high_quality: bool, wake: Wake) -> Self {
         let side = if high_quality { crate::canvas::FRAME_SIZE_HQ } else { crate::canvas::FRAME_SIZE_LQ };
+        Self::sized(song_id, stream, (side, side), false, wake)
+    }
+
+    pub fn start_whole(song_id: String, stream: VideoStreamInfo, wake: Wake) -> Self {
+        let size = whole_size(stream.width, stream.height);
+        Self::sized(song_id, stream, size, true, wake)
+    }
+
+    fn sized(song_id: String, stream: VideoStreamInfo, (width, height): (u32, u32), whole: bool, wake: Wake) -> Self {
         let stop = Arc::new(AtomicBool::new(false));
         let visible = Arc::new(AtomicBool::new(true));
         let hibernate_now = Arc::new(AtomicBool::new(false));
@@ -1266,12 +1285,12 @@ impl YoutubeVideoPlayer {
             latest_edges.clone(),
         );
         let _ = std::thread::Builder::new().name("vinyl-yt-video".into()).spawn(move || {
-            run_yt_video(stream, side, side, &stop_bg, &vis_bg, &hib_bg, &paused_bg, &clk_bg, &frames, &edges, &wake);
+            run_yt_video(stream, width, height, &stop_bg, &vis_bg, &hib_bg, &paused_bg, &clk_bg, &frames, &edges, &wake);
         });
         Self {
             song_id,
-            width: side,
-            height: side,
+            width,
+            height,
             stop,
             visible,
             hibernate_now,
@@ -1280,7 +1299,16 @@ impl YoutubeVideoPlayer {
             latest,
             latest_edges,
             texture: None,
+            whole,
         }
+    }
+
+    pub fn is_whole(&self) -> bool {
+        self.whole
+    }
+
+    pub fn aspect(&self) -> f32 {
+        self.width as f32 / self.height.max(1) as f32
     }
 
     pub fn song_id(&self) -> &str {
@@ -1375,9 +1403,9 @@ fn run_yt_video(
     let Ok(rt) = tokio::runtime::Builder::new_current_thread().enable_all().build() else { return };
     let Some(http) = yt_http_client() else { return };
 
-    let Some(init_bytes) = rt.block_on(fetch_yt_range(http, &stream, init_r.0, init_r.1)) else { return };
+    let Some(init_bytes) = rt.block_on(insist(http, &stream, init_r, stop)) else { return };
     let Some(init) = parse_moov_init(&init_bytes) else { return };
-    let Some(idx_bytes) = rt.block_on(fetch_yt_range(http, &stream, idx_r.0, idx_r.1)) else { return };
+    let Some(idx_bytes) = rt.block_on(insist(http, &stream, idx_r, stop)) else { return };
     let Some(segments) = parse_sidx(&idx_bytes, idx_r.1) else { return };
     let Ok(avcc_cfg) = parse_avcc_config(&init.avcc) else { return };
     let length_size = avcc_cfg.length_size;
@@ -1560,6 +1588,19 @@ fn find_segment(segments: &[SidxSegment], secs: f64) -> usize {
         .unwrap_or(0)
 }
 
+async fn insist(http: &reqwest::Client, stream: &VideoStreamInfo, (start, end): (u64, u64), stop: &AtomicBool) -> Option<Vec<u8>> {
+    for wait in [500, 1500, 3000, 0] {
+        if let Some(bytes) = fetch_yt_range(http, stream, start, end).await {
+            return Some(bytes);
+        }
+        if wait == 0 || stop.load(Ordering::Relaxed) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(wait)).await;
+    }
+    None
+}
+
 async fn fetch_yt_range(http: &reqwest::Client, stream: &VideoStreamInfo, start: u64, end: u64) -> Option<Vec<u8>> {
     let mut req = http
         .get(&stream.url)
@@ -1593,6 +1634,16 @@ mod tests {
         assert_eq!(pick_variant(MASTER, LIST, 600).as_deref(), Some("https://mvod.itunes.apple.com/itunes-assets/x/P123_720.m3u8"));
         assert_eq!(pick_variant(MASTER, LIST, 3000).as_deref(), Some("https://mvod.itunes.apple.com/itunes-assets/x/P123_1080.m3u8"));
         assert_eq!(pick_variant(MASTER, "not a playlist", 512), None);
+    }
+
+    #[test]
+    fn a_whole_film_keeps_its_shape() {
+        assert_eq!(whole_size(1280, 720), (1280, 720));
+        assert_eq!(whole_size(1920, 1080), (1280, 720));
+        assert_eq!(whole_size(1280, 674), (1280, 674));
+        assert_eq!(whole_size(640, 356), (640, 356));
+        assert_eq!(whole_size(1080, 1920), (406, 720));
+        assert_eq!(whole_size(0, 0), (1280, 720));
     }
 
     #[test]

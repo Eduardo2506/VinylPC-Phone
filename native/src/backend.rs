@@ -164,6 +164,7 @@ pub enum Reply {
     IpodList { id: String, songs: Vec<SongItem> },
     YouTube(youtube_desk::News),
     VideoStream { song_id: String, stream: Option<vinyl_core::youtube::models::VideoStreamInfo> },
+    FilmTiming { song_id: String, shift: Option<f64> },
     LocalTracks { tracks: Vec<vinyl_core::local::LocalTrack>, scanning: bool },
 }
 
@@ -414,6 +415,7 @@ enum Request {
     YouTubePush,
     KeepPicture { name: String, width: u32, height: u32, rgba: Vec<u8> },
     VideoStream { song: SongItem, high_quality: bool },
+    FilmTiming { song_id: String, video_id: String, lines: Vec<(f64, String)> },
     DownloadUpdate(Release),
     McpRestart,
 }
@@ -1669,10 +1671,22 @@ impl Backend {
                                 Request::VideoStream { song, high_quality } => {
                                     let song_id = song.id.clone();
                                     let stream = match innertube.find_music_video_id(&song).await {
-                                        Some(vid) => innertube.video_stream(&vid, high_quality).await.ok(),
+                                        Some(vid) => match innertube.video_stream(&vid, high_quality).await {
+                                            Ok(stream) => Some(stream),
+                                            Err(_) => {
+                                                tokio::time::sleep(Duration::from_millis(1200)).await;
+                                                innertube.video_stream(&vid, high_quality).await.ok()
+                                            }
+                                        },
                                         None => None,
                                     };
                                     Some(Reply::VideoStream { song_id, stream })
+                                }
+                                Request::FilmTiming { song_id, video_id, lines } => {
+                                    let words = innertube.caption_lyrics(&video_id, false).await.ok().flatten().unwrap_or_default();
+                                    let film: Vec<(f64, String)> = vinyl_core::lyrics::providers::parse_lrc_lines(&words).into_iter().map(|l| (l.start_ms as f64 / 1000.0, l.text)).collect();
+                                    let shift = vinyl_core::lyrics::film::shift(&lines, &film);
+                                    Some(Reply::FilmTiming { song_id, shift })
                                 }
                                 Request::Modules => Some(Reply::Modules(mods.read().await.clone())),
                                 Request::Headphones => Some(Reply::Headphones(headphones::list(&innertube.http, &library.data_dir()).await)),
@@ -2324,6 +2338,10 @@ impl Backend {
 
     pub fn video_stream(&self, song: SongItem, high_quality: bool) {
         let _ = self.requests.send(Request::VideoStream { song, high_quality });
+    }
+
+    pub fn film_timing(&self, song_id: String, video_id: String, lines: Vec<(f64, String)>) {
+        let _ = self.requests.send(Request::FilmTiming { song_id, video_id, lines });
     }
 
     pub fn profile(&self, edit: ProfileEdit) {

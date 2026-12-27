@@ -1,3 +1,4 @@
+pub mod film;
 pub mod models;
 pub mod parser;
 pub mod providers;

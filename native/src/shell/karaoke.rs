@@ -44,13 +44,13 @@ impl KaraokeUi {
     }
 }
 
-struct Verse {
-    at: usize,
-    head: Option<f32>,
-    wait: Option<f64>,
+pub(super) struct Verse {
+    pub at: usize,
+    pub head: Option<f32>,
+    pub wait: Option<f64>,
 }
 
-fn ends(line: &LyricLine, next: Option<&LyricLine>) -> f64 {
+pub(super) fn ends(line: &LyricLine, next: Option<&LyricLine>) -> f64 {
     let sung = line.end.or_else(|| line.words.last().map(|w| w.end));
     match (sung, next) {
         (Some(sung), Some(next)) => sung.min(next.time),
@@ -60,7 +60,7 @@ fn ends(line: &LyricLine, next: Option<&LyricLine>) -> f64 {
     }
 }
 
-fn verse(lines: &[&LyricLine], now: f64) -> Option<Verse> {
+pub(super) fn verse(lines: &[&LyricLine], now: f64) -> Option<Verse> {
     let first = lines.first()?;
     if now < first.time {
         return Some(Verse { at: 0, head: Some(0.0), wait: Some(first.time - now) });
@@ -78,7 +78,7 @@ fn verse(lines: &[&LyricLine], now: f64) -> Option<Verse> {
     Some(Verse { at, head, wait: None })
 }
 
-fn round<'a>(ui: &mut Ui, me: Id, size: f32, glyph: El<'a>) -> El<'a> {
+pub(super) fn round<'a>(ui: &mut Ui, me: Id, size: f32, glyph: El<'a>) -> El<'a> {
     let (lit, press) = (hover(ui, me), bounce(ui, me, 1.05, 0.9));
     row().id(me).size(size, size).radius(size * 0.5).center().no_shrink().bg(Color::WHITE.with_alpha(0.1 + 0.1 * lit)).scale(press).child(glyph)
 }
@@ -143,7 +143,7 @@ impl Shell {
     }
 }
 
-fn words(scene: &mut Scene, text_system: &mut TextSystem, line: &str, place: Rect, size: f32, head: Option<f32>, tint: Color, alpha: f32) {
+pub(super) fn words(scene: &mut Scene, text_system: &mut TextSystem, line: &str, place: Rect, size: f32, head: Option<f32>, tint: Color, alpha: f32) {
     let style = bold(size, Color::WHITE).line_height(1.16).tracking(-0.025).wrap(place.w).lines(3).align(Align::Center);
     scene.text_glyphs(text_system, line, place.x, place.y, &style, |g| {
         let lit = head.map_or(0.0, |head| ((head - g.start as f32) / 1.2).clamp(0.0, 1.0));

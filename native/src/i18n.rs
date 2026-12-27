@@ -434,6 +434,8 @@ fn fill(lang: Language, en: &str, loc_pat: &str, s: &str) -> Option<String> {
 // ==================== PATTERNS ====================
 
 const KO_PATTERNS: &[(&str, &str)] = &[
+    ("Skipped “{}”", "“{}” 건너뜀"),
+    ("{} The next song is playing instead.", "{} 대신 다음 곡을 재생해요."),
     ("The TV couldn't install it: {}", "TV에 설치하지 못했어요: {}"),
     ("{n} songs are now in your library.", "이제 보관함에 {}곡이 있어요."),
     ("{n} of {n} lists", "{1}개 중 {0}개"),
@@ -527,6 +529,8 @@ const KO_PATTERNS: &[(&str, &str)] = &[
 ];
 
 const ES_PATTERNS: &[(&str, &str)] = &[
+    ("Skipped “{}”", "Se saltó «{}»"),
+    ("{} The next song is playing instead.", "{} Mientras tanto suena la siguiente."),
     ("The TV couldn't install it: {}", "El televisor no pudo instalarla: {}"),
     ("{n} songs are now in your library.", "{} canciones ya están en tu biblioteca."),
     ("{n} of {n} lists", "{0} de {1} listas"),
@@ -655,6 +659,8 @@ const ES_PATTERNS: &[(&str, &str)] = &[
 ];
 
 const FR_PATTERNS: &[(&str, &str)] = &[
+    ("Skipped “{}”", "« {} » a été passé"),
+    ("{} The next song is playing instead.", "{} Le titre suivant est lu à la place."),
     ("The TV couldn't install it: {}", "La TV n'a pas pu l'installer : {}"),
     ("{n} songs are now in your library.", "{} titres sont dans votre bibliothèque."),
     ("{n} of {n} lists", "{0} listes sur {1}"),
@@ -748,6 +754,8 @@ const FR_PATTERNS: &[(&str, &str)] = &[
 ];
 
 const PT_BR_PATTERNS: &[(&str, &str)] = &[
+    ("Skipped “{}”", "“{}” foi pulada"),
+    ("{} The next song is playing instead.", "{} A próxima música está tocando no lugar."),
     ("The TV couldn't install it: {}", "A TV não conseguiu instalar: {}"),
     ("{n} songs are now in your library.", "{} músicas já estão na sua biblioteca."),
     ("{n} of {n} lists", "{0} de {1} playlists"),
@@ -1588,6 +1596,13 @@ const KO: &[(&str, &str)] = &[
     ("Press again to delete", "한 번 더 누르면 삭제돼요"),
     ("Link copied. Paste it in WhatsApp, Discord or wherever you want.", "링크를 복사했어요. WhatsApp, Discord 또는 원하는 곳에 붙여넣으세요."),
     ("Shared liked songs", "공유한 좋아요 곡"),
+    ("Lyrics on the video", "영상 위에 가사"),
+    ("Lyrics beside it", "옆에 가사"),
+    ("No lyrics", "가사 없음"),
+    ("Show it whole", "전체 보기"),
+    ("Fill the screen", "화면 채우기"),
+    ("There's no video for this song.", "이 곡의 영상이 없어요."),
+    ("Looking for the video…", "영상을 찾는 중…"),
     ("Creating the link…", "링크를 만드는 중…"),
     ("Link copied. This list is long, so its link fits in WhatsApp but not in one Discord message.", "링크를 복사했어요. 목록이 길어서 WhatsApp에는 들어가지만 Discord 메시지 하나에는 들어가지 않아요."),
     ("Copy the playlist's link and paste it here.", "플레이리스트 링크를 복사해서 여기에 붙여넣으세요."),
@@ -3241,6 +3256,13 @@ const ES: &[(&str, &str)] = &[
     ("Press again to delete", "Pulsa de nuevo para eliminar"),
     ("Link copied. Paste it in WhatsApp, Discord or wherever you want.", "Enlace copiado. Pégalo en WhatsApp, Discord o donde quieras."),
     ("Shared liked songs", "Me gusta compartidos"),
+    ("Lyrics on the video", "Letra sobre el video"),
+    ("Lyrics beside it", "Letra al costado"),
+    ("No lyrics", "Sin letra"),
+    ("Show it whole", "Ver entero"),
+    ("Fill the screen", "Llenar la pantalla"),
+    ("There's no video for this song.", "Esta canción no tiene video."),
+    ("Looking for the video…", "Buscando el video…"),
     ("Creating the link…", "Creando el enlace…"),
     ("Link copied. This list is long, so its link fits in WhatsApp but not in one Discord message.", "Enlace copiado. La lista es larga: el enlace entra en WhatsApp, pero no en un solo mensaje de Discord."),
     ("Copy the playlist's link and paste it here.", "Copia el enlace de la lista y pégalo aquí."),
@@ -4554,6 +4576,13 @@ const FR: &[(&str, &str)] = &[
     ("Press again to delete", "Appuyez à nouveau pour supprimer"),
     ("Link copied. Paste it in WhatsApp, Discord or wherever you want.", "Lien copié. Collez-le dans WhatsApp, Discord ou où vous voulez."),
     ("Shared liked songs", "Titres aimés partagés"),
+    ("Lyrics on the video", "Paroles sur la vidéo"),
+    ("Lyrics beside it", "Paroles à côté"),
+    ("No lyrics", "Sans paroles"),
+    ("Show it whole", "Voir en entier"),
+    ("Fill the screen", "Remplir l'écran"),
+    ("There's no video for this song.", "Ce titre n'a pas de vidéo."),
+    ("Looking for the video…", "Recherche de la vidéo…"),
     ("Creating the link…", "Création du lien…"),
     ("Link copied. This list is long, so its link fits in WhatsApp but not in one Discord message.", "Lien copié. La liste est longue : le lien passe dans WhatsApp, mais pas dans un seul message Discord."),
     ("Copy the playlist's link and paste it here.", "Copiez le lien de la liste et collez-le ici."),
@@ -5877,6 +5906,13 @@ const PT_BR: &[(&str, &str)] = &[
     ("Press again to delete", "Aperte de novo para excluir"),
     ("Link copied. Paste it in WhatsApp, Discord or wherever you want.", "Link copiado. Cole no WhatsApp, no Discord ou onde quiser."),
     ("Shared liked songs", "Curtidas compartilhadas"),
+    ("Lyrics on the video", "Letra sobre o vídeo"),
+    ("Lyrics beside it", "Letra ao lado"),
+    ("No lyrics", "Sem letra"),
+    ("Show it whole", "Ver inteiro"),
+    ("Fill the screen", "Preencher a tela"),
+    ("There's no video for this song.", "Esta música não tem vídeo."),
+    ("Looking for the video…", "Procurando o vídeo…"),
     ("Creating the link…", "Criando o link…"),
     ("Link copied. This list is long, so its link fits in WhatsApp but not in one Discord message.", "Link copiado. A lista é longa: o link cabe no WhatsApp, mas não em uma só mensagem do Discord."),
     ("Copy the playlist's link and paste it here.", "Copie o link da playlist e cole aqui."),

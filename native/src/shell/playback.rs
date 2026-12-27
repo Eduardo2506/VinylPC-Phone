@@ -2,7 +2,7 @@
 
 use super::alert::{Alert, AlertAction};
 use super::transition::{crossfade_secs, crossmix_taste};
-use super::settings_prefs::{animated_covers_enabled, autoplay_enabled, canvas_high_quality, high_quality_stream, pref_bool, pref_f32, yt_video_enabled};
+use super::settings_prefs::{animated_covers_enabled, autoplay_enabled, canvas_high_quality, high_quality_stream, pref_bool, pref_f32};
 use super::{LyricsState, Shell};
 use crate::backend::Playable;
 use vinyl_core::library::PlayerSession;
@@ -408,8 +408,8 @@ impl Shell {
             if animated_covers_enabled(&self.settings) {
                 self.backend.canvas(song.clone(), hq);
             }
-            if yt_video_enabled(&self.settings) {
-                self.backend.video_stream(song.clone(), hq);
+            if self.wants_film() {
+                self.ask_film(song.clone());
             }
         }
         self.lyrics_source = None;

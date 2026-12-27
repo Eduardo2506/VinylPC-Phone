@@ -60,7 +60,7 @@ pub(super) fn draw(shell: &Shell, ui: &mut Ui, scene: &mut Scene, text_system: &
     if !shown(shell) {
         return;
     }
-    if shell.visual.open && !shell.visual.awake() || shell.karaoke.hides_pointer() {
+    if shell.visual.open && !shell.visual.awake() || shell.karaoke.hides_pointer() || shell.film.hides_pointer() {
         return;
     }
     let near = ui.input.pointer.is_some_and(|(x, y)| x > w - CAPSULE_W - RIGHT - 40.0 && y < TOP + CAPSULE_H + 36.0);

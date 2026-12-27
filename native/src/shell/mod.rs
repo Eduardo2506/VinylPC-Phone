@@ -63,6 +63,7 @@ mod tray_bridge;
 pub(crate) mod update;
 mod volume;
 mod window_controls;
+mod film;
 mod karaoke;
 mod listen;
 mod player_ipod;
@@ -276,6 +277,7 @@ pub struct Shell {
     pub(crate) listen: listen::ListenUi,
     pub(crate) visual: visualizer::Visual,
     pub(crate) karaoke: karaoke::KaraokeUi,
+    pub(crate) film: film::FilmUi,
     ipod: player_ipod::Ipod,
     youtube: settings_youtube::YouTubeUi,
     backup: settings_backup::BackupUi,
@@ -468,6 +470,7 @@ impl Shell {
             listen: listen::ListenUi::default(),
             visual: visualizer::Visual::default(),
             karaoke: karaoke::KaraokeUi::default(),
+            film: film::FilmUi::default(),
             ipod: player_ipod::Ipod::default(),
             youtube: settings_youtube::YouTubeUi::default(),
             backup: settings_backup::BackupUi::default(),
@@ -651,7 +654,7 @@ impl Shell {
         #[cfg(target_os = "windows")]
         self.poll_smtc();
         // compile the full player's warp and lyrics bloom shaders only once they're actually needed
-        if self.warp.is_none() && (self.full_open || self.full_progress.is_some() || self.floating_on() || self.karaoke.open) {
+        if self.warp.is_none() && (self.full_open || self.full_progress.is_some() || self.floating_on() || self.karaoke.open || self.film.open) {
             if let Ok(shader) = renderer.shader(gpu, include_str!("../shaders/warp.agsl")) {
                 self.warp = Some(shader);
             }
@@ -719,18 +722,16 @@ impl Shell {
                     }
                 }
                 Reply::VideoStream { song_id, stream } => {
-                    if self.current.as_ref().is_some_and(|s| s.id == song_id) && settings_prefs::yt_video_enabled(&self.settings) {
+                    if self.current.as_ref().is_some_and(|s| s.id == song_id) && self.wants_film() {
                         if let Some(old) = self.yt_video.take() {
                             old.dispose(renderer);
                             self.yt_video_image = None;
                         }
                         self.yt_ambient.reset();
-                        if let Some(info) = stream {
-                            let hq = settings_prefs::canvas_high_quality(&self.settings);
-                            self.yt_video = Some(crate::video::YoutubeVideoPlayer::start(song_id, info, hq, self.wake.clone()));
-                        }
+                        self.film.arrived(song_id, stream);
                     }
                 }
+                Reply::FilmTiming { song_id, shift } => self.film_timed(&song_id, shift),
                 other => self.take_reply(other),
             }
         }
@@ -758,7 +759,26 @@ impl Shell {
         // manage synced youtube music video playback and edge color adaptation when enabled in the player menu
         let yt_pos = self.position();
         let yt_paused = !self.playing();
-        let want_yt = settings_prefs::yt_video_enabled(&self.settings)
+        self.time_film();
+        let whole = self.film.open;
+        if self.yt_video.as_ref().is_some_and(|v| v.is_whole() != whole) {
+            if let Some(old) = self.yt_video.take() {
+                old.dispose(renderer);
+                self.yt_video_image = None;
+            }
+        }
+        if self.yt_video.is_none() && self.wants_film() {
+            let song = self.current.as_ref().map(|s| s.id.clone()).unwrap_or_default();
+            if let Some(info) = self.film.stream_of(&song).cloned() {
+                self.yt_video = Some(if whole {
+                    crate::video::YoutubeVideoPlayer::start_whole(song, info, self.wake.clone())
+                } else {
+                    crate::video::YoutubeVideoPlayer::start(song, info, settings_prefs::canvas_high_quality(&self.settings), self.wake.clone())
+                });
+            }
+        }
+        let shift = self.film.shift;
+        let want_yt = self.wants_film()
             && self.current.as_ref().is_some_and(|s| self.yt_video.as_ref().is_some_and(|v| v.song_id() == s.id));
         if !want_yt {
             if let Some(old) = self.yt_video.take() {
@@ -767,8 +787,8 @@ impl Shell {
                 self.yt_ambient.reset();
             }
         } else if let Some(yt) = self.yt_video.as_mut() {
-            let showing = (self.full_open || self.full_progress.is_some()) && !self.hidden && !self.restricted;
-            yt.sync_clock(yt_pos, yt_paused);
+            let showing = (self.full_open || self.full_progress.is_some() || whole) && !self.hidden && !self.restricted;
+            yt.sync_clock(yt_pos + shift, yt_paused);
             yt.set_visible(showing);
             if showing {
                 self.yt_video_image = yt.upload(gpu, renderer);
@@ -993,7 +1013,7 @@ impl Shell {
             Reply::YearFace { name, url } => self.yearly.accept_face(&name, url),
             Reply::YearGenres(genres) => self.yearly.accept_genres(genres),
             Reply::SongAbout { song_id, about } => self.song_about.accept(&song_id, about),
-            gpu @ (Reply::Canvas { .. } | Reply::CollectionCanvas { .. } | Reply::ArtistClip { .. } | Reply::VideoStream { .. }) => {
+            gpu @ (Reply::Canvas { .. } | Reply::CollectionCanvas { .. } | Reply::ArtistClip { .. } | Reply::VideoStream { .. } | Reply::FilmTiming { .. }) => {
                 // keep only the newest pending gpu reply of each kind while hidden
                 self.deferred.retain(|prev| std::mem::discriminant(prev) != std::mem::discriminant(&gpu));
                 self.deferred.push(gpu);
@@ -1205,8 +1225,8 @@ impl Shell {
         if settings_prefs::animated_covers_enabled(&self.settings) && self.canvas.as_ref().is_none_or(|c| c.song_id() != song.id) {
             self.backend.canvas(song.clone(), hq);
         }
-        if settings_prefs::yt_video_enabled(&self.settings) && self.yt_video.as_ref().is_none_or(|v| v.song_id() != song.id) {
-            self.backend.video_stream(song, hq);
+        if self.wants_film() && self.film.stream_of(&song.id).is_none() {
+            self.ask_film(song);
         }
     }
 
@@ -1553,7 +1573,7 @@ impl Shell {
             || full > 0.001 && settings_prefs::player_style(&self.settings) == settings_prefs::PlayerStyle::Poster);
 
         scene.background = BG;
-        if !self.onboarding.covers_app() && !(self.yearly.open && self.yearly.shown > 0.999) && !self.visual.covers() && !self.karaoke.covers() {
+        if !self.onboarding.covers_app() && !(self.yearly.open && self.yearly.shown > 0.999) && !self.visual.covers() && !self.karaoke.covers() && !self.film.covers() {
             // once the player covers everything, nothing under it is drawn at all
             if m.phone {
                 if full < 0.999 || phone_player::pulled(ui) > 0.0 {
@@ -1594,6 +1614,7 @@ impl Shell {
         listen::draw(self, ui, scene, text, m.width, m.height);
         visualizer::draw(self, ui, scene, text, m.width, m.height);
         karaoke::draw(self, ui, scene, text, m.width, m.height);
+        film::draw(self, ui, scene, text, m.width, m.height);
         onboarding::draw(self, ui, scene, text, m.width, m.height, time);
         playlist_import::draw(self, ui, scene, text, m.width, m.height);
         alert::draw(self, ui, scene, text, m.width, m.height);
@@ -1648,6 +1669,9 @@ impl Shell {
         if self.karaoke.open && !cmd && !alt && self.karaoke_key(key) {
             return true;
         }
+        if self.film.open && !cmd && !alt && self.film_key(key) {
+            return true;
+        }
         match (key, cmd, alt) {
             (",", true, false) => {
                 if self.settings_ui.open {
@@ -1669,6 +1693,7 @@ impl Shell {
             ("l", true, false) => self.toggle_pane(PaneTab::Lyrics),
             ("r", true, false) if !crate::system::MOBILE => self.open_listen(),
             ("k", false, false) if self.current.is_some() => self.open_karaoke(),
+            ("c", false, false) if self.current.is_some() => self.open_film(),
             ("v", false, false) if self.current.is_some() => self.open_visual(),
             (" ", false, false) => self.toggle_play(),
             ("right", true, false) => self.next(),
@@ -1694,6 +1719,8 @@ impl Shell {
             self.close_visual();
         } else if self.karaoke.open {
             self.close_karaoke();
+        } else if self.film.open {
+            self.close_film();
         } else if self.yearly.open {
             self.yearly.open = false;
         } else if self.playlist_import.is_open() {
@@ -1829,6 +1856,9 @@ impl Shell {
         }
         if ui.clicked(id("fp-karaoke")) {
             self.open_karaoke();
+        }
+        if ui.clicked(id("fp-film")) {
+            self.open_film();
         }
         if ui.clicked(id("fp-visual")) || ui.clicked(id("pill-visual")) {
             self.open_visual();

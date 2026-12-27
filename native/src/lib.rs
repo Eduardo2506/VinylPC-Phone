@@ -1295,7 +1295,7 @@ impl Running {
         self.post_frame_poll = Some(Instant::now() + POST_FRAME_POLL_DELAY);
         self.shell.maximized = window.is_maximized();
         self.shell.fullscreen = window.fullscreen().is_some();
-        let hush = self.shell.visual.hides_pointer() || self.shell.karaoke.hides_pointer();
+        let hush = self.shell.visual.hides_pointer() || self.shell.karaoke.hides_pointer() || self.shell.film.hides_pointer();
         if hush != self.pointer_hidden {
             self.pointer_hidden = hush;
             window.set_cursor_visible(!hush);
@@ -2178,6 +2178,18 @@ fn headless(args: &[String], gpu_prefs: &gfx::GpuPrefs) -> Result<(), String> {
             }
             println!("style {style}: {:.2} ms a frame", spent.as_secs_f32() * 1000.0 / frames.max(1) as f32);
             keep(&mut renderer, &style.to_string())?;
+        }
+    }
+    if let Some(looks) = value("--film") {
+        for look in looks.split(',') {
+            shell.preview_film(look);
+            let started = Instant::now();
+            while started.elapsed() < Duration::from_millis(9000) {
+                paint(&mut ui, &mut shell, &mut renderer, &mut scene, &mut text, time + started.elapsed().as_secs_f32());
+                std::thread::sleep(Duration::from_millis(8));
+            }
+            println!("film {look}: shift {:.2}", shell.film.shift);
+            keep(&mut renderer, &format!("film-{look}"))?;
         }
     }
     if flag("--karaoke") {
