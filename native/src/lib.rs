@@ -44,6 +44,8 @@ mod tray;
 #[path = "tray_windows.rs"]
 mod tray;
 mod ui;
+#[cfg(windows)]
+mod film_decoder;
 mod video;
 mod widgets;
 
@@ -2188,7 +2190,7 @@ fn headless(args: &[String], gpu_prefs: &gfx::GpuPrefs) -> Result<(), String> {
                 paint(&mut ui, &mut shell, &mut renderer, &mut scene, &mut text, time + started.elapsed().as_secs_f32());
                 std::thread::sleep(Duration::from_millis(8));
             }
-            println!("film {look}: shift {:.2}", shell.film.shift);
+            println!("film {look}: shift {:.2} {:?}", shell.film.shift, shell.film.stream.as_ref().map(|(_, s)| (s.width, s.height)));
             keep(&mut renderer, &format!("film-{look}"))?;
         }
     }

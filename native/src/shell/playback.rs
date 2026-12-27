@@ -385,7 +385,7 @@ impl Shell {
         if let Some(mut old) = self.canvas.take() {
             self.retired_images.extend(old.stop_and_take_textures());
         }
-        if let Some(mut old) = self.yt_video.take() {
+        for mut old in [self.yt_video.take(), self.yt_next.take()].into_iter().flatten() {
             self.retired_images.extend(old.stop_and_take_textures());
         }
         self.canvas_image = None;

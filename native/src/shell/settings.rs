@@ -986,7 +986,7 @@ fn render_now_playing<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> E
     }
     if (f_yt || f_hq) && yt_video_enabled(&shell.settings) {
         if let Some(song) = shell.current.clone() {
-            shell.backend.video_stream(song, canvas_high_quality(&shell.settings));
+            shell.ask_film(song);
         }
     }
 

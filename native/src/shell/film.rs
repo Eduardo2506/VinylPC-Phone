@@ -3,7 +3,7 @@ use super::floating::tidy;
 use super::karaoke::{ends, round, verse, words};
 use super::lyrics;
 use super::player::{clock, wash};
-use super::settings_prefs::{animations_enabled, canvas_high_quality, element_blur_enabled, high_bloom_enabled, pref_bool, pref_str, romanize_enabled, set_pref, yt_video_enabled};
+use super::settings_prefs::{animations_enabled, canvas_high_quality, element_blur_enabled, high_bloom_enabled, pref_bool, pref_f32, pref_str, romanize_enabled, set_pref, yt_video_enabled};
 use super::{LyricsState, Shell, WindowRequest};
 use crate::gfx::{Align, Color, Fill, Rect, Scene, TextSystem};
 use crate::pages::artwork::{artwork, Art, Shape};
@@ -17,6 +17,7 @@ use vinyl_core::youtube::models::{SongItem, VideoStreamInfo};
 
 const REST: f32 = 2.6;
 const BESIDE: f32 = 0.64;
+const QUALITIES: [u32; 3] = [1080, 720, 480];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum Words {
@@ -67,6 +68,9 @@ pub(crate) struct FilmUi {
     pub pinned: bool,
     pub stream: Option<(String, VideoStreamInfo)>,
     pub shift: f64,
+    pub version: u32,
+    limit: u32,
+    asked_limit: u32,
     asked: String,
     missing: String,
     timed: String,
@@ -89,9 +93,17 @@ impl FilmUi {
         self.open && self.shown > 0.9 && !self.awake()
     }
 
-    pub fn arrived(&mut self, song_id: String, stream: Option<VideoStreamInfo>) {
-        self.shift = 0.0;
-        self.timed.clear();
+    pub fn arrived(&mut self, song_id: String, stream: Option<VideoStreamInfo>, limit: u32) {
+        self.limit = limit;
+        let now = self.stream_of(&song_id).map(|s| s.video_id.clone());
+        if now.is_some() && stream.is_none() {
+            return;
+        }
+        self.version = self.version.wrapping_add(1);
+        if now.is_none() || now != stream.as_ref().map(|s| s.video_id.clone()) {
+            self.shift = 0.0;
+            self.timed.clear();
+        }
         self.missing = if stream.is_none() { song_id.clone() } else { String::new() };
         self.stream = stream.map(|s| (song_id, s));
     }
@@ -99,6 +111,11 @@ impl FilmUi {
     pub fn stream_of(&self, song_id: &str) -> Option<&VideoStreamInfo> {
         self.stream.as_ref().filter(|(id, _)| id == song_id).map(|(_, s)| s)
     }
+}
+
+fn class_of(width: u32, height: u32) -> u32 {
+    let side = width.min(height).max((width.max(height) as f32 * 0.5625).round() as u32);
+    [240, 360, 480, 720].into_iter().find(|class| side <= *class).unwrap_or(1080)
 }
 
 pub(super) fn fitted(aspect: f32, area: Rect, fill: bool) -> (Rect, [f32; 4]) {
@@ -131,13 +148,61 @@ impl Shell {
     }
 
     pub(crate) fn ask_film(&mut self, song: SongItem) {
+        let limit = self.film_limit();
         self.film.asked = song.id.clone();
+        self.film.asked_limit = limit;
         self.film.missing.clear();
-        self.film.stream = None;
-        self.film.shift = 0.0;
-        self.film.timed.clear();
-        let sharp = self.film.open || canvas_high_quality(&self.settings);
-        self.backend.video_stream(song, sharp);
+        let known = self.film.stream_of(&song.id).map(|s| s.video_id.clone());
+        if known.is_none() {
+            self.film.stream = None;
+            self.film.shift = 0.0;
+            self.film.timed.clear();
+        }
+        self.backend.video_stream(song, known, limit);
+    }
+
+    fn film_quality(&self) -> Option<u32> {
+        pref_str(&self.settings, &["film", "quality"], "").parse().ok().filter(|q| QUALITIES.contains(q))
+    }
+
+    fn film_limit(&self) -> u32 {
+        if !self.film.open {
+            return if canvas_high_quality(&self.settings) { 720 } else { 480 };
+        }
+        let saving = pref_bool(&self.settings, &["behavior", "dataSaver"], false);
+        let best = if saving { 480 } else { pref_f32(&self.settings, &["film", "ceiling"], 1080.0) as u32 };
+        self.film_quality().unwrap_or(best)
+    }
+
+    pub(crate) fn tune_film(&mut self, whole: bool) {
+        let heavy = self.yt_video.as_ref().is_some_and(|v| v.is_whole() && v.version() == self.film.version && v.strained());
+        if whole && heavy && self.film_quality().is_none() && self.film.limit > 720 {
+            set_pref(&mut self.settings, &["film", "ceiling"], serde_json::json!(720));
+            self.backend.update_settings(self.settings.clone());
+        }
+        let Some(song) = self.current.clone().filter(|s| self.wants_film() && self.film.stream_of(&s.id).is_some()) else { return };
+        let limit = self.film_limit();
+        if self.film.limit != limit && self.film.asked_limit != limit {
+            self.ask_film(song);
+        }
+    }
+
+    fn turn_film_quality(&mut self) {
+        let next = match self.film_quality() {
+            None => QUALITIES[0].to_string(),
+            Some(now) => QUALITIES.iter().skip_while(|q| **q != now).nth(1).map_or(String::new(), |q| q.to_string()),
+        };
+        set_pref(&mut self.settings, &["film", "quality"], serde_json::json!(next));
+        self.backend.update_settings(self.settings.clone());
+    }
+
+    fn film_sharpness(&self) -> String {
+        let shown = self.current.as_ref().and_then(|s| self.film.stream_of(&s.id)).map(|s| class_of(s.width, s.height));
+        match (self.film_quality(), shown) {
+            (Some(asked), _) => format!("{asked}p"),
+            (None, Some(shown)) => format!("Auto · {shown}p"),
+            (None, None) => "Auto".into(),
+        }
     }
 
     pub(crate) fn time_film(&mut self) {
@@ -196,6 +261,7 @@ impl Shell {
             "left" => self.seek((self.position() - 5.0).max(0.0)),
             "f" => self.window_request = Some(WindowRequest::ToggleFullscreen),
             "l" => self.turn_film_words(),
+            "q" => self.turn_film_quality(),
             _ => return false,
         }
         true
@@ -227,6 +293,9 @@ impl Shell {
         if hit("film-words") {
             self.turn_film_words();
         }
+        if hit("film-quality") {
+            self.turn_film_quality();
+        }
         if hit("film-fill") {
             let fill = !self.film_fills();
             set_pref(&mut self.settings, &["film", "fill"], serde_json::json!(fill));
@@ -240,6 +309,10 @@ impl Shell {
 }
 
 fn choice<'a>(ui: &mut Ui, me: Id, glyph: &'static str, label: &'static str) -> El<'a> {
+    pill(ui, me).child(icon(glyph, 16.0, TEXT)).child(text(label, bold(13.0, TEXT).lines(1)))
+}
+
+fn pill<'a>(ui: &mut Ui, me: Id) -> El<'a> {
     let (lit, press) = (hover(ui, me), bounce(ui, me, 1.02, 0.96));
     row()
         .id(me)
@@ -251,8 +324,6 @@ fn choice<'a>(ui: &mut Ui, me: Id, glyph: &'static str, label: &'static str) -> 
         .no_shrink()
         .bg(Color::WHITE.with_alpha(0.1 + 0.1 * lit))
         .scale(press)
-        .child(icon(glyph, 16.0, TEXT))
-        .child(text(label, bold(13.0, TEXT).lines(1)))
 }
 
 fn over(shell: &Shell, scene: &mut Scene, text_system: &mut TextSystem, area: Rect, foot: f32) {
@@ -424,6 +495,8 @@ fn controls(shell: &mut Shell, ui: &mut Ui, scene: &mut Scene, text_system: &mut
     let lyric = choice(ui, id("film-words"), "lyrics", mode.label());
     let shape = (mode != Words::Beside).then(|| choice(ui, id("film-fill"), "fit", if shell.film_fills() { "Show it whole" } else { "Fill the screen" }));
 
+    let sharp = pill(ui, id("film-quality")).child(text_raw(shell.film_sharpness(), bold(13.0, TEXT).lines(1)));
+
     let shared = ui.scrub_fraction(seek).filter(|_| ui.dragging(seek)).unwrap_or(progress);
     let lit = hover(ui, seek).max(if ui.dragging(seek) { 1.0 } else { 0.0 });
     let rail = paint(move |p, r| {
@@ -457,10 +530,10 @@ fn controls(shell: &mut Shell, ui: &mut Ui, scene: &mut Scene, text_system: &mut
                 .align_center()
                 .child(row().grow(1.0).w(0.0).child(lyric))
                 .child(keys)
-                .child(row().grow(1.0).w(0.0).justify_end().child_opt(shape)),
+                .child(row().grow(1.0).w(0.0).gap(8.0).justify_end().child_opt(shape).child(sharp)),
         );
     let room = w * (1.0 - (1.0 - BESIDE) * side);
-    let wide = (room - 40.0).min(820.0);
+    let wide = (room - 40.0).min(920.0);
     ui.render(scene, text_system, panel, Rect::new((room - wide) * 0.5, h - 126.0, wide, 104.0));
     scene.pop_opacity();
 }
@@ -480,6 +553,16 @@ mod tests {
         assert!((uv[0] - 0.05).abs() < 0.001 && (uv[2] - 0.95).abs() < 0.001 && uv[1] == 0.0);
         let (place, _) = fitted(0.5625, screen, false);
         assert!((place.h - 1000.0).abs() < 0.01 && (place.w - 562.5).abs() < 0.01);
+    }
+
+    #[test]
+    fn a_wide_film_keeps_its_usual_name() {
+        assert_eq!(class_of(1920, 1080), 1080);
+        assert_eq!(class_of(1920, 1012), 1080);
+        assert_eq!(class_of(1280, 676), 720);
+        assert_eq!(class_of(1440, 1080), 1080);
+        assert_eq!(class_of(854, 480), 480);
+        assert_eq!(class_of(640, 356), 360);
     }
 
     #[test]

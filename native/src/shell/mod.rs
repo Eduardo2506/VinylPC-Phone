@@ -230,6 +230,7 @@ pub struct Shell {
     pub(crate) canvas_bg: Option<crate::gfx::ImageId>,
     // live youtube music video synced to the audio playhead and its eased edge colors for the player backdrop
     yt_video: Option<crate::video::YoutubeVideoPlayer>,
+    yt_next: Option<crate::video::YoutubeVideoPlayer>,
     pub(crate) yt_video_image: Option<crate::gfx::ImageId>,
     yt_ambient: player::VideoAmbient,
     col_canvas: Option<crate::canvas::CanvasPlayer>,
@@ -429,6 +430,7 @@ impl Shell {
             canvas_image: None,
             canvas_bg: None,
             yt_video: None,
+            yt_next: None,
             yt_video_image: None,
             yt_ambient: player::VideoAmbient::default(),
             col_canvas: None,
@@ -721,14 +723,9 @@ impl Shell {
                         }
                     }
                 }
-                Reply::VideoStream { song_id, stream } => {
+                Reply::VideoStream { song_id, stream, limit } => {
                     if self.current.as_ref().is_some_and(|s| s.id == song_id) && self.wants_film() {
-                        if let Some(old) = self.yt_video.take() {
-                            old.dispose(renderer);
-                            self.yt_video_image = None;
-                        }
-                        self.yt_ambient.reset();
-                        self.film.arrived(song_id, stream);
+                        self.film.arrived(song_id, stream, limit);
                     }
                 }
                 Reply::FilmTiming { song_id, shift } => self.film_timed(&song_id, shift),
@@ -767,17 +764,39 @@ impl Shell {
                 self.yt_video_image = None;
             }
         }
-        if self.yt_video.is_none() && self.wants_film() {
-            let song = self.current.as_ref().map(|s| s.id.clone()).unwrap_or_default();
-            if let Some(info) = self.film.stream_of(&song).cloned() {
-                self.yt_video = Some(if whole {
-                    crate::video::YoutubeVideoPlayer::start_whole(song, info, self.wake.clone())
+        let shift = self.film.shift;
+        self.tune_film(whole);
+        let song = self.current.as_ref().map(|s| s.id.clone()).unwrap_or_default();
+        let version = self.film.version;
+        let right = |v: &crate::video::YoutubeVideoPlayer| v.song_id() == song && v.is_whole() == whole && v.version() == version;
+        if let Some(info) = self.film.stream_of(&song).filter(|_| self.wants_film()).cloned() {
+            if !self.yt_video.as_ref().is_some_and(right) && !self.yt_next.as_ref().is_some_and(right) {
+                if let Some(old) = self.yt_next.take() {
+                    old.dispose(renderer);
+                }
+                let next = if whole {
+                    crate::video::YoutubeVideoPlayer::start_whole(song.clone(), info, self.wake.clone())
                 } else {
-                    crate::video::YoutubeVideoPlayer::start(song, info, settings_prefs::canvas_high_quality(&self.settings), self.wake.clone())
-                });
+                    crate::video::YoutubeVideoPlayer::start(song.clone(), info, settings_prefs::canvas_high_quality(&self.settings), self.wake.clone())
+                };
+                self.yt_next = Some(next.numbered(version));
             }
         }
-        let shift = self.film.shift;
+        if let Some(mut next) = self.yt_next.take() {
+            if !right(&next) || !self.wants_film() {
+                next.dispose(renderer);
+            } else {
+                next.sync_clock(yt_pos + shift, yt_paused);
+                next.set_visible((self.full_open || self.full_progress.is_some() || whole) && !self.hidden && !self.restricted);
+                if next.upload(gpu, renderer).is_some() {
+                    if let Some(old) = self.yt_video.replace(next) {
+                        old.dispose(renderer);
+                    }
+                } else {
+                    self.yt_next = Some(next);
+                }
+            }
+        }
         let want_yt = self.wants_film()
             && self.current.as_ref().is_some_and(|s| self.yt_video.as_ref().is_some_and(|v| v.song_id() == s.id));
         if !want_yt {
@@ -925,7 +944,7 @@ impl Shell {
                 let now_hq = settings_prefs::canvas_high_quality(&self.settings);
                 if let Some(song) = self.current.clone() {
                     if now_yt && (!was_yt || now_hq != was_hq) {
-                        self.backend.video_stream(song.clone(), now_hq);
+                        self.ask_film(song.clone());
                     }
                     if now_canvas && (!was_canvas || now_hq != was_hq) {
                         self.backend.canvas(song, now_hq);
@@ -1175,7 +1194,7 @@ impl Shell {
         for canvas in [self.canvas.as_ref(), self.col_canvas.as_ref(), self.artist_canvas.as_ref()].into_iter().flatten() {
             canvas.set_visible(false);
         }
-        if let Some(yt) = self.yt_video.as_ref() {
+        for yt in [self.yt_video.as_ref(), self.yt_next.as_ref()].into_iter().flatten() {
             yt.set_visible(false);
         }
     }
@@ -1193,7 +1212,7 @@ impl Shell {
         if let Some(c) = self.artist_canvas.as_mut() {
             c.release_gpu(renderer);
         }
-        if let Some(yt) = self.yt_video.as_mut() {
+        for yt in [self.yt_video.as_mut(), self.yt_next.as_mut()].into_iter().flatten() {
             yt.release_gpu(renderer);
         }
         self.canvas_image = None;

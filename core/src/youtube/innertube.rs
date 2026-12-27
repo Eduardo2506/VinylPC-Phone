@@ -1598,8 +1598,7 @@ impl InnerTube {
     }
 
     // resolves an adaptive h.264 mp4 video stream for pure rust playback in the player cover
-    pub async fn video_stream(&self, video_id: &str, high_quality: bool) -> Result<VideoStreamInfo, String> {
-        let max_height = if high_quality { 720 } else { 480 };
+    pub async fn film(&self, video_id: &str, max_height: u32) -> Result<VideoStreamInfo, String> {
         let clients = [YouTubeClient::VISION_OS, YouTubeClient::IPAD_OS];
         for client in &clients {
             let Ok(response) = self.player_with_retry(client, video_id).await else { continue };
@@ -1627,7 +1626,9 @@ impl InnerTube {
                     return None;
                 }
                 let _url = f.get("url").string()?;
-                let h = f.get("height").int().and_then(|v| u32::try_from(v).ok())?;
+                let side = |name: &str| f.get(name).int().and_then(|v| u32::try_from(v).ok());
+                let h = side("height")?;
+                let h = side("width").map_or(h, |w| h.min(w));
                 let br = f.get("bitrate").int().and_then(|v| u32::try_from(v).ok()).unwrap_or(0);
                 (h >= 240).then_some((h, br, f))
             })
@@ -1645,7 +1646,7 @@ impl InnerTube {
         let f = &chosen.2;
         let url = f.get("url").string()?;
         let width = f.get("width").int().and_then(|v| u32::try_from(v).ok()).unwrap_or(0);
-        let height = chosen.0;
+        let height = f.get("height").int().and_then(|v| u32::try_from(v).ok()).unwrap_or(chosen.0);
         let fps = f.get("fps").int().and_then(|v| u32::try_from(v).ok()).unwrap_or(30);
         let range = |name: &str| -> Option<(u64, u64)> {
             let obj = f.get(name);

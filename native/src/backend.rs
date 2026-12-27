@@ -163,7 +163,7 @@ pub enum Reply {
     Ear { run: u64, news: EarNews },
     IpodList { id: String, songs: Vec<SongItem> },
     YouTube(youtube_desk::News),
-    VideoStream { song_id: String, stream: Option<vinyl_core::youtube::models::VideoStreamInfo> },
+    VideoStream { song_id: String, stream: Option<vinyl_core::youtube::models::VideoStreamInfo>, limit: u32 },
     FilmTiming { song_id: String, shift: Option<f64> },
     LocalTracks { tracks: Vec<vinyl_core::local::LocalTrack>, scanning: bool },
 }
@@ -414,7 +414,7 @@ enum Request {
     YouTubeSync { quiet: bool },
     YouTubePush,
     KeepPicture { name: String, width: u32, height: u32, rgba: Vec<u8> },
-    VideoStream { song: SongItem, high_quality: bool },
+    VideoStream { song: SongItem, known: Option<String>, limit: u32 },
     FilmTiming { song_id: String, video_id: String, lines: Vec<(f64, String)> },
     DownloadUpdate(Release),
     McpRestart,
@@ -1668,19 +1668,22 @@ impl Backend {
                                     .await;
                                     None
                                 }
-                                Request::VideoStream { song, high_quality } => {
-                                    let song_id = song.id.clone();
-                                    let stream = match innertube.find_music_video_id(&song).await {
-                                        Some(vid) => match innertube.video_stream(&vid, high_quality).await {
+                                Request::VideoStream { song, known, limit } => {
+                                    let video = match known {
+                                        Some(video) => Some(video),
+                                        None => innertube.find_music_video_id(&song).await,
+                                    };
+                                    let stream = match video {
+                                        Some(video) => match innertube.film(&video, limit).await {
                                             Ok(stream) => Some(stream),
                                             Err(_) => {
                                                 tokio::time::sleep(Duration::from_millis(1200)).await;
-                                                innertube.video_stream(&vid, high_quality).await.ok()
+                                                innertube.film(&video, limit).await.ok()
                                             }
                                         },
                                         None => None,
                                     };
-                                    Some(Reply::VideoStream { song_id, stream })
+                                    Some(Reply::VideoStream { song_id: song.id, stream, limit })
                                 }
                                 Request::FilmTiming { song_id, video_id, lines } => {
                                     let words = innertube.caption_lyrics(&video_id, false).await.ok().flatten().unwrap_or_default();
@@ -2336,8 +2339,8 @@ impl Backend {
         let _ = self.requests.send(Request::SongAbout(song));
     }
 
-    pub fn video_stream(&self, song: SongItem, high_quality: bool) {
-        let _ = self.requests.send(Request::VideoStream { song, high_quality });
+    pub fn video_stream(&self, song: SongItem, known: Option<String>, limit: u32) {
+        let _ = self.requests.send(Request::VideoStream { song, known, limit });
     }
 
     pub fn film_timing(&self, song_id: String, video_id: String, lines: Vec<(f64, String)>) {

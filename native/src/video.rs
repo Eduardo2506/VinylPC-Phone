@@ -954,6 +954,9 @@ impl YuvScaler {
         let y_plane = &frame.y;
         let u_plane = &frame.u;
         let v_plane = &frame.v;
+        if (sw, sh) == (dw, dh) && !ten_bit && !yuv422 && cw * 2 >= dw {
+            return paint_as_is(frame, dw, dh, cw, out);
+        }
 
         // bt.709 limited range integer matrix scaled by 256 for crisp hd video colors
         for (dy, &(row_y0, row_y1, fy, row_c)) in self.y_rows.iter().enumerate() {
@@ -1008,6 +1011,33 @@ impl YuvScaler {
             }
         }
     }
+}
+
+fn paint_as_is(frame: &Frame, width: usize, height: usize, half: usize, out: &mut [u8]) {
+    let band = height.div_ceil(3).next_multiple_of(2);
+    std::thread::scope(|threads| {
+        for (k, part) in out[..width * height * 4].chunks_mut(band * width * 4).enumerate() {
+            threads.spawn(move || {
+                for (i, row) in part.chunks_exact_mut(width * 4).enumerate() {
+                    let y = k * band + i;
+                    let luma = &frame.y[y * width..(y + 1) * width];
+                    let from = (y / 2) * half;
+                    let (blue, red) = (&frame.u[from..from + half], &frame.v[from..from + half]);
+                    for (((pixels, light), cb), cr) in row.chunks_mut(8).zip(luma.chunks(2)).zip(blue).zip(red) {
+                        let (cb, cr) = (i32::from(*cb) - 128, i32::from(*cr) - 128);
+                        let (r, g, b) = (459 * cr + 128, 128 - 55 * cb - 136 * cr, 541 * cb + 128);
+                        for (pixel, light) in pixels.chunks_exact_mut(4).zip(light) {
+                            let c = 298 * (i32::from(*light) - 16);
+                            pixel[0] = ((c + r) >> 8).clamp(0, 255) as u8;
+                            pixel[1] = ((c + g) >> 8).clamp(0, 255) as u8;
+                            pixel[2] = ((c + b) >> 8).clamp(0, 255) as u8;
+                            pixel[3] = 255;
+                        }
+                    }
+                }
+            });
+        }
+    });
 }
 
 // converts one decoded yuv420 or yuv422 frame into an opaque rgba buffer cropped from the middle
@@ -1232,6 +1262,52 @@ pub(crate) fn sample_edge_colors(rgba: &[u8], width: u32, height: u32) -> VideoE
 }
 
 // streams and decodes a youtube h.264 music video synced to the audio clock without writing to disk
+enum FilmDecoder {
+    Plain(Box<OrderedDecoder>),
+    #[cfg(windows)]
+    Fast(crate::film_decoder::FastDecoder),
+}
+
+impl FilmDecoder {
+    fn plain(avcc: &[u8]) -> Option<Self> {
+        let config = parse_avcc_config(avcc).ok()?;
+        let mut decoder = OrderedDecoder::with_max_depth(H264_REORDER_DEPTH);
+        for nal in config.sps_nals.iter().chain(&config.pps_nals) {
+            let _ = decoder.decode_nal(nal);
+        }
+        Some(Self::Plain(Box::new(decoder)))
+    }
+
+    fn best(avcc: &[u8], width: u32, height: u32) -> Option<Self> {
+        #[cfg(windows)]
+        if let Ok(fast) = crate::film_decoder::FastDecoder::new(avcc, width, height) {
+            return Some(Self::Fast(fast));
+        }
+        #[cfg(not(windows))]
+        let _ = (width, height);
+        Self::plain(avcc)
+    }
+
+    fn restarted(self, avcc: &[u8]) -> Option<Self> {
+        match self {
+            Self::Plain(_) => Self::plain(avcc),
+            #[cfg(windows)]
+            Self::Fast(mut fast) => {
+                fast.restart();
+                Some(Self::Fast(fast))
+            }
+        }
+    }
+
+    fn feed(&mut self, sample: &[u8], length_size: usize) -> Option<Vec<Frame>> {
+        match self {
+            Self::Plain(decoder) => Some(parse_avcc(sample, length_size).iter().filter_map(|nal| decoder.decode_nal(nal).ok()).flatten().collect()),
+            #[cfg(windows)]
+            Self::Fast(fast) => fast.feed(sample, length_size).ok(),
+        }
+    }
+}
+
 pub struct YoutubeVideoPlayer {
     song_id: String,
     width: u32,
@@ -1245,13 +1321,15 @@ pub struct YoutubeVideoPlayer {
     latest_edges: Arc<Mutex<Option<VideoEdgeColors>>>,
     texture: Option<ImageId>,
     whole: bool,
+    version: u32,
+    strained: Arc<AtomicBool>,
 }
 
 pub fn whole_size(width: u32, height: u32) -> (u32, u32) {
     if width < 16 || height < 16 {
         return (1280, 720);
     }
-    let fit = (1280.0 / width as f32).min(720.0 / height as f32).min(1.0);
+    let fit = (1920.0 / width as f32).min(1080.0 / height as f32).min(1.0);
     let even = |side: u32| ((side as f32 * fit / 2.0).round() as u32 * 2).max(2);
     (even(width), even(height))
 }
@@ -1275,6 +1353,8 @@ impl YoutubeVideoPlayer {
         let clock_ms = Arc::new(AtomicU64::new(0));
         let latest = Arc::new(Mutex::new(FrameSlot::default()));
         let latest_edges: Arc<Mutex<Option<VideoEdgeColors>>> = Arc::new(Mutex::new(None));
+        let strained = Arc::new(AtomicBool::new(false));
+        let strain = strained.clone();
         let (stop_bg, vis_bg, hib_bg, paused_bg, clk_bg, frames, edges) = (
             stop.clone(),
             visible.clone(),
@@ -1285,7 +1365,7 @@ impl YoutubeVideoPlayer {
             latest_edges.clone(),
         );
         let _ = std::thread::Builder::new().name("vinyl-yt-video".into()).spawn(move || {
-            run_yt_video(stream, width, height, &stop_bg, &vis_bg, &hib_bg, &paused_bg, &clk_bg, &frames, &edges, &wake);
+            run_yt_video(stream, width, height, &stop_bg, &vis_bg, &hib_bg, &paused_bg, &clk_bg, &frames, &edges, &strain, &wake);
         });
         Self {
             song_id,
@@ -1300,7 +1380,22 @@ impl YoutubeVideoPlayer {
             latest_edges,
             texture: None,
             whole,
+            version: 0,
+            strained,
         }
+    }
+
+    pub fn numbered(mut self, version: u32) -> Self {
+        self.version = version;
+        self
+    }
+
+    pub fn version(&self) -> u32 {
+        self.version
+    }
+
+    pub fn strained(&self) -> bool {
+        self.strained.load(Ordering::Relaxed)
     }
 
     pub fn is_whole(&self) -> bool {
@@ -1397,6 +1492,7 @@ fn run_yt_video(
     clock_ms: &AtomicU64,
     frames: &Mutex<FrameSlot>,
     edges: &Mutex<Option<VideoEdgeColors>>,
+    strained: &AtomicBool,
     wake: &Wake,
 ) {
     let (Some(init_r), Some(idx_r)) = (stream.init_range, stream.index_range) else { return };
@@ -1410,19 +1506,12 @@ fn run_yt_video(
     let Ok(avcc_cfg) = parse_avcc_config(&init.avcc) else { return };
     let length_size = avcc_cfg.length_size;
 
-    let make_decoder = || {
-        let mut dec = OrderedDecoder::with_max_depth(H264_REORDER_DEPTH);
-        for nal in &avcc_cfg.sps_nals {
-            let _ = dec.decode_nal(nal);
-        }
-        for nal in &avcc_cfg.pps_nals {
-            let _ = dec.decode_nal(nal);
-        }
-        dec
-    };
+    let mut only_plain = false;
+    let mut hard = 0u32;
+    let mut due: VecDeque<f64> = VecDeque::new();
 
     let frame_bytes = (width * height * 4) as usize;
-    let mut decoder: Option<OrderedDecoder> = Some(make_decoder());
+    let mut decoder: Option<FilmDecoder> = FilmDecoder::best(&init.avcc, stream.width, stream.height);
     let mut pending: VecDeque<Frame> = VecDeque::new();
     let mut scaler = YuvScaler::default();
     let mut buf = vec![0u8; frame_bytes];
@@ -1461,8 +1550,13 @@ fn run_yt_video(
         };
         let jumped = last_seg.is_none_or(|p| seg_idx != p + 1);
         if jumped || decoder.is_none() {
-            decoder = Some(make_decoder());
+            decoder = match decoder.take() {
+                Some(running) => running.restarted(&init.avcc),
+                None if only_plain => FilmDecoder::plain(&init.avcc),
+                None => FilmDecoder::best(&init.avcc, stream.width, stream.height),
+            };
             pending.clear();
+            due.clear();
         }
         let Some(frag_bytes) = rt.block_on(fetch_yt_range(http, &stream, seg.byte_start, seg.byte_end)) else {
             std::thread::sleep(Duration::from_millis(300));
@@ -1474,8 +1568,10 @@ fn run_yt_video(
             continue;
         }
         let fallback_dt = (seg.dur_secs / samples.len() as f64).clamp(0.015, 0.1);
-        let mut pts = seg.pts_secs;
+        let mut at = seg.pts_secs;
+        let until = seg.pts_secs + seg.dur_secs;
         let mut seeked_away = false;
+        let mut worked = Duration::ZERO;
 
         for s in samples {
             if stop.load(Ordering::Relaxed) {
@@ -1511,18 +1607,25 @@ fn run_yt_video(
             };
             let end = s.offset.saturating_add(s.size);
             if end <= frag_bytes.len() {
-                let nals = parse_avcc(&frag_bytes[s.offset..end], length_size);
-                if let Some(dec) = decoder.as_mut() {
-                    for nal in &nals {
-                        if let Ok(decoded) = dec.decode_nal(nal) {
-                            pending.extend(decoded);
-                        }
+                let started = Instant::now();
+                match decoder.as_mut().and_then(|d| d.feed(&frag_bytes[s.offset..end], length_size)) {
+                    Some(decoded) => pending.extend(decoded),
+                    None => {
+                        only_plain = true;
+                        decoder = None;
+                        last_seg = None;
+                        seeked_away = true;
+                        break;
                     }
                 }
+                worked += started.elapsed();
+                due.push_back(at);
+                at += dt;
             }
             while let Some(frame) = pending.pop_front() {
                 let live_secs = clock_ms.load(Ordering::Relaxed) as f64 / 1000.0;
-                if (live_secs - pts).abs() > 2.5 {
+                let pts = due.pop_front().unwrap_or(at);
+                if pts - live_secs > 2.5 || live_secs > until + 2.5 {
                     seeked_away = true;
                     break;
                 }
@@ -1531,7 +1634,9 @@ fn run_yt_video(
                     if buf.len() != frame_bytes {
                         buf.resize(frame_bytes, 0);
                     }
+                    let started = Instant::now();
                     scaler.convert(&frame, width, height, &mut buf);
+                    worked += started.elapsed();
                     if last_edge_sample.is_none_or(|t| t.elapsed() >= EDGE_SAMPLE_INTERVAL) {
                         last_edge_sample = Some(Instant::now());
                         if let Ok(mut slot) = edges.lock() {
@@ -1545,7 +1650,7 @@ fn run_yt_video(
                 }
                 while !stop.load(Ordering::Relaxed) && visible.load(Ordering::Relaxed) {
                     let cur = clock_ms.load(Ordering::Relaxed) as f64 / 1000.0;
-                    if (cur - pts).abs() > 2.5 {
+                    if pts - cur > 2.5 || cur > until + 2.5 {
                         seeked_away = true;
                         break;
                     }
@@ -1555,7 +1660,6 @@ fn run_yt_video(
                     let wait = if paused.load(Ordering::Relaxed) { 40 } else { ((pts - cur) * 1000.0).clamp(4.0, 25.0) as u64 };
                     std::thread::sleep(Duration::from_millis(wait));
                 }
-                pts += dt;
                 if seeked_away {
                     break;
                 }
@@ -1563,6 +1667,12 @@ fn run_yt_video(
             if seeked_away {
                 last_seg = None;
                 break;
+            }
+        }
+        if !seeked_away && seg.dur_secs > 1.0 {
+            hard = if worked.as_secs_f64() > seg.dur_secs * 0.8 { hard + 1 } else { 0 };
+            if hard >= 2 {
+                strained.store(true, Ordering::Relaxed);
             }
         }
         // once the video reaches its last segment, drop the decoder and wait until the song loops or seeks
@@ -1639,10 +1749,11 @@ mod tests {
     #[test]
     fn a_whole_film_keeps_its_shape() {
         assert_eq!(whole_size(1280, 720), (1280, 720));
-        assert_eq!(whole_size(1920, 1080), (1280, 720));
+        assert_eq!(whole_size(1920, 1080), (1920, 1080));
+        assert_eq!(whole_size(2560, 1440), (1920, 1080));
         assert_eq!(whole_size(1280, 674), (1280, 674));
         assert_eq!(whole_size(640, 356), (640, 356));
-        assert_eq!(whole_size(1080, 1920), (406, 720));
+        assert_eq!(whole_size(1080, 1920), (608, 1080));
         assert_eq!(whole_size(0, 0), (1280, 720));
     }
 
