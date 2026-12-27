@@ -2,7 +2,7 @@ use super::desk::DESK_STYLE;
 use super::floating::tidy;
 use super::settings_prefs::pref_str;
 use super::{LyricsState, Shell};
-use crate::gfx::{Color, Face, Fill, GlyphLook, Rect, Scene, TextStyle, TextSystem};
+use crate::gfx::{Color, Face, GlyphLook, Rect, Scene, TextStyle, TextSystem};
 use crate::theme::bold;
 use vinyl_core::lyrics::models::LyricLine;
 
@@ -264,20 +264,6 @@ impl Board {
         scene.soft(Rect::new(x, y - 12.0 * u, wide, 24.0 * u), 5.0 * u, 12.0 * u, Color::WHITE.with_alpha(0.6 * (1.0 - t) * self.alpha));
     }
 
-    fn wipe(&self, scene: &mut Scene, seed: u64, age: f64) {
-        let t = (age / 0.42) as f32;
-        if roll(seed ^ 41) > 0.45 || !(0.0..1.0).contains(&t) {
-            return;
-        }
-        let half = 195.0 * self.unit;
-        let (x, y) = self.middle;
-        let at = -1.2 + 2.6 * t;
-        let turn = if roll(seed ^ 43) < 0.5 { 1.0 } else { -1.0 };
-        let spot = |k: f32| (x + k * half * turn, y + k * half);
-        let shade = Fill::Linear { from: spot(at + 0.18), to: spot(at), start: Color::BLACK.with_alpha(0.5 * self.alpha), end: Color::BLACK.with_alpha(0.0) };
-        scene.fill(Rect::new(x - half, y - half, half * 2.0, half * 2.0), 0.0, shade);
-    }
-
     fn scrawl(&self, scene: &mut Scene, text: &mut TextSystem, seed: u64, place: usize, born: f64, dies: f64, notes: &[String]) {
         const SPOTS: [(f32, f32); 8] = [(-185.0, -150.0), (70.0, -165.0), (-190.0, 100.0), (60.0, 120.0), (150.0, -60.0), (-120.0, -60.0), (-60.0, 160.0), (120.0, 40.0)];
         let seed = seed.wrapping_mul(31).wrapping_add(place as u64 * 977);
@@ -407,9 +393,6 @@ pub(super) fn draw(shell: &Shell, scene: &mut Scene, text: &mut TextSystem, midd
     let (key, phrase) = &near[here];
     let own = seed ^ key.wrapping_mul(0x9e37_79b9);
     let age = now - phrase.words[0].start;
-    if !slab {
-        board.wipe(scene, own, age);
-    }
     if let Some((before, last)) = here.checked_sub(1).map(|i| &near[i]).map(|(k, p)| (seed ^ k.wrapping_mul(0x9e37_79b9), p)) {
         let gone = now - last.until;
         if (0.0..LEAVE).contains(&gone) {

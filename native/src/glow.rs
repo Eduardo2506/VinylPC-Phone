@@ -450,14 +450,14 @@ mod screens {
     use std::sync::atomic::Ordering;
     use std::time::{Duration, Instant};
     use windows::core::w;
-    use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM};
+    use windows::Win32::Foundation::{HANDLE, HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM};
     use windows::Win32::Graphics::Gdi::{
         CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, EnumDisplayMonitors, GetMonitorInfoW, SelectObject, AC_SRC_ALPHA, AC_SRC_OVER, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, BLENDFUNCTION, DIB_RGB_COLORS, HBITMAP, HDC, HGDIOBJ, HMONITOR, MONITORINFO,
     };
     use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
     use windows::Win32::UI::Shell::{SHQueryUserNotificationState, QUNS_BUSY, QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN};
     use windows::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, PeekMessageW, RegisterClassW, SetWindowPos, ShowWindow, UpdateLayeredWindowIndirect, HWND_TOPMOST, MONITORINFOF_PRIMARY, MSG, PM_REMOVE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SW_HIDE, SW_SHOWNOACTIVATE, ULW_ALPHA, UPDATELAYEREDWINDOWINFO, WNDCLASSW, WS_EX_LAYERED,
+        CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetAncestor, GetClassNameW, GetWindowLongPtrW, GetWindowRect, IsZoomed, PeekMessageW, RegisterClassW, SetPropW, SetWindowPos, ShowWindow, UpdateLayeredWindowIndirect, WindowFromPoint, GA_ROOT, GWL_STYLE, HWND_TOPMOST, MONITORINFOF_PRIMARY, MSG, PM_REMOVE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SW_HIDE, SW_SHOWNOACTIVATE, ULW_ALPHA, UPDATELAYEREDWINDOWINFO, WNDCLASSW, WS_CAPTION, WS_EX_LAYERED,
         WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
     };
 
@@ -515,6 +515,7 @@ mod screens {
             unsafe {
                 let look = WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
                 let window = CreateWindowExW(look, w!("VinylGlow"), w!("Vinyl"), WS_POPUP, at.x, at.y, wide, tall, None, None, None, None).ok()?;
+                let _ = SetPropW(window, w!("NonRudeHWND"), Some(HANDLE(1 as _)));
                 let canvas = CreateCompatibleDC(None);
                 let shape = BITMAPINFO {
                     bmiHeader: BITMAPINFOHEADER { biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32, biWidth: wide, biHeight: -tall, biPlanes: 1, biBitCount: 32, biCompression: BI_RGB.0, ..Default::default() },
@@ -579,8 +580,23 @@ mod screens {
         }
     }
 
-    fn busy() -> bool {
-        unsafe { SHQueryUserNotificationState() }.is_ok_and(|state| matches!(state, QUNS_BUSY | QUNS_RUNNING_D3D_FULL_SCREEN | QUNS_PRESENTATION_MODE))
+    fn covered(screen: &Screen) -> bool {
+        unsafe {
+            let top = GetAncestor(WindowFromPoint(POINT { x: screen.x + screen.w / 2, y: screen.y + screen.h / 2 }), GA_ROOT);
+            let mut name = [0u16; 40];
+            let long = GetClassNameW(top, &mut name) as usize;
+            let mut r = RECT::default();
+            let framed = IsZoomed(top).as_bool() && GetWindowLongPtrW(top, GWL_STYLE) as u32 & WS_CAPTION.0 == WS_CAPTION.0;
+            let whole = GetWindowRect(top, &mut r).is_ok() && r.left <= screen.x && r.top <= screen.y && r.right >= screen.x + screen.w && r.bottom >= screen.y + screen.h;
+            whole && !framed && !matches!(String::from_utf16_lossy(&name[..long]).as_str(), "Progman" | "WorkerW")
+        }
+    }
+
+    fn busy(screens: &[Screen]) -> bool {
+        unsafe { SHQueryUserNotificationState() }.is_ok_and(|state| match state {
+            QUNS_BUSY => screens.iter().any(covered),
+            _ => matches!(state, QUNS_RUNNING_D3D_FULL_SCREEN | QUNS_PRESENTATION_MODE),
+        })
     }
 
     fn on_battery() -> bool {
@@ -627,9 +643,9 @@ mod screens {
             };
             if looked.is_none_or(|at| at.elapsed() > LOOK) {
                 looked = Some(Instant::now());
-                away = busy();
                 saving = on_battery();
                 let list = screens(want.every_screen);
+                away = busy(&list);
                 if list != now {
                     panes.clear();
                     panes = set_up(&list);
