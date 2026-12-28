@@ -33,3 +33,4 @@ docs/*
 !docs/fuentes/
 *.md
 !README.md
+!README.en.md
