@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/github/v/release/Eduardo2506/VinylPC-Phone?label=Windows&style=flat-square&labelColor=09090b&color=b2a8e0" alt="Windows version">
+  <img src="https://img.shields.io/github/v/release/Eduardo2506/VinylPC-Phone?filter=v*&label=Windows&style=flat-square&labelColor=09090b&color=b2a8e0" alt="Windows version">
   <img src="https://img.shields.io/badge/Android-7.0%2B-b2a8e0?style=flat-square&labelColor=09090b&color=b2a8e0" alt="Android 7.0 or later">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-b2a8e0?style=flat-square&labelColor=09090b&color=b2a8e0" alt="GPL-3.0 license"></a>
 </p>
