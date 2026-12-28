@@ -6,80 +6,80 @@
 </h1>
 
 <p align="center">
-  <a href="https://vinylmusic.vercel.app/"><img src=".github/imagenes/portada-es.webp" alt="Vinyl: música gratis en el celular, la PC y la TV" width="100%"></a>
+  <a href="https://vinylmusic.vercel.app/"><img src=".github/imagenes/portada-en.webp" alt="Vinyl: free music on your phone, PC and TV" width="100%"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Eduardo2506/VinylPC-Phone/releases/download/descargar/Instalar-Vinyl.exe"><img src=".github/imagenes/descargar-windows-es.png" alt="Descargar para Windows" width="236"></a>
+  <a href="https://github.com/Eduardo2506/VinylPC-Phone/releases/download/descargar/Instalar-Vinyl.exe"><img src=".github/imagenes/descargar-windows-en.png" alt="Download for Windows" width="236"></a>
   &nbsp;
-  <a href="https://github.com/Eduardo2506/VinylPC-Phone/releases/download/descargar/Vinyl.apk"><img src=".github/imagenes/descargar-android-es.png" alt="Descargar para Android" width="236"></a>
+  <a href="https://github.com/Eduardo2506/VinylPC-Phone/releases/download/descargar/Vinyl.apk"><img src=".github/imagenes/descargar-android-en.png" alt="Download for Android" width="236"></a>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/github/v/release/Eduardo2506/VinylPC-Phone?label=Windows&style=flat-square&labelColor=09090b&color=b2a8e0" alt="Versión para Windows">
-  <img src="https://img.shields.io/badge/Android-7.0%2B-b2a8e0?style=flat-square&labelColor=09090b&color=b2a8e0" alt="Android 7.0 o superior">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/Licencia-GPL--3.0-b2a8e0?style=flat-square&labelColor=09090b&color=b2a8e0" alt="Licencia GPL-3.0"></a>
+  <img src="https://img.shields.io/github/v/release/Eduardo2506/VinylPC-Phone?label=Windows&style=flat-square&labelColor=09090b&color=b2a8e0" alt="Windows version">
+  <img src="https://img.shields.io/badge/Android-7.0%2B-b2a8e0?style=flat-square&labelColor=09090b&color=b2a8e0" alt="Android 7.0 or later">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-b2a8e0?style=flat-square&labelColor=09090b&color=b2a8e0" alt="GPL-3.0 license"></a>
 </p>
 
-<p align="center"><a href="https://vinylmusic.vercel.app/">Página web</a> · <a href="#instalar">Instalar</a> · <a href="#compilar">Compilar</a> · <a href="README.en.md">English</a></p>
+<p align="center"><a href="https://vinylmusic.vercel.app/">Website</a> · <a href="#install">Install</a> · <a href="#build">Build</a> · <a href="README.es.md">Español</a></p>
 
-Vinyl es una app para escuchar música en tu celular, tu PC y tu televisor. Es gratis, no tiene anuncios y no te pide crear una cuenta.
+Vinyl is an app for listening to music on your phone, your PC and your TV. It's free, has no ads and doesn't ask you to create an account.
 
 <table>
   <tr>
-    <td width="50%"><img src=".github/imagenes/letra-es.webp" alt="La letra en grande, línea por línea"></td>
-    <td width="50%"><img src=".github/imagenes/ambiente-es.webp" alt="La luz de la pantalla toma los colores de la portada"></td>
+    <td width="50%"><img src=".github/imagenes/letra-en.webp" alt="Big lyrics, line by line"></td>
+    <td width="50%"><img src=".github/imagenes/ambiente-en.webp" alt="The screen light takes its colors from the cover"></td>
   </tr>
   <tr>
-    <td width="50%"><img src=".github/imagenes/sigue-es.webp" alt="La canción pasa del celular a la PC o a la TV"></td>
-    <td width="50%"><img src=".github/imagenes/cara-es.webp" alt="Varios estilos de reproductor"></td>
+    <td width="50%"><img src=".github/imagenes/sigue-en.webp" alt="The song moves from the phone to the PC or the TV"></td>
+    <td width="50%"><img src=".github/imagenes/cara-en.webp" alt="Several player styles"></td>
   </tr>
   <tr>
-    <td width="50%"><img src=".github/imagenes/cancion-es.webp" alt="Vinyl reconoce la canción que suena"></td>
-    <td width="50%"><img src=".github/imagenes/traer-es.webp" alt="Música de YouTube Music, Spotify, Apple Music, Tidal y tus archivos"></td>
+    <td width="50%"><img src=".github/imagenes/cancion-en.webp" alt="Vinyl recognizes the song that is playing"></td>
+    <td width="50%"><img src=".github/imagenes/traer-en.webp" alt="Music from YouTube Music, Spotify, Apple Music, Tidal and your files"></td>
   </tr>
 </table>
 
-## Qué puedes hacer
+## What you can do
 
-**Escuchar**
-- Canciones, álbumes y listas de YouTube Music, y también tus propios archivos
-- Descargar para oír sin internet
-- Ver letras sincronizadas y videos
+**Listen**
+- Songs, albums and playlists from YouTube Music, plus your own files
+- Download music to play it offline
+- Follow synced lyrics and watch videos
 
-**Traer y compartir**
-- Traer tus listas y Me gusta de Spotify, y tus listas de Apple Music y Tidal
-- Compartir una lista con un enlace que cualquiera puede abrir
-- Mostrar en Discord lo que escuchas
+**Bring and share**
+- Bring your playlists and liked songs from Spotify, and your playlists from Apple Music and Tidal
+- Share a playlist with a link anyone can open
+- Show what you're listening to on Discord
 
-**Unir tus aparatos**
-- Tener las mismas listas, Me gusta y estadísticas en el celular y la PC
-- Pasar la canción de uno a otro sin que empiece de nuevo
-- Enviar la música al televisor, con portada y letra
+**Connect your devices**
+- Keep the same playlists, liked songs and stats on your phone and PC
+- Move the song from one to the other without starting over
+- Send music to your TV, with cover and lyrics
 
-**Ponerlo a tu gusto**
-- Elegir el estilo del reproductor: tocadiscos, póster, línea de tiempo y más
-- Ajustar el sonido con ecualizador, efectos y mezclas tipo DJ
-- En la PC: karaoke, letras flotantes, fondo de escritorio animado y luz al ritmo de la música
+**Make it yours**
+- Choose a player style: turntable, poster, timeline and more
+- Shape the sound with an equalizer, effects and DJ-style mixes
+- On PC: karaoke, floating lyrics, a live wallpaper and lights that follow the music
 
-## Instalar
+## Install
 
-| Aparato | Archivo | Qué hacer |
+| Device | File | What to do |
 |---|---|---|
-| **PC con Windows** | [Instalar-Vinyl.exe](https://github.com/Eduardo2506/VinylPC-Phone/releases/download/descargar/Instalar-Vinyl.exe) | Ábrelo y pulsa **Instalar**. Si sale un aviso azul, pulsa **Más información** y luego **Ejecutar de todas formas** |
-| **Celular con Android** | [Vinyl.apk](https://github.com/Eduardo2506/VinylPC-Phone/releases/download/descargar/Vinyl.apk) | Ábrelo y permite instalar apps desde tu navegador si te lo pide |
-| **TV con Android** | [64 bits](https://github.com/Eduardo2506/VinylPC-Phone/releases/download/descargar/Vinyl.apk) o [32 bits](https://github.com/Eduardo2506/VinylPC-Phone/releases/download/descargar/Vinyl-32bits.apk) | Lo más fácil es enviarla desde el celular: **Integración de dispositivos > Enviar Vinyl a mi televisor** |
+| **Windows PC** | [Instalar-Vinyl.exe](https://github.com/Eduardo2506/VinylPC-Phone/releases/download/descargar/Instalar-Vinyl.exe) | Open it and click **Install**. If a blue message appears, click **More info** and then **Run anyway** |
+| **Android phone** | [Vinyl.apk](https://github.com/Eduardo2506/VinylPC-Phone/releases/download/descargar/Vinyl.apk) | Open it and allow installing apps from your browser if asked |
+| **Android TV** | [64-bit](https://github.com/Eduardo2506/VinylPC-Phone/releases/download/descargar/Vinyl.apk) or [32-bit](https://github.com/Eduardo2506/VinylPC-Phone/releases/download/descargar/Vinyl-32bits.apk) | The easiest way is to send it from your phone: **Device integration > Send Vinyl to my TV** |
 
-Vinyl avisa cuando hay una versión nueva. Por ahora no está disponible para iPhone ni iPad.
+Vinyl tells you when there's a new version. It isn't available for iPhone or iPad yet.
 
-## Compilar
+## Build
 
 <details>
-<summary><b>App de PC</b></summary>
+<summary><b>PC app</b></summary>
 
 <br>
 
-Necesitas Windows y [Rust](https://rustup.rs).
+You need Windows and [Rust](https://rustup.rs).
 
 ```sh
 cd native
@@ -89,32 +89,32 @@ cargo run --release --bin vinyl
 </details>
 
 <details>
-<summary><b>App de Android</b></summary>
+<summary><b>Android app</b></summary>
 
 <br>
 
-Necesitas el SDK de Android y JDK 21.
+You need the Android SDK and JDK 21.
 
 ```sh
 cd android
 ./gradlew assembleArm64FossFast
 ```
 
-Para televisores y celulares de 32 bits, usa `assembleArmeabiFossFast`.
+For 32-bit TVs and phones, use `assembleArmeabiFossFast`.
 
 </details>
 
-## Qué hay en este repositorio
+## What's in this repository
 
-| Carpeta | Contenido |
+| Folder | Contents |
 |---|---|
-| [`android`](android) | App para celulares y televisores, en Kotlin |
-| [`native`](native) | Interfaz y sonido de la app de PC, en Rust |
-| [`core`](core) | Biblioteca, importación y conexión entre aparatos de la app de PC, en Rust |
-| [`docs`](docs) | La [página web](https://vinylmusic.vercel.app/) |
+| [`android`](android) | App for phones and TVs, in Kotlin |
+| [`native`](native) | Interface and sound of the PC app, in Rust |
+| [`core`](core) | Library, imports and device linking for the PC app, in Rust |
+| [`docs`](docs) | The [website](https://vinylmusic.vercel.app/) |
 
-## Licencia
+## License
 
-Vinyl es software libre con la [Licencia Pública General de GNU, versión 3](LICENSE). Se distribuye sin ninguna garantía.
+Vinyl is free software under the [GNU General Public License, version 3](LICENSE). It comes with no warranty.
 
-Vinyl no está afiliada a YouTube, Google, Spotify, Apple, Tidal ni Discord.
+Vinyl is not affiliated with YouTube, Google, Spotify, Apple, Tidal or Discord.
