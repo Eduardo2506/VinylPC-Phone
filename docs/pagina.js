@@ -6,6 +6,8 @@ const img = hero.querySelector('.scene img'), scene = hero.querySelector('.scene
 const out = 'cubic-bezier(.23,1,.32,1)', move = 'cubic-bezier(.77,0,.175,1)', all = [];
 let over = false, shade = null;
 hero.classList.add('entrando');
+const page = document.documentElement;
+page.classList.add('fija'); history.scrollRestoration = 'manual'; scrollTo(0, 0);
 const disc = document.createElement('div'); disc.className = 'e-disco'; disc.innerHTML = mark.outerHTML; hero.appendChild(disc);
 const zoom = hero.getBoundingClientRect().width / hero.offsetWidth || 1;
 const size = Math.min(200, hero.offsetWidth * .34, hero.offsetHeight * .24), cx = hero.offsetWidth / 2, cy = Math.min(hero.offsetHeight, innerHeight) / 2;
@@ -17,7 +19,8 @@ disc.animate([{ opacity: 0, transform: at(cx, cy, .9) }, { opacity: 1, transform
 const spin = disc.firstElementChild.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: 900, iterations: Infinity });
 const end = () => {
 if (over) return; over = true;
-['pointerdown', 'wheel', 'keydown', 'touchmove'].forEach((n) => removeEventListener(n, end));
+removeEventListener('click', end);
+page.classList.remove('fija'); history.scrollRestoration = 'auto';
 all.forEach((a) => a.cancel()); spin.cancel(); disc.remove(); if (shade) shade.remove();
 hero.classList.add('e-lista'); mark.style.opacity = '';
 };
@@ -52,12 +55,13 @@ play(lang, [{ opacity: 0 }, { opacity: 1 }], 1220, 540, out);
 all[1].finished.then(() => { if (!over) { all[2].cancel(); disc.style.visibility = 'hidden'; } }, () => {});
 Promise.all(all.map((a) => a.finished)).then(end, () => {});
 };
-setTimeout(() => { if (!over) ['pointerdown', 'wheel', 'keydown', 'touchmove'].forEach((n) => addEventListener(n, end, { passive: true })); }, 120);
+setTimeout(() => { if (!over) addEventListener('click', end); }, 120);
+setTimeout(end, 7000);
 const least = new Promise((r) => setTimeout(r, 620)), most = new Promise((r) => setTimeout(r, 3000));
 Promise.all([least, Promise.race([most, img.decode().catch(() => {})])]).then(() => { try { if (img.naturalWidth) go(); else end(); } catch (e) { end(); } });
 return end;
 }
-if (performance.getEntriesByType("navigation")[0]?.type !== "back_forward") entrada(document.querySelector(".hero"));
+if (performance.getEntriesByType("navigation")[0]?.type !== "back_forward" && !location.hash) entrada(document.querySelector(".hero"));
 document.documentElement.classList.remove("esperando");
 
 const agent = navigator.userAgent;

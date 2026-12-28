@@ -335,3 +335,4 @@ h1 span { display: block; }
 .entrando .scene img, .entrando h1, .entrando .ways { animation: none; }
 .entrando:not(.e-lista) :is(.scene, .brand, .pitch) { visibility: hidden; }
 .esperando .hero > * { visibility: hidden; }
+.esperando, .fija { overflow: hidden; scrollbar-gutter: stable; }
