@@ -6,17 +6,18 @@ data class Handed(val name: String, val ids: List<String>)
 
 object HandedLink {
     const val Label = "Vinyl"
-    private const val Page = "https://eduardo2506.github.io/VinylPC-Phone/lista/"
+    private const val Page = "https://vinylmusic.vercel.app/lista/"
     private const val LongestLink = 8000
     private const val LongestName = 60
     private const val IdLength = 11
     private val Packed = Regex(
-        """(?:VinylPC-Phone/lista/?(?:index\.html)?#|vinyl://lista/)1\.([A-Za-z0-9_-]*)\.([A-Za-z0-9_-]+)\.(\d+)""",
+        """(?:(?:vinylmusic\.vercel\.app|VinylPC-Phone)/lista/?(?:index\.html)?#|vinyl://lista/)1\.([A-Za-z0-9_-]*)\.([A-Za-z0-9_-]+)\.(\d+)""",
         RegexOption.IGNORE_CASE,
     )
 
     fun isOurs(text: String): Boolean =
-        text.contains("VinylPC-Phone/lista", ignoreCase = true) || text.contains("vinyl://lista/", ignoreCase = true)
+        text.contains("vinylmusic.vercel.app/lista", ignoreCase = true) ||
+            text.contains("VinylPC-Phone/lista", ignoreCase = true) || text.contains("vinyl://lista/", ignoreCase = true)
 
     fun make(name: String, ids: List<String>): String? {
         if (ids.isEmpty()) return null

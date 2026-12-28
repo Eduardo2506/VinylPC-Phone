@@ -2,7 +2,7 @@
 
 Una app para escuchar música en tu celular, tu PC y tu televisor.
 
-**[Descargar Vinyl](https://eduardo2506.github.io/VinylPC-Phone/)** para Android y Windows.
+**[Descargar Vinyl](https://vinylmusic.vercel.app/)** para Android y Windows.
 
 ## Qué puedes hacer
 

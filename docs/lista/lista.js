@@ -43,7 +43,7 @@ const byId = id => document.getElementById(id);
 const agent = navigator.userAgent;
 const apple = /iPhone|iPad|iPod/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1);
 const android = /Android/.test(agent);
-const Home = "https://eduardo2506.github.io/VinylPC-Phone/";
+const Home = new URL("../", location.href.split("#")[0]).href;
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let list = null, note = "without", language = firstLanguage();
 

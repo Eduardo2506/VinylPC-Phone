@@ -9,7 +9,7 @@ use vinyl_core::integrations::open_in_browser;
 
 const AUTHOR: &str = "https://github.com/Eduardo2506";
 const FACE: &str = "https://github.com/Eduardo2506.png?size=160";
-const DOWNLOAD: &str = "https://eduardo2506.github.io/VinylPC-Phone/";
+const DOWNLOAD: &str = "https://vinylmusic.vercel.app/";
 const NOTICE: &str = include_str!("../../assets/licenses/notice.txt");
 const LICENSE: &str = include_str!("../../../LICENSE");
 

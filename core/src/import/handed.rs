@@ -6,19 +6,21 @@ use regex::Regex;
 use std::sync::LazyLock;
 use std::time::Duration;
 
-pub const PAGE: &str = "https://eduardo2506.github.io/VinylPC-Phone/lista/";
+pub const PAGE: &str = "https://vinylmusic.vercel.app/lista/";
 pub const SCHEME: &str = "vinyl://lista/";
 pub const EXTENSION: &str = "vinyl";
 pub const PASTE: &str = "vinyl://lista/pegar";
 pub const LONGEST_LINK: usize = 8000;
 pub const ONE_MESSAGE: usize = 2000;
-const SHORTENERS: [(&str, &str); 2] = [("https://tinyurl.com/", "https://tinyurl.com/api-create.php"), ("https://is.gd/", "https://is.gd/create.php?format=simple")];
+const SHORT_HOMES: [&str; 2] = ["https://is.gd/", "https://tinyurl.com/"];
+const SHORTENER: &str = "https://is.gd/create.php?format=simple";
+const SHORT_TRIES: usize = 2;
 const SHORT_WAIT: Duration = Duration::from_secs(5);
 const ID: usize = 11;
 const LONGEST_NAME: usize = 60;
 const COLUMNS: &str = "Type,Playlist name,Track name,Artist name,Album,Duration (ms),Video ID,Thumbnail\r\n";
 
-static PACKED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i:VinylPC-Phone/lista/?(?:index\.html)?#|vinyl://lista/)1\.([A-Za-z0-9_-]*)\.([A-Za-z0-9_-]+)\.(\d+)").expect("valid pattern"));
+static PACKED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i:(?:vinylmusic\.vercel\.app|VinylPC-Phone)/lista/?(?:index\.html)?#|vinyl://lista/)1\.([A-Za-z0-9_-]*)\.([A-Za-z0-9_-]+)\.(\d+)").expect("valid pattern"));
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Handed {
@@ -36,13 +38,13 @@ pub fn asks_to_paste(text: &str) -> bool {
 
 pub fn is_ours(text: &str) -> bool {
     let text = text.to_lowercase();
-    text.contains("vinylpc-phone/lista") || text.contains(SCHEME)
+    text.contains("vinylmusic.vercel.app/lista") || text.contains("vinylpc-phone/lista") || text.contains(SCHEME)
 }
 
 pub fn is_short(text: &str) -> bool {
     let text = text.trim().to_lowercase();
     let bare = text.trim_start_matches("https://").trim_start_matches("http://");
-    SHORTENERS.iter().any(|(home, _)| bare.starts_with(home.trim_start_matches("https://")))
+    SHORT_HOMES.iter().any(|home| bare.starts_with(home.trim_start_matches("https://")))
 }
 
 fn short_in(answer: &str, home: &str) -> Option<String> {
@@ -53,12 +55,12 @@ fn short_in(answer: &str, home: &str) -> Option<String> {
 }
 
 pub async fn shorten(http: &reqwest::Client, link: &str) -> Option<String> {
-    for (home, service) in SHORTENERS {
-        let Ok(answer) = http.get(service).query(&[("url", link)]).timeout(SHORT_WAIT).send().await else { continue };
+    for _ in 0..SHORT_TRIES {
+        let Ok(answer) = http.get(SHORTENER).query(&[("url", link)]).timeout(SHORT_WAIT).send().await else { continue };
         if !answer.status().is_success() {
             continue;
         }
-        if let Some(short) = answer.text().await.ok().and_then(|text| short_in(&text, home)) {
+        if let Some(short) = answer.text().await.ok().and_then(|text| short_in(&text, SHORT_HOMES[0])) {
             return Some(short);
         }
     }
@@ -172,6 +174,17 @@ mod tests {
         assert_eq!(back, Handed { name: "Viaje al sur ñ 🎵".into(), ids: vec!["dQw4w9WgXcQ".into(), "-_aB3456789".into()] });
         assert_eq!(read(&made.replace(&format!("{PAGE}#"), SCHEME)), Some(back));
         assert_eq!(made, format!("{PAGE}#1.VmlhamUgYWwgc3VyIMOxIPCfjrU.dQw4w9WgXcQ-_aB3456789.2"));
+    }
+
+    #[test]
+    fn links_from_the_old_page_still_open() {
+        let made = link("Viaje", &[song("dQw4w9WgXcQ", "Uno")]).unwrap();
+        for page in ["https://eduardo2506.github.io/VinylPC-Phone/lista/", "https://eduardo2506.github.io/VinylPC-Phone/lista", "https://vinylmusic.vercel.app/lista"] {
+            let other = made.replace(PAGE, page);
+            assert!(is_ours(&other));
+            assert_eq!(read(&other), read(&made));
+        }
+        assert!(read(&made).is_some());
     }
 
     #[test]

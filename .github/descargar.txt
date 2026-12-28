@@ -1,4 +1,4 @@
-Descarga Vinyl desde su página: https://eduardo2506.github.io/VinylPC-Phone/
+Descarga Vinyl desde su página: https://vinylmusic.vercel.app/
 
 - [Vinyl para Android](https://github.com/Eduardo2506/VinylPC-Phone/releases/download/descargar/Vinyl.apk)
 - [Vinyl para Windows](https://github.com/Eduardo2506/VinylPC-Phone/releases/download/descargar/Instalar-Vinyl.exe)

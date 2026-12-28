@@ -28,6 +28,7 @@ docs/*
 !docs/*.png
 !docs/*.css
 !docs/*.js
+!docs/vercel.json
 !docs/imagenes/
 !docs/fuentes/
 *.md

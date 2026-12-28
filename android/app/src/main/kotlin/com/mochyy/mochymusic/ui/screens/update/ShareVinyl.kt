@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.Intent
 import com.mochyy.mochymusic.R
 
-private const val DownloadPage = "https://eduardo2506.github.io/VinylPC-Phone/"
+private const val DownloadPage = "https://vinylmusic.vercel.app/"
 
 fun shareVinyl(context: Context) {
     val send = Intent(Intent.ACTION_SEND)
