@@ -26,5 +26,7 @@ docs/*
 !docs/lista/
 !docs/.nojekyll
 !docs/*.png
+!docs/*.webp
+!docs/*.woff2
 *.md
 !README.md
