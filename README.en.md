@@ -1,3 +1,10 @@
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/imagenes/logo-oscuro.png">
+    <img src=".github/imagenes/logo-claro.png" alt="Vinyl" height="76">
+  </picture>
+</h1>
+
 <p align="center">
   <a href="https://vinylmusic.vercel.app/"><img src=".github/imagenes/portada-en.webp" alt="Vinyl: free music on your phone, PC and TV" width="100%"></a>
 </p>
