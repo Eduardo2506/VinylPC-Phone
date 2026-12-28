@@ -13,431 +13,42 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="icono.png">
-<link rel="preload" href="funnel-display.woff2" as="font" type="font/woff2" crossorigin>
-<style>
-  :root { color-scheme: dark; --ink: #f5f5f6; --soft: #a5a5ae; --line: #26262b; --card: #141417; }
-  * { box-sizing: border-box; }
-  @font-face { font-family: "Funnel Display"; src: url(funnel-display.woff2) format("woff2"); font-weight: 300 800; font-display: swap; }
-  @font-face { font-family: Inter; src: url(inter.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
-  body { margin: 0; background: #000; color: var(--ink); font: 400 16px/1.6 Inter, "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; overflow-x: hidden; }
-  .hero { position: relative; height: max(100svh, 560px); overflow: hidden; background: #000; }
-  .scene img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 0 32%; animation: fade .6s cubic-bezier(.23, 1, .32, 1) backwards; }
-  .hero::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgb(0 0 0 / .74), rgb(0 0 0 / .5) 24%, rgb(0 0 0 / .26) 34%, transparent 40%), linear-gradient(transparent 92%, #000); }
-  .brand { position: absolute; z-index: 1; left: max(24px, 4.45vw); top: max(20px, 2.1vw); display: flex; align-items: center; gap: .55em; font-family: "Funnel Display", Inter, sans-serif; font-size: clamp(21px, 1.45vw, 27px); font-weight: 700; letter-spacing: -.035em; }
-  .brand svg { width: 1.65em; height: 1.65em; }
-  .pitch { position: absolute; z-index: 1; left: max(24px, 4.45vw); top: 50%; transform: translateY(-50%); }
-  h1 { margin: 0; font-size: clamp(34px, 4.2vw, 92px); font-family: "Funnel Display", Inter, sans-serif; line-height: .96; letter-spacing: -.045em; font-weight: 800; white-space: nowrap; }
-  .ways { display: flex; flex-wrap: wrap; gap: 10px; max-width: calc(37vw - max(24px, 4.45vw)); margin-top: clamp(24px, 2.2vw, 40px); }
-  .way { display: flex; align-items: center; justify-content: center; flex: 0 0 auto; min-width: 212px; min-height: 46px; padding: 0 20px; border-radius: 999px; background: rgb(38 38 42 / .92); color: #fff; font-size: 15px; font-weight: 500; letter-spacing: -.01em; text-decoration: none; transition: transform .16s cubic-bezier(.23, 1, .32, 1), background-color .16s cubic-bezier(.23, 1, .32, 1); }
-  .way.first { order: -1; background: #fff; color: #09090b; }
-  .way:active { transform: scale(.97); }
-  @media (hover: hover) and (pointer: fine) { .way:hover { background: #333338; } .way.first:hover { background: #e4e4e7; } }
-  h1, .ways { animation: rise .54s cubic-bezier(.23, 1, .32, 1) .11s backwards; }
-  .ways { animation-delay: .24s; }
-  @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
-  @keyframes fade { from { opacity: 0; } }
-  @media (min-aspect-ratio: 17/10) {
-    .scene img { left: auto; right: 0; width: min(100%, max(100svh, 560px) * 1.68); object-position: 100% 45%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 24%); mask-image: linear-gradient(90deg, transparent, #000 24%); }
-    .hero::after { background: linear-gradient(90deg, rgb(0 0 0 / .7), rgb(0 0 0 / .42) 26%, transparent 42%), linear-gradient(transparent 92%, #000); }
-  }
-  @media (max-aspect-ratio: 1/1) {
-    .hero { height: max(100svh, 216.4vw, 800px); }
-    .scene img { object-position: 50% 100%; }
-    .hero::after { background: linear-gradient(rgb(0 0 0 / .78), rgb(0 0 0 / .5) 28%, transparent 44%), linear-gradient(transparent 88%, #000); }
-    .brand { top: 16px; }
-    .pitch { right: 24px; top: 76px; transform: none; }
-    h1 { font-size: min(12vw, 100px); }
-    .ways { flex-direction: column; max-width: 420px; gap: 10px; margin-top: 22px; }
-    .way { min-height: 48px; font-size: 16px; }
-    .hero:has(#iphone:not([hidden])) { height: calc(max(100svh, 216.4vw, 800px) + 90px); }
-  }
-  @media (min-aspect-ratio: 1/1) and (max-height: 500px) { .scene img { object-position: 0 32%; } .pitch { top: 76px; transform: none; } }
-  .note { margin: 12px 0 0; padding: 10px 16px; max-width: 480px; border-radius: 16px; background: rgb(0 0 0 / .62); color: #fff; font-size: 14px; line-height: 1.4; }
-  a:focus-visible, summary:focus-visible { outline: 3px solid #fff; outline-offset: 3px; border-radius: 22px; }
-  dialog { width: min(360px, calc(100vw - 40px)); padding: 24px; border: 1px solid var(--line); border-radius: 26px; background: #19191d; color: var(--ink); }
-  dialog::backdrop { background: rgb(0 0 0 / .72); }
-  dialog h2 { margin: 0; font-family: "Funnel Display", Inter, sans-serif; font-size: 21px; line-height: 1.25; letter-spacing: -0.02em; font-weight: 700; }
-  dialog p { margin: 10px 0 22px; color: var(--soft); }
-  .answers { display: flex; gap: 10px; }
-  .answers > * { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 14px; border: 0; border-radius: 16px; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
-  .answers button { background: #fff; color: #0a0a0c; }
-  .answers a { background: #2b2b31; color: var(--ink); }
-  .answers [hidden] { display: none; }
-  button:focus-visible, .answers a:focus-visible { outline: 3px solid #fff; outline-offset: 3px; border-radius: 16px; }
-  @media (prefers-reduced-motion: reduce) { h1, .ways { animation-name: fade; } .way, summary::after { transition: none; } .way:active { transform: none; } }
-  .letra { position: relative; overflow: hidden; padding: clamp(64px, 8vh, 112px) 24px clamp(72px, 9vh, 120px); background: #000; color: #fff; text-align: center; font-family: Inter, "Segoe UI", system-ui, Roboto, sans-serif; }
-  .letra h2 { margin: 0; font-family: "Funnel Display", Inter, sans-serif; font-weight: 800; font-size: clamp(40px, 4.6vw, 84px); line-height: .96; letter-spacing: -.045em; }
-  .letra .sub { margin: 16px 0 0; font-size: 18px; font-weight: 400; line-height: 1.5; color: rgb(255 255 255 / .72); }
-  .tv { position: relative; width: min(1180px, 100%, 112vh); margin: clamp(36px, 5vh, 60px) auto 0; }
-  .tv::before { content: ""; position: absolute; inset: -16% -13%; background: radial-gradient(closest-side, #a194dc 45%, rgb(126 113 188 / .5) 72%, transparent); filter: blur(40px); opacity: .7; }
-  .screen { position: relative; aspect-ratio: 16 / 9; container-type: inline-size; overflow: hidden; border: 7px solid #060607; border-radius: 18px; background: #14121c; box-shadow: 0 0 0 1px rgb(255 255 255 / .12), 0 40px 90px rgb(0 0 0 / .6); text-align: left; }
-  .screen .wash { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .84; }
-  .record { position: absolute; left: 7.8%; top: 19%; width: 41.4%; }
-  .record .cover { position: relative; display: block; width: 70.4%; aspect-ratio: 1; border-radius: 1.4cqw; box-shadow: 0 0 4cqw rgb(0 0 0 / .5); }
-  .record .disc { position: absolute; left: 35.4%; top: 4.3%; width: 64.6%; animation: spin 9s linear infinite; }
-  .song { position: absolute; left: 7.8%; top: 76%; width: 29.2%; text-align: center; font-size: 1.45cqw; line-height: 1.5; color: rgb(255 255 255 / .8); }
-  .song b { display: block; margin-top: 1.6cqw; font-size: 2.2cqw; line-height: 1.3; letter-spacing: -.035em; color: #fff; }
-  .bar { height: .42cqw; min-height: 3px; border-radius: 9px; background: rgb(255 255 255 / .3); overflow: hidden; }
-  .bar i { display: block; height: 100%; border-radius: 9px; background: #fff; transform-origin: 0 50%; animation: bar 146s linear infinite; }
-  .words { position: absolute; left: 52.5%; right: 3%; top: 0; bottom: 0; -webkit-mask-image: linear-gradient(transparent 4%, #000 26%, #000 70%, transparent 96%); mask-image: linear-gradient(transparent 4%, #000 26%, #000 70%, transparent 96%); }
-  .stack { position: absolute; left: 0; right: 0; top: 37%; transition: transform .65s cubic-bezier(.77, 0, .175, 1); }
-  .line { margin: 0; padding-bottom: 3.3cqw; font-size: 4.95cqw; font-weight: 700; line-height: 1.13; letter-spacing: -.04em; text-wrap: balance; cursor: pointer; }
-  .line span { opacity: .34; transition: opacity .32s cubic-bezier(.23, 1, .32, 1); }
-  .line.on span.sung { opacity: 1; }
-  .pause { position: absolute; right: 2.2%; bottom: 3.6%; width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; background: rgb(20 18 28 / .55); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); display: grid; place-items: center; cursor: pointer; transition: transform .16s cubic-bezier(.23, 1, .32, 1); }
-  .pause:active { transform: scale(.97); }
-  .pause .go { display: none; } .stopped .pause .go { display: block; } .stopped .pause .hold { display: none; }
-  .stopped .disc, .stopped .bar i { animation-play-state: paused; }
-  .jump .stack, .jump .line span { transition: none; }
-  @media (hover: hover) and (pointer: fine) { .line:not(.on):hover span { opacity: .6; } }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  @keyframes bar { from { transform: scaleX(.24); } to { transform: scaleX(1); } }
-  @media (max-width: 720px) {
-  .tv { width: min(318px, 100%); }
-  .screen { aspect-ratio: 9 / 18.5; border-width: 7px; border-radius: 44px; }
-  .record { left: 8%; top: 5.5%; width: 36%; }
-  .record .cover { border-radius: 14px; }
-  .song { left: 47%; top: 8.4%; width: 46%; text-align: left; font-size: 14px; }
-  .song b { margin: 0; font-size: 18px; }
-  .song .bar { display: none; }
-  .words { left: 8%; right: 6%; top: 17%; bottom: 0; }
-  .stack { top: 27%; }
-  .line { font-size: 31px; line-height: 1.14; padding-bottom: 22px; }
-  .words { -webkit-mask-image: linear-gradient(transparent 1%, #000 22%, #000 56%, transparent 84%); mask-image: linear-gradient(transparent 1%, #000 22%, #000 56%, transparent 84%); }
-  .pause { right: 50%; bottom: 3.4%; width: 54px; height: 54px; margin-right: -27px; }
-  }
-  @media (prefers-reduced-motion: reduce) { .stack, .pause { transition: none; } .record .disc, .bar i { animation: none; } .bar i { transform: scaleX(.24); } .pause:active { transform: none; } }
-  .ambiente { --m: max(min(1040px, 64vw, 100vh), 600px); --a: #b2a8e0; position: relative; overflow: hidden; height: calc(var(--m) * .8 + 250px); padding: 84px 24px 0; background: #000; color: #fff; text-align: center; font-family: Inter, "Segoe UI", system-ui, Roboto, sans-serif; }
-  .ambiente h2 { position: relative; margin: 0; font-family: "Funnel Display", Inter, sans-serif; font-weight: 800; font-size: clamp(38px, 4.6vw, 84px); line-height: .96; letter-spacing: -.045em; text-wrap: balance; }
-  .ambiente .sub { position: relative; margin: 16px auto 0; font-size: 18px; line-height: 1.5; color: rgb(255 255 255 / .8); text-wrap: balance; }
-  .room { position: absolute; left: 50%; top: calc(280px - var(--m) * .45374); width: calc(var(--m) * 2.4); height: calc(var(--m) * 1.44); margin-left: calc(var(--m) * -1.2); isolation: isolate; }
-  .room > img { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .room .hue { position: absolute; inset: 0; mix-blend-mode: multiply; }
-  .hue, .wall { isolation: isolate; }
-  .hue i, .wall i { position: absolute; inset: 0; background-position: center; background-size: cover; }
-  .room .dusk { position: absolute; inset: 0; background: #000; opacity: .2; }
-  .room .fade { position: absolute; inset: -1px; background: linear-gradient(#000 calc(var(--m) * .45374 - 280px), rgb(0 0 0 / .9) calc(var(--m) * .45374 - 190px), rgb(0 0 0 / .66) calc(var(--m) * .45374 - 100px), rgb(0 0 0 / .3) calc(var(--m) * .45374), transparent calc(var(--m) * .62)), linear-gradient(transparent calc(var(--m) * 1.05), #000 calc(var(--m) * 1.235)), linear-gradient(90deg, #000, transparent 16%, transparent 84%, #000); }
-  .pc { position: absolute; left: 50%; top: 280px; width: var(--m); height: calc(var(--m) * .5625); margin-left: calc(var(--m) * -.5); container-type: inline-size; overflow: hidden; background: #0b0a10; text-align: left; }
-  .pc .wall, .pc .shade, .pc canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .pc .shade { background: linear-gradient(90deg, rgb(0 0 0 / .62), transparent 62%), linear-gradient(0deg, rgb(0 0 0 / .5), transparent 45%), rgb(0 0 0 / .42); }
-  .pc canvas { pointer-events: none; }
-  .pc .ic, .pc .abs { position: absolute; }
-  .pc .ic { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .date { color: var(--a); font-weight: 700; font-size: 0.885cqw; text-align: center; white-space: nowrap; transition: color .6s linear; }
-  .clock { overflow: visible; fill: none; stroke: var(--a); stroke-width: 14.8; stroke-linecap: round; stroke-linejoin: round; opacity: .64; transition: stroke .6s linear; }
-  .lean { position: absolute; left: 13.646cqw; top: 0; width: 23.594cqw; height: 100%; transform: perspective(76.302cqw) rotateY(.783rad); transform-origin: 0 29.896cqw; }
-  .lean b, .lean small { position: absolute; white-space: nowrap; }
-  .item { position: absolute; left: 0; top: 0; width: 100%; height: 0; transition: transform .5s cubic-bezier(.77, 0, .175, 1), opacity .5s cubic-bezier(.23, 1, .32, 1); }
-  .item > img { position: absolute; }
-  .item .slab { position: absolute; background: linear-gradient(160deg, rgb(255 255 255 / .13), transparent 55%), linear-gradient(135deg, #6b6c69, #3a3e3e); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .28), -0.148cqw 0.078cqw 0 #575858, -0.295cqw 0.104cqw 0 #606160, -0.443cqw 0.130cqw 0 #696a69, -0.590cqw 0.156cqw 0 #737271, -0.738cqw 0.182cqw 0 #7c7b79, -0.885cqw 0.208cqw 0 #868482, 0 0.729cqw 1.562cqw rgb(0 0 0 / .5); opacity: 0; transition: opacity .4s cubic-bezier(.23, 1, .32, 1); }
-  .item.on .slab { opacity: 1; }
-  .item b { transition: color .4s linear; } .item.on b { color: var(--a); }
-  .eq { position: absolute; display: flex; align-items: flex-end; opacity: 0; } .item.on .eq { opacity: 1; }
-  .eq i { flex: 1; height: 100%; background: var(--a); border-radius: 9px; transform-origin: 50% 100%; transform: scaleY(.3); animation: eq .62s cubic-bezier(.77, 0, .175, 1) infinite alternate; }
-  .eq i:nth-child(2) { animation-duration: .47s; } .eq i:nth-child(3) { animation-duration: .71s; } .eq i:nth-child(4) { animation-duration: .53s; }
-  .flow { position: absolute; inset: 0; }
-  .card { position: absolute; padding: 0; border: 0; color: #fff; font: inherit; text-align: center; background: linear-gradient(0deg, color-mix(in srgb, var(--c) 34%, transparent), transparent 26%), linear-gradient(#23292b, color-mix(in srgb, var(--c) 34%, #17282c)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .24), 0 0.417cqw 2.292cqw rgb(0 0 0 / .4); cursor: pointer; transition: transform .5s cubic-bezier(.77, 0, .175, 1), opacity .3s cubic-bezier(.23, 1, .32, 1); }
-  .card img { position: absolute; }
-  .card b, .card span { position: absolute; left: 5%; right: 5%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .card:focus-visible, .ambiente .pause:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
-  @media (hover: hover) and (pointer: fine) { .card:hover img { opacity: .88; } }
-  .dock { position: absolute; background: rgb(61 64 66 / .62); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .09), 0 0 0.938cqw rgb(0 0 0 / .3); }
-  .now { position: absolute; transition: opacity .3s cubic-bezier(.23, 1, .32, 1); opacity: 0; } .now.on { opacity: 1; }
-  .now b, .now small { position: absolute; white-space: nowrap; }
-  .dock .hold, .stopped .dock .go { display: block; } .dock .go, .stopped .dock .hold { display: none; }
-  .ambiente .pause { position: absolute; z-index: 2; right: max(24px, calc(50% - var(--m) * .5)); top: calc(280px + var(--m) * .5625 + 34px); width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; background: rgb(30 28 38 / .62); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); display: grid; place-items: center; cursor: pointer; transition: transform .16s cubic-bezier(.23, 1, .32, 1); }
-  .ambiente .pause:active { transform: scale(.97); }
-  .ambiente .pause .go { display: none; } .ambiente.stopped .pause .go { display: block; } .ambiente.stopped .pause .hold { display: none; }
-  .stopped .eq i { animation-play-state: paused; }
-  @keyframes eq { to { transform: scaleY(1); } }
-  @media (max-width: 960px) { .room .fade { background: linear-gradient(#000, rgb(0 0 0 / .82) 12%, rgb(0 0 0 / .4) 28%, transparent 42%), linear-gradient(transparent calc(var(--m) * 1.02), #000 calc(var(--m) * 1.24)); } }
-  @media (max-width: 720px) {
-  .ambiente { --m: calc(100vw - 28px); height: calc(var(--m) * .84 + 272px); padding-top: 72px; }
-  .lean, .dock, .date, .clock, .card b, .card span { display: none; }
-  .pc .shade { background: rgb(0 0 0 / .42); }
-  .flow { transform: translate(2.344cqw, -1.615cqw) scale(2.6); transform-origin: 47.656cqw 29.740cqw; }
-  .ambiente .card { top: 23.203cqw !important; height: 13.073cqw !important; }
-  .ambiente .pause { right: 24px; margin: 0; width: 54px; height: 54px; top: calc(280px + var(--m) * .5625 + 34px); }
-  }
-  @media (prefers-reduced-motion: reduce) { .item, .card, .ambiente .pause { transition: opacity .3s linear; } .eq i { animation: none; transform: scaleY(.6); } .ambiente .pause:active { transform: none; } }
-  .sigue { --s: max(min(118vw, 2100px, 190vh), 1000px); --top: calc(272px - var(--s) * .1856); position: relative; overflow: hidden; height: calc(272px + var(--s) * .345); padding: 84px 24px 0; background: #000; color: #fff; text-align: center; font-family: Inter, "Segoe UI", system-ui, Roboto, sans-serif; }
-  .sigue h2 { position: relative; z-index: 1; margin: 0; font-family: "Funnel Display", Inter, sans-serif; font-weight: 800; font-size: clamp(38px, 4.6vw, 84px); line-height: .96; letter-spacing: -.045em; text-wrap: balance; }
-  .sigue .sub { position: relative; z-index: 1; margin: 16px auto 0; font-size: 18px; line-height: 1.5; color: rgb(255 255 255 / .8); text-wrap: balance; }
-  .mesa { position: absolute; left: 50%; top: var(--top); width: var(--s); aspect-ratio: 1 / .56; margin-left: calc(var(--s) * -.5); isolation: isolate; }
-  .mesa picture img { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .luces { position: absolute; inset: 0; isolation: isolate; mix-blend-mode: screen; }
-  .luces img { opacity: 0; transition: opacity .6s cubic-bezier(.23, 1, .32, 1); mix-blend-mode: plus-lighter; }
-  .luces::after { content: ""; position: absolute; inset: 0; background: #a294ec; mix-blend-mode: multiply; }
-  .en-cel .l-cel img, .en-pc .l-pc img, .en-tv .l-tv img { opacity: 1; }
-  .mesa .velo { position: absolute; inset: -1px; background: linear-gradient(#000 calc(var(--s) * .1856 - 272px), rgb(0 0 0 / .5) calc(var(--s) * .1856 - 90px), transparent calc(var(--s) * .22)), linear-gradient(transparent 78%, #000 94%), linear-gradient(90deg, #000 5%, transparent 16%, transparent 84%, #000 95%); }
-  .eq-dev { position: absolute; display: block; padding: 0; border: 0; overflow: hidden; background: #08080a; color: #fff; font: inherit; text-align: center; cursor: pointer; container-type: size; -webkit-tap-highlight-color: transparent; }
-  .eq-dev.pc-d { left: 12.059%; top: 40.723%; width: 25.882%; height: 28.887%; border-radius: calc(var(--s) * .002); } .eq-dev.cel-d { left: 42.303%; top: 37.917%; width: 9.96%; height: 37.207%; border-radius: calc(var(--s) * .013); } .eq-dev.tv-d { left: 54.941%; top: 33.141%; width: 32.551%; height: 32.696%; }
-  .eq-dev:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
-  .eq-dev > span { position: absolute; inset: 0; transition: opacity .3s cubic-bezier(.23, 1, .32, 1); }
-  .eq-dev .on { opacity: 0; background: #14121c; }
-  .eq-dev .on > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .84; }
-  .eq-dev .off { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3em; padding: 0 6%; font-size: 14px; line-height: 1.35; color: rgb(255 255 255 / .66); }
-  .eq-dev .off b { font-size: 1.36em; line-height: 1.2; letter-spacing: -.03em; color: #fff; }
-  .en-cel .cel-d .on, .en-pc .pc-d .on, .en-tv .tv-d .on { opacity: 1; transition: opacity .5s cubic-bezier(.23, 1, .32, 1) .42s; }
-  .en-cel .cel-d .off, .en-pc .pc-d .off, .en-tv .tv-d .off { opacity: 0; }
-  .viaja .on { transition-delay: 0s; }
-  @media (hover: hover) and (pointer: fine) { .eq-dev:hover .off { color: #fff; } }
-  .eq-dev .hueco { position: absolute; aspect-ratio: 1; }
-  .cel-d .hueco { left: 9%; top: 11%; width: 82%; } .pc-d .hueco { left: 9%; top: 21%; height: 58%; } .tv-d .hueco { left: 9%; top: 18%; height: 56%; }
-  .tv-d .giro { position: absolute; left: 22.5%; top: 20.5%; height: 51%; aspect-ratio: 1; }
-  .tv-d .on .giro img { display: block; width: 100%; height: 100%; animation: gira 9s linear infinite; }
-  .dato { position: absolute; display: block; text-align: left; line-height: 1.35; }
-  .dato b { display: block; letter-spacing: -.035em; line-height: 1.2; } .dato small { display: block; font-size: inherit; color: rgb(255 255 255 / .76); }
-  .cel-d .dato { left: 9%; right: 9%; top: 56%; font-size: max(11px, 6.4cqw); } .cel-d .dato b { font-size: 1.38em; white-space: nowrap; }
-  .pc-d .dato { left: 53%; right: 8%; top: 27%; font-size: max(11px, 3.4cqw); } .pc-d .dato b { font-size: min(2em, 6.6cqw); white-space: nowrap; }
-  .tv-d .verso { left: 55%; right: 3%; top: 22%; font-size: max(13px, 5cqw); font-weight: 700; letter-spacing: -.04em; line-height: 1.14; }
-  .tv-d .verso i { display: block; font-style: normal; opacity: .4; margin-bottom: .55em; } .tv-d .verso i.ya { opacity: 1; }
-  .tv-d .dato.pie { left: 9%; top: 77%; width: 31.5%; font-size: max(10px, 2.3cqw); }
-  .linea { display: block; height: 3px; margin-top: 1em; border-radius: 9px; background: rgb(255 255 255 / .3); overflow: hidden; }
-  .linea i { display: block; height: 100%; border-radius: 9px; background: #fff; transform-origin: 0 50%; transition: transform 1s linear; }
-  .tiempo { display: flex; justify-content: space-between; margin-top: .5em; font-size: .86em; font-variant-numeric: tabular-nums; color: rgb(255 255 255 / .8); }
-  .mando { display: flex; justify-content: center; align-items: center; gap: 13%; margin-top: 1.1em; } .mando svg { display: block; width: 1.7em; height: 1.7em; fill: #fff; } .mando svg:nth-child(2) { width: 2.2em; height: 2.2em; }
-  .pc-d .mando { justify-content: flex-start; }
-  .vuela { position: absolute; left: 0; top: 0; width: 300px; height: 300px; border-radius: 14px; transform-origin: 0 0; pointer-events: none; box-shadow: 0 14px 44px rgb(0 0 0 / .45); will-change: transform; }
-  @keyframes gira { to { transform: rotate(360deg); } }
-  @media (max-width: 1280px) {
-  .mesa .velo { background: linear-gradient(#000, rgb(0 0 0 / .6) 12%, transparent 34%), linear-gradient(transparent 78%, #000 94%), linear-gradient(90deg, #000 5%, transparent 16%, transparent 84%, #000 95%); }
-  }
-  @media (max-width: 960px) {
-  .pc-d .mando { display: none; }
-  }
-  @media (max-width: 720px) {
-  .sigue { --s: 142vw; --top: calc(268px - var(--s) * .0563); height: calc(268px + var(--s) * 1.1); padding-top: 72px; }
-  .mesa { aspect-ratio: 1 / 1.16; }
-  .mesa .velo { background: linear-gradient(#000, transparent 7%), linear-gradient(transparent 86%, #000 98%); }
-  .eq-dev.pc-d { left: 18.625%; top: 58.015%; width: 39.581%; height: 21.326%; } .eq-dev.cel-d { left: 64.432%; top: 52.949%; width: 17.447%; height: 31.465%; border-radius: calc(var(--s) * .023); } .eq-dev.tv-d { left: 18.508%; top: 4.814%; width: 62.984%; height: 30.542%; }
-  .eq-dev .off { font-size: 12px; } .tv-d .off { font-size: 14px; }
-  .cel-d .mando, .pc-d .mando { display: none; }
-  .cel-d .hueco { top: 15%; } .cel-d .dato { top: 63%; } .cel-d .dato b { font-size: 1.1em; }
-  .pc-d .dato { left: 54%; right: 5%; top: 24%; } .pc-d .dato b { font-size: min(1.25em, 6.4cqw); }
-  }
-  @media (prefers-reduced-motion: reduce) { .tv-d .on .giro img { animation: none; } .linea i { transition: none; } }
-  .cara { position: relative; overflow: hidden; padding: clamp(72px, 9vh, 112px) 24px clamp(72px, 9vh, 112px); background: #000; color: #fff; text-align: center; font-family: Inter, "Segoe UI", system-ui, Roboto, sans-serif; }
-  .cara h2 { margin: 0; font-family: "Funnel Display", Inter, sans-serif; font-weight: 800; font-size: clamp(38px, 4.6vw, 84px); line-height: .96; letter-spacing: -.045em; text-wrap: balance; }
-  .cara .sub { margin: 16px auto 0; font-size: 18px; line-height: 1.5; color: rgb(255 255 255 / .8); text-wrap: balance; }
-  .repro { position: relative; width: min(1240px, 100%, 116vh); aspect-ratio: 16 / 10; margin: clamp(32px, 4.4vh, 48px) auto 0; container-type: size; overflow: hidden; border-radius: 22px; background: #0c0b11; box-shadow: 0 0 0 1px rgb(255 255 255 / .1); text-align: left; isolation: isolate; }
-  .repro .cap { position: absolute; inset: 0; opacity: 0; transition: opacity .45s cubic-bezier(.23, 1, .32, 1); pointer-events: none; }
-  .repro .cap > *, .repro .cap .abs { position: absolute; }
-  .d-disco .c-disco, .d-poster .c-poster, .d-linea .c-linea, .d-reloj .c-reloj { opacity: 1; }
-  .d-poster .caja ~ .c-poster, .d-linea .caja ~ .c-linea, .d-reloj .caja ~ .c-reloj { transition-delay: .36s; } .repro .caja ~ .cap { transition-duration: .3s; }
-  .repro .lava { inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  .repro .noche { inset: 0; background: rgb(0 0 0 / .5); } .c-poster .noche { background: rgb(0 0 0 / .2); }
-  .caja { position: absolute; left: 0; top: 0; width: 800px; height: 800px; transform-origin: 0 0; clip-path: inset(0 round 400px); transition: transform .8s cubic-bezier(.77, 0, .175, 1), clip-path .8s cubic-bezier(.77, 0, .175, 1); }
-  .caja img { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity .4s linear; }
-  .caja img + img { opacity: 0; } .d-poster .caja img + img { opacity: 1; }
-  .caja::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 58%, rgb(0 0 0 / .72)); opacity: 0; transition: opacity .4s linear; } .d-poster .caja::after { opacity: 1; }
-  .fijo { transition: none !important; }
-  .brazo { transition: transform .9s cubic-bezier(.77, 0, .175, 1); }
-  .onda { fill: none; stroke: #cfc8f0; stroke-width: 3; stroke-linecap: round; opacity: .12; animation: onda 1.1s linear infinite alternate; } .o1 { animation-duration: .83s; animation-delay: -.4s; } .o2 { animation-duration: 1.37s; animation-delay: -.9s; }
-  .riel, .va-arco { fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: round; } .riel { opacity: .26; } .va-arco { stroke-dasharray: 1 2; } .punto { fill: #fff; }
-  .rot { font-size: 2.109cqw; font-weight: 700; line-height: 1.25; letter-spacing: -.035em; white-space: nowrap; } .rot small { display: block; font-size: .6em; font-weight: 400; letter-spacing: 0; color: rgb(255 255 255 / .72); }
-  .estrofa { left: 55.5%; right: 4%; top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: center; gap: 2.656cqw; font-size: 3.594cqw; font-weight: 700; line-height: 1.17; letter-spacing: -.04em; } .estrofa span { opacity: .32; } .estrofa .ya { opacity: 1; }
-  .c-linea.base { background: hsl(249 24% 27%); overflow: hidden; }
-  .pasado { left: 0; top: 0; width: 100%; height: 100%; background: hsl(249 24% 43%); border-right: 2px solid rgb(241 236 236 / .55); transition: transform 1s linear; }
-  .c-linea .sombra { inset: 0; background: radial-gradient(circle at 15% 5%, rgb(255 255 255 / .1), transparent 90cqw), linear-gradient(transparent 55%, rgb(0 0 0 / .16)); }
-  .cifra { bottom: 2.344cqw; left: 0; font-size: 15cqw; font-weight: 700; line-height: 1; letter-spacing: -.055em; font-variant-numeric: tabular-nums; color: #f1ecec; white-space: nowrap; transition: transform 1s linear; }
-  .cifra.toda { opacity: .72; }
-  .c-linea .rot { left: 10.156cqw; top: 3.438cqw; color: #f1ecec; font-size: 1.875cqw; }
-  .c-linea .canta { left: 2.344cqw; right: 8%; top: 37%; font-size: 4.4cqw; font-weight: 700; line-height: 1.1; letter-spacing: -.04em; color: #f1ecec; }
-  .c-reloj.base { background: #000; } .c-reloj { color: #f1effa; }
-  .hora { left: 0; right: 0; top: 13%; text-align: center; font-size: 30cqw; font-weight: 700; line-height: 1; letter-spacing: -.05em; white-space: nowrap; }
-  .c-reloj .fecha { left: 0; right: 0; top: 8.5%; text-align: center; font-size: 2.9cqw; font-weight: 700; color: rgb(224 220 243 / .66); }
-  .c-reloj .rot { left: 31.406cqw; bottom: 5.156cqw; font-size: 1.484cqw; line-height: 1.35; } .c-reloj .rot small { font-size: .84em; }
-  .c-reloj .hilo { left: 25.781cqw; width: 48.438cqw; bottom: 3.125cqw; height: 3px; border-radius: 9px; background: rgb(255 255 255 / .14); overflow: hidden; } .hilo i { display: block; height: 100%; background: #f1effa; border-radius: 9px; transform-origin: 0 50%; transition: transform 1s linear; }
-  .teclas { display: flex; align-items: center; gap: 2.031cqw; } .teclas svg { display: block; width: 2.344cqw; height: 2.344cqw; fill: #fff; } .teclas svg:nth-child(2) { width: 2.969cqw; height: 2.969cqw; }
-  .c-poster .teclas { left: 2.500cqw; bottom: 2.344cqw; } .c-linea .teclas { right: 2.656cqw; top: 4.688cqw; } .c-reloj .teclas { left: 62.500cqw; bottom: 5.781cqw; } 
-  .estilos { position: relative; display: inline-grid; grid-template-columns: repeat(4, 1fr); margin-top: 24px; padding: 5px; border-radius: 999px; background: #18181b; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .07); }
-  .estilos::before { content: ""; position: absolute; left: 5px; top: 5px; bottom: 5px; width: calc((100% - 10px) / 4); border-radius: 999px; background: #fff; transform: translateX(calc(100% * var(--k, 0))); transition: transform .28s cubic-bezier(.77, 0, .175, 1); }
-  .estilos button { position: relative; min-height: 44px; padding: 0 20px; border: 0; border-radius: 999px; background: none; color: rgb(255 255 255 / .72); font: 500 15px/1.2 Inter, "Segoe UI", system-ui, sans-serif; white-space: nowrap; cursor: pointer; transition: color .2s linear, transform .16s cubic-bezier(.23, 1, .32, 1); }
-  .estilos button[aria-pressed="true"] { color: #09090b; } .estilos button:active { transform: scale(.97); } .estilos button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-  @media (hover: hover) and (pointer: fine) { .estilos button:not([aria-pressed="true"]):hover { color: #fff; } }
-  @keyframes onda { to { opacity: .5; } }
-  @media (max-width: 720px) {
-  .repro { aspect-ratio: 4 / 5; }
-  .estrofa, .c-disco .rot, .c-linea .teclas, .c-reloj .teclas { display: none; }
-  .c-poster .rot { font-size: 23px; } .c-poster .teclas { display: none; }
-  .cifra { font-size: 18.5cqw; bottom: 18px; } .c-linea .rot { left: 94px; top: 22px; font-size: 18px; } .c-linea .rot small { font-size: .82em; } .c-linea .canta { left: 20px; right: 20px; top: 36%; font-size: 9cqw; }
-  .hora { font-size: 36cqw; top: 26%; } .c-reloj .fecha { top: 19%; font-size: 15px; } .c-reloj .rot { left: 88px; bottom: 36px; font-size: 16px; } .c-reloj .hilo { left: 20px; right: 20px; width: auto; bottom: 18px; }
-  .estilos { display: grid; } .estilos button { padding: 0 2px; font-size: 13px; }
-  }
-  @media (max-width: 370px) { .estilos button { font-size: 11.5px; letter-spacing: -.02em; } }
-  @media (prefers-reduced-motion: reduce) { .caja, .brazo, .pasado, .cifra, .hilo i, .estilos::before, .estilos button { transition: none; } .onda { animation: none; opacity: .3; } .estilos button:active { transform: none; } }
-  .queson { position: relative; overflow: hidden; min-height: min(100vh, 940px); display: flex; align-items: center; padding: 96px 24px; background: #000; color: #fff; font-family: Inter, "Segoe UI", system-ui, Roboto, sans-serif; }
-  .queson .arte { position: absolute; top: 0; right: 0; bottom: 0; width: min(72%, 1240px); -webkit-mask-image: linear-gradient(90deg, transparent 6%, rgb(0 0 0 / .35) 34%, #000 60%), linear-gradient(transparent, #000 14%, #000 86%, transparent); -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, transparent 6%, rgb(0 0 0 / .35) 34%, #000 60%), linear-gradient(transparent, #000 14%, #000 86%, transparent); mask-composite: intersect; }
-  .arte .toma { position: absolute; inset: 0; opacity: 0; transition: opacity .6s cubic-bezier(.23, 1, .32, 1); } .arte .toma.si { opacity: 1; }
-  .arte img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  .arte .media, .arte .clara { opacity: 0; transition: opacity .3s linear; }
-  .hallada-s .toma.si .media { opacity: 1; transition: opacity .45s cubic-bezier(.23, 1, .32, 1); } .hallada-s .toma.si .clara { opacity: 1; transition: opacity .8s cubic-bezier(.23, 1, .32, 1) .22s; }
-  .queson .ancho-q { position: relative; z-index: 1; width: min(1240px, 100%); margin: 0 auto; }
-  .queson h2 { max-width: 7.2em; margin: 0; font-family: "Funnel Display", Inter, sans-serif; font-weight: 800; font-size: clamp(44px, 6.4vw, 104px); line-height: .95; letter-spacing: -.045em; }
-  .queson .sub { max-width: 23em; margin: 22px 0 0; font-size: 18px; line-height: 1.55; color: rgb(255 255 255 / .8); text-wrap: pretty; }
-  .radar { position: relative; height: 84px; margin-top: 44px; }
-  .radar > div { position: absolute; left: 0; top: 0; height: 84px; display: flex; align-items: center; gap: 18px; transition: opacity .3s cubic-bezier(.23, 1, .32, 1), transform .3s cubic-bezier(.23, 1, .32, 1); }
-  .radar .dio { opacity: 0; transform: translateY(10px); } .hallada-s .radar .dio { opacity: 1; transform: none; transition-delay: .3s; } .hallada-s .radar .oye-s { opacity: 0; }
-  .radar .dio img { width: 84px; height: 84px; border-radius: 16px; outline: 1px solid rgb(255 255 255 / .12); outline-offset: -1px; } .radar .dio span { font-size: 17px; line-height: 1.4; color: rgb(255 255 255 / .8); } .radar .dio b { display: block; font-size: 27px; line-height: 1.2; letter-spacing: -.035em; color: #fff; white-space: nowrap; }
-  .radar .ondas-s { display: flex; align-items: center; gap: 4px; height: 56px; } .ondas-s i { width: 4px; height: 100%; border-radius: 9px; background: #fff; transform: scaleY(.12); }
-  .oyendo-s .ondas-s i { animation: suena-s var(--t) cubic-bezier(.77, 0, .175, 1) var(--d) infinite alternate; }
-  .radar .oye-s span { font-size: 17px; color: rgb(255 255 255 / .8); }
-  .queson button { min-height: 48px; margin-top: 30px; padding: 0 24px; border: 0; border-radius: 999px; background: #e4e4e7; color: #09090b; font: 500 16px/1 Inter, "Segoe UI", system-ui, sans-serif; cursor: pointer; transition: transform .16s cubic-bezier(.23, 1, .32, 1), opacity .25s linear, background-color .2s linear; }
-  .queson button:active { transform: scale(.97); } .queson button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; } .oyendo-s button { opacity: .38; }
-  @media (hover: hover) and (pointer: fine) { .queson button:hover { background: #fff; } }
-  @keyframes suena-s { from { transform: scaleY(.12); } to { transform: scaleY(var(--h)); } }
-  @media (max-width: 860px) {
-  .queson { display: block; min-height: 0; padding: 330px 24px 80px; }
-  .queson .arte { left: 0; width: 100%; bottom: auto; height: 470px; -webkit-mask-image: linear-gradient(transparent, #000 12%, #000 48%, rgb(0 0 0 / .3) 76%, transparent 98%); -webkit-mask-composite: source-over; mask-image: linear-gradient(transparent, #000 12%, #000 48%, rgb(0 0 0 / .3) 76%, transparent 98%); mask-composite: add; }
-  .queson h2 { font-size: clamp(42px, 12.4vw, 76px); } .queson .sub { margin-top: 18px; } .radar { margin-top: 32px; } .queson button { width: 100%; max-width: 420px; }
-  }
-  @media (prefers-reduced-motion: reduce) { .oyendo-s .ondas-s i { animation: none; transform: scaleY(var(--h)); } .radar .dio { transform: none; } .queson button { transition: none; } .queson button:active { transform: none; } }
-  .trae { position: relative; overflow: hidden; display: flex; flex-direction: column; min-height: min(100vh, 1120px); padding: clamp(72px, 9vh, 112px) 24px 0; background: #000; color: #fff; text-align: center; font-family: Inter, "Segoe UI", system-ui, Roboto, sans-serif; }
-  .trae h2 { position: relative; z-index: 3; margin: 0; font-family: "Funnel Display", Inter, sans-serif; font-weight: 800; font-size: clamp(38px, 4.6vw, 84px); line-height: .96; letter-spacing: -.045em; text-wrap: balance; }
-  .t-dice { position: relative; z-index: 3; display: grid; margin-top: 16px; } .t-dice p { grid-area: 1 / 1; margin: 0; font-size: 18px; line-height: 1.5; color: rgb(255 255 255 / .8); text-wrap: balance; opacity: 0; transform: translateY(8px); transition: opacity .28s cubic-bezier(.23, 1, .32, 1), transform .28s cubic-bezier(.23, 1, .32, 1); } .t-dice p.si { opacity: 1; transform: none; }
-  .t-escena { position: relative; flex: 1; min-height: 560px; margin: 0 -24px; }
-  .t-plano { position: absolute; left: 50%; bottom: 0; width: 2400px; height: 1200px; margin-left: -1200px; transform: scale(var(--k, .6)); transform-origin: 50% 100%; isolation: isolate; -webkit-mask-image: linear-gradient(#0000 7%, #000 36%, #000 82%, #0000 100%), linear-gradient(90deg, #0000, #000 14%, #000 86%, #0000); mask-image: linear-gradient(#0000 7%, #000 36%, #000 82%, #0000 100%), linear-gradient(90deg, #0000, #000 14%, #000 86%, #0000); -webkit-mask-composite: source-in; mask-composite: intersect; }
-  .t-plano > img { display: block; width: 100%; height: 100%; }
-  .t-tono { position: absolute; inset: 0; mix-blend-mode: multiply; } .t-tono i { position: absolute; inset: 0; background: var(--c); opacity: 0; transition: opacity 0s .5s; } .t-tono i.si { z-index: 1; opacity: 1; transition: opacity .5s linear; }
-  .t-mesa { position: absolute; left: 0; top: 0; width: 1000px; height: 1000px; transform: matrix3d(1.5453712,0,0,0,-0.27511445,0.49078448,0,-0.00022926205,0,0,1,0,427.31438,381.44917,0,1); transform-origin: 0 0; }
-  .t-onda { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(closest-side, #0000 74%, rgb(255 255 255 / .55) 90%, #0000 100%); mix-blend-mode: overlay; opacity: 0; }
-  .t-sello { position: absolute; left: 328px; top: 328px; width: 344px; height: 344px; border-radius: 50%; overflow: hidden; background: #111; animation: t-gira 5s linear infinite; } .t-sello img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0s .3s; } .t-sello img.si { z-index: 1; opacity: 1; transition: opacity .3s linear; } .t-quieta .t-sello { animation-play-state: paused; }
-  .t-brillo { position: absolute; left: 326px; top: 326px; width: 348px; height: 348px; border-radius: 50%; background: linear-gradient(100deg, rgb(255 255 255 / .2), #0000 45%, rgb(0 0 0 / .4)); box-shadow: 0 0 0 2px rgb(0 0 0 / .5); }
-  .t-eje { position: absolute; left: 1200.0px; top: 708.0px; width: 26px; height: 40px; margin: -36px 0 0 -13px; border-radius: 13px 13px 9px 9px / 11px 11px 7px 7px; background: linear-gradient(90deg, #55555c, #f4f4f6 35%, #8c8c94 60%, #2a2a2e); box-shadow: 8px 9px 14px rgb(0 0 0 / .5); }
-  .t-nodo { position: absolute; z-index: 3; left: calc(50% + var(--x) * var(--a)); top: calc(var(--t) + var(--y) * var(--b)); --a: min(41vw, 700px); --b: clamp(90px, 19vh, 190px); --t: 40px; width: 140px; margin-left: -70px; padding: 0; border: 0; background: none; color: rgb(255 255 255 / .78); font: 500 16px/1.25 Inter, "Segoe UI", system-ui, sans-serif; text-align: center; cursor: pointer; transition: color .25s linear; -webkit-tap-highlight-color: transparent; }
-  .t-nodo i { display: grid; place-items: center; width: var(--i, clamp(88px, 7.4vw, 124px)); aspect-ratio: 1; margin: 0 auto 18px; border-radius: 50%; overflow: hidden; background: #191313; box-shadow: 0 0 0 1px rgb(255 255 255 / .14), 0 24px 50px rgb(0 0 0 / .6); transition: transform .3s cubic-bezier(.23, 1, .32, 1), box-shadow .3s linear; } .t-nodo img { display: block; width: 100%; height: 100%; } .t-nodo.t-apple i { background: #101012; } .t-apple img { width: 66%; height: 66%; } .t-archivos i { background: #222226; } .t-archivos svg { width: 42%; height: 42%; }
-  .t-nodo.si { color: #fff; } .t-nodo.si i { transform: scale(1.1); box-shadow: 0 0 0 3px #000, 0 0 0 5px #fff, 0 24px 50px rgb(0 0 0 / .6); } .t-nodo:active i { transform: scale(.97); } .t-nodo:focus-visible { outline: 2px solid #fff; outline-offset: 8px; border-radius: 18px; }
-  .t-viaja { position: absolute; left: 0; top: 0; z-index: 2; width: var(--v, clamp(120px, 11vw, 190px)); aspect-ratio: 1; border-radius: 14px; box-shadow: 0 20px 44px rgb(0 0 0 / .55); opacity: 0; pointer-events: none; will-change: transform, opacity; }
-  @media (hover: hover) and (pointer: fine) { .t-nodo:hover { color: #fff; } }
-  @keyframes t-gira { to { transform: rotate(360deg); } }
-  @media (max-width: 860px) { .trae { min-height: 0; padding-top: 72px; } .t-escena { flex: none; height: clamp(440px, 74vw, 620px); min-height: 0; } .t-dice p { max-width: 21em; margin: 0 auto; } }
-  @media (max-width: 640px) { .t-nodo { --a: 40vw; --b: 74px; --t: 34px; --i: 56px; width: 72px; margin-left: -36px; font-size: 13px; } .t-nodo i { margin-bottom: 11px; } .t-viaja { --v: 92px; border-radius: 10px; } }
-  @media (prefers-reduced-motion: reduce) { .t-sello { animation: none; } .t-dice p, .t-nodo i { transition: opacity .3s linear; transform: none !important; } }
-  .dudas { padding: clamp(80px, 12vh, 140px) 24px clamp(72px, 11vh, 130px); background: #000; color: #fff; font-family: Inter, "Segoe UI", system-ui, Roboto, sans-serif; scroll-margin-top: 0; }
-  .dudas h2 { margin: 0; font-family: "Funnel Display", Inter, sans-serif; font-weight: 800; font-size: clamp(38px, 4.6vw, 84px); line-height: .96; letter-spacing: -.045em; text-align: center; text-wrap: balance; }
-  .d-lista { max-width: 860px; margin: clamp(34px, 5vh, 60px) auto 0; }
-  .dudas details { border: 0; border-top: 1px solid rgb(255 255 255 / .1); } .dudas details:last-child { border-bottom: 1px solid rgb(255 255 255 / .1); }
-  .dudas summary { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 76px; padding: 16px 4px; font-weight: 600; font-size: 22px; line-height: 1.3; letter-spacing: -.02em; color: rgb(255 255 255 / .86); cursor: pointer; list-style: none; transition: color .2s linear; -webkit-tap-highlight-color: transparent; } .dudas summary::-webkit-details-marker { display: none; }
-  .dudas summary::after { content: ""; flex: none; width: 10px; height: 10px; margin: -5px 6px 0 0; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .24s cubic-bezier(.77, 0, .175, 1); } .dudas details[open] summary { color: #fff; } .dudas details[open] summary::after { transform: translateY(5px) rotate(225deg); }
-  .dudas summary:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 12px; }
-  .d-resp { max-width: 40em; padding: 0 48px 26px 4px; font-size: 18px; line-height: 1.6; color: rgb(255 255 255 / .74); } .dudas details[open] .d-resp { animation: d-baja .28s cubic-bezier(.23, 1, .32, 1); } .d-resp p { margin: 0; } .d-resp ol { margin: 0; padding-left: 1.3em; } .d-resp li { padding-left: .3em; } .d-resp li + li { margin-top: 8px; } .d-resp ol + p { margin-top: 16px; } .d-resp b { font-weight: 600; color: #fff; } .d-resp a { color: #fff; text-underline-offset: 3px; }
-  @media (hover: hover) and (pointer: fine) { .dudas summary:hover { color: #fff; } }
-  @keyframes d-baja { from { opacity: 0; transform: translateY(-8px); } }
-  @media (max-width: 640px) { .dudas { padding-top: 72px; padding-bottom: 64px; } .dudas summary { min-height: 66px; font-size: 18px; } .d-resp { padding-right: 20px; font-size: 17px; } }
-  @media (prefers-reduced-motion: reduce) { .dudas details[open] .d-resp { animation-name: d-aparece; } .dudas summary::after { transition: none; } } @keyframes d-aparece { from { opacity: 0; } }
-  .final { --d: clamp(600px, min(92vw, 94vh), 1060px); position: relative; overflow: hidden; height: clamp(640px, 100vh, 1120px); padding: clamp(80px, 12vh, 140px) 24px 0; background: #000; color: #fff; text-align: center; font-family: Inter, "Segoe UI", system-ui, Roboto, sans-serif; }
-  .final h2 { position: relative; z-index: 2; margin: 0; font-family: "Funnel Display", Inter, sans-serif; font-weight: 800; font-size: clamp(56px, 8vw, 148px); line-height: .92; letter-spacing: -.05em; }
-  .f-botones { position: relative; z-index: 2; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: clamp(26px, 4vh, 44px); }
-  .f-botones a { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 28px; border-radius: 999px; background: rgb(39 39 42 / .9); color: #fff; font-weight: 500; font-size: 17px; text-decoration: none; transition: transform .16s cubic-bezier(.23, 1, .32, 1), background-color .16s linear; } .f-botones a.first { order: -1; background: #fff; color: #09090b; } .f-botones a:active { transform: scale(.97); } .f-botones a:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
-  .f-luz { position: absolute; left: 50%; top: 35%; width: calc(var(--d) * 1.5); height: calc(var(--d) * .7); margin-left: calc(var(--d) * -.75); background: radial-gradient(closest-side, rgb(178 168 224 / .5), rgb(178 168 224 / .16) 55%, #0000); }
-  .f-disco { position: absolute; left: 50%; top: 43%; width: var(--d); height: var(--d); margin-left: calc(var(--d) / -2); border-radius: 50%; transition: transform 1.1s cubic-bezier(.23, 1, .32, 1), opacity .5s linear; } .f-espera .f-disco { transform: translateY(16%); opacity: 0; }
-  .f-disco svg { display: block; width: 100%; height: 100%; animation: f-gira 14s linear infinite; } .f-quieta .f-disco svg { animation-play-state: paused; }
-  .f-disco::before, .f-disco::after { content: ""; position: absolute; inset: -1px; z-index: 1; border-radius: 50%; pointer-events: none; }
-  .f-disco::before { background: conic-gradient(from -52deg, #0000, rgb(20 20 24 / .1) 40deg, #0000 84deg, rgb(20 20 24 / .07) 130deg, #0000 180deg, rgb(20 20 24 / .1) 230deg, #0000 280deg, rgb(20 20 24 / .08) 320deg, #0000); mix-blend-mode: multiply; }
-  .f-disco::after { background: linear-gradient(#fff 0, #fff 34%, #d6d6d9 46%, #6a6a6e 56%, #000 72%); mix-blend-mode: multiply; }
-  .f-pie { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; height: 16%; background: linear-gradient(#0000, #000); pointer-events: none; }
-  @media (hover: hover) and (pointer: fine) { .f-botones a:hover { background: #3f3f46; } .f-botones a.first:hover { background: #e4e4e7; } }
-  @keyframes f-gira { to { transform: rotate(360deg); } }
-  @media (max-width: 640px) { .final { --d: 128vw; height: clamp(600px, 82vh, 720px); padding-top: 72px; } .final h2 { font-size: clamp(56px, 18vw, 92px); } .f-botones { flex-direction: column; max-width: 420px; margin-left: auto; margin-right: auto; } .f-disco { top: 56%; } .f-luz { top: 48%; } }
-  @media (prefers-reduced-motion: reduce) { .f-disco svg { animation: none; } .f-espera .f-disco { transform: none; } }
-  .scene { position: absolute; inset: 0; display: block; }
-  h1 span { display: block; }
-  .e-sombra { position: absolute; pointer-events: none; }
-  .e-disco { position: absolute; z-index: 3; left: 0; top: 0; width: 180px; height: 180px; pointer-events: none; } .e-disco svg { display: block; width: 100%; height: 100%; }
-  .entrando .scene img, .entrando h1, .entrando .ways { animation: none; }
-  .entrando:not(.e-lista) :is(.scene, .brand, .pitch) { visibility: hidden; }
-</style>
+<link rel="preload" href="fuentes/funnel-display.woff2" as="font" type="font/woff2" crossorigin>
+<script src="idiomas.js"></script>
+<link rel="stylesheet" href="estilos.css">
+<script src="pagina.js" defer></script>
 </head>
 <body>
 <main>
   <section class="hero">
     <picture class="scene">
-      <source media="(max-aspect-ratio: 1/1)" srcset="portada-celular.webp">
-      <img src="portada.webp" alt="Vinyl abierta en una TV, una laptop y un celular" fetchpriority="high">
+      <source media="(max-aspect-ratio: 1/1)" srcset="imagenes/portada-celular.webp">
+      <img src="imagenes/portada.webp" alt="Vinyl abierta en una TV, una laptop y un celular" data-t-alt="portadaAlt" fetchpriority="high">
     </picture>
     <div class="brand">
       <svg viewBox="0 0 168 168" aria-hidden="true"><circle cx="84" cy="84" r="84" fill="#fff"/><path d="M33 84a51 51 0 0 1 51-51M135 84a51 51 0 0 1-51 51" fill="none" stroke="#0a0a0c" stroke-width="19" stroke-linecap="round"/><circle cx="84" cy="84" r="22" fill="#0a0a0c"/><circle cx="84" cy="84" r="3" fill="#fff"/></svg>
       <span>Vinyl</span>
+      <button class="idioma" id="idioma" type="button" lang="en" data-t="otro">English</button>
     </div>
     <div class="pitch">
-      <h1><span>Música gratis en</span> <span>el celular, la PC</span> <span>y la TV.</span></h1>
+      <h1><span data-t="titulo1">Música gratis en</span> <span data-t="titulo2">el celular, la PC</span> <span data-t="titulo3">y la TV.</span></h1>
       <div class="ways">
-        <a class="way first" id="android" href="https://github.com/Eduardo2506/VinylPC-Phone/releases/download/descargar/Vinyl.apk">Descargar para Android</a>
-        <a class="way" id="windows" href="https://github.com/Eduardo2506/VinylPC-Phone/releases/download/descargar/Instalar-Vinyl.exe">Descargar para Windows</a>
+        <a class="way first" id="android" href="https://github.com/Eduardo2506/VinylPC-Phone/releases/download/descargar/Vinyl.apk" data-t="paraAndroid">Descargar para Android</a>
+        <a class="way" id="windows" href="https://github.com/Eduardo2506/VinylPC-Phone/releases/download/descargar/Instalar-Vinyl.exe" data-t="paraWindows">Descargar para Windows</a>
       </div>
-      <p class="note" id="iphone" hidden>Por ahora Vinyl no está disponible para iPhone ni iPad.</p>
+      <p class="note" id="iphone" data-t="sinIphone" hidden>Por ahora Vinyl no está disponible para iPhone ni iPad.</p>
     </div>
   </section>
-  <script>
-  function entrada(hero) {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !hero.animate) return () => {};
-  const img = hero.querySelector('.scene img'), scene = hero.querySelector('.scene'), mark = hero.querySelector('.brand svg'), word = hero.querySelector('.brand span'), lines = [...hero.querySelectorAll('h1 span')], ways = hero.querySelector('.ways');
-  const out = 'cubic-bezier(.23,1,.32,1)', move = 'cubic-bezier(.77,0,.175,1)', all = [];
-  let over = false, shade = null;
-  hero.classList.add('entrando');
-  const disc = document.createElement('div'); disc.className = 'e-disco'; disc.innerHTML = mark.outerHTML; hero.appendChild(disc);
-  const zoom = hero.getBoundingClientRect().width / hero.offsetWidth || 1;
-  const size = Math.min(200, hero.offsetWidth * .34, hero.offsetHeight * .24), cx = hero.offsetWidth / 2, cy = Math.min(hero.offsetHeight, innerHeight) / 2;
-  disc.style.width = disc.style.height = size + 'px';
-  const at = (x, y, s) => `translate(${x - size / 2}px, ${y - size / 2}px) scale(${s})`;
-  disc.style.transform = at(cx, cy, 1);
-  const play = (el, frames, delay, duration, easing) => { const a = el.animate(frames, { delay, duration, easing, fill: 'both' }); all.push(a); return a; };
-  disc.animate([{ opacity: 0, transform: at(cx, cy, .9) }, { opacity: 1, transform: at(cx, cy, 1) }], { duration: 360, easing: out });
-  const spin = disc.firstElementChild.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: 900, iterations: Infinity });
-  const end = () => {
-  if (over) return; over = true;
-  ['pointerdown', 'wheel', 'keydown', 'touchmove'].forEach((n) => removeEventListener(n, end));
-  all.forEach((a) => a.cancel()); spin.cancel(); disc.remove(); if (shade) shade.remove();
-  hero.classList.add('e-lista'); mark.style.opacity = '';
-  };
-  const cover = () => {
-  const W = img.naturalWidth, H = img.naturalHeight, tall = H > W;
-  const T = tall ? { w: 1170, h: 2532, tv: 'M52 1104L1124 1108L1122 1720L56 1696Z', phone: 'M175 1690L345 1682Q389 1680 389 1722L391 2190Q391 2233 350 2237L178 2256Q135 2260 135 2215L133 1734Q133 1692 175 1690Z', pc: 'M584 1716L1134 1746L1116 2084L552 2040Z' }
-  : { w: 2420, h: 1512.5, tv: 'M922 111L2370 95L2356 917L924 904Z', phone: 'M1394 838L1532 835Q1574 834 1574 874L1572 1290Q1572 1332 1530 1334L1392 1342Q1351 1344 1351 1302L1352 880Q1352 839 1394 838Z', pc: 'M1700 850L2390 864L2378 1268L1674 1234Z' };
-  const w = img.offsetWidth, h = img.offsetHeight, k = Math.max(w / T.w, h / T.h), p = getComputedStyle(img).objectPosition.split(' ').map((v) => parseFloat(v) / 100);
-  shade = document.createElement('div'); shade.className = 'e-sombra';
-  shade.style.cssText = `left:${img.offsetLeft + (w - T.w * k) * p[0]}px;top:${img.offsetTop + (h - T.h * k) * p[1]}px;width:${T.w * k}px;height:${T.h * k}px`;
-  shade.innerHTML = `<svg viewBox="0 0 ${T.w} ${T.h}" width="100%" height="100%" style="display:block"><mask id="e-m"><rect width="100%" height="100%" fill="#fff"/><path d="${T.tv}"/><path d="${T.phone}"/><path d="${T.pc}"/></mask><path class="tv" d="${T.tv}"/><path class="phone" d="${T.phone}" stroke="#000" stroke-width="3"/><path class="pc" d="${T.pc}" stroke="#000" stroke-width="3"/><g class="room"><rect x="-1%" y="-1%" width="102%" height="102%" mask="url(#e-m)"/></g></svg>`;
-  scene.appendChild(shade);
-  };
-  const go = () => {
-  if (over) return;
-  cover(); hero.classList.add('e-lista');
-  const box = hero.getBoundingClientRect(), m = mark.getBoundingClientRect(), x = (m.left + m.width / 2 - box.left) / zoom, y = (m.top + m.height / 2 - box.top) / zoom;
-  const turn = spin.effect.getComputedTiming().progress * 360; spin.cancel();
-  play(disc.firstElementChild, [{ transform: `rotate(${turn}deg)` }, { transform: `rotate(${turn > 180 ? 720 : 360}deg)` }], 0, 900, 'cubic-bezier(.3,.6,.3,1)');
-  play(disc, [{ transform: at(cx, cy, 1) }, { transform: at(x, y, m.width / zoom / size) }], 80, 820, move);
-  play(mark, [{ opacity: 0 }, { opacity: 0 }], 0, 900, 'linear');
-  play(word, [{ opacity: 0, transform: 'translateX(-8px)' }, { opacity: 1, transform: 'none' }], 820, 420, out);
-  play(scene, [{ transform: 'scale(1.045)' }, { transform: 'none' }], 200, 1900, out);
-  const on = [{ opacity: 1 }, { opacity: .35, offset: .25 }, { opacity: .62, offset: .42 }, { opacity: 0 }];
-  play(shade.querySelector('.tv'), on, 420, 420, 'linear');
-  play(shade.querySelector('.phone'), on, 640, 320, 'linear');
-  play(shade.querySelector('.pc'), on, 780, 320, 'linear');
-  play(shade.querySelector('.room'), [{ opacity: 1 }, { opacity: 0 }], 960, 1000, 'cubic-bezier(.4,0,.3,1)');
-  lines.forEach((l, i) => play(l, [{ opacity: 0, transform: 'translateY(26px)' }, { opacity: 1, transform: 'none' }], 900 + i * 80, 620, out));
-  play(ways, [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], 1220, 540, out);
-  all[1].finished.then(() => { if (!over) { all[2].cancel(); disc.style.visibility = 'hidden'; } }, () => {});
-  Promise.all(all.map((a) => a.finished)).then(end, () => {});
-  };
-  setTimeout(() => { if (!over) ['pointerdown', 'wheel', 'keydown', 'touchmove'].forEach((n) => addEventListener(n, end, { passive: true })); }, 120);
-  const least = new Promise((r) => setTimeout(r, 620)), most = new Promise((r) => setTimeout(r, 3000));
-  Promise.all([least, Promise.race([most, img.decode().catch(() => {})])]).then(() => { try { if (img.naturalWidth) go(); else end(); } catch (e) { end(); } });
-  return end;
-  }
-  if (performance.getEntriesByType("navigation")[0]?.type !== "back_forward") entrada(document.querySelector(".hero"));
-  </script>
 
   <section class="letra" id="letra">
-    <h2>La letra, en grande.</h2>
-    <p class="sub">Sigue cada línea mientras suena.</p>
+    <h2 data-t="letraTitulo">La letra, en grande.</h2>
+    <p class="sub" data-t="letraTexto">Sigue cada línea mientras suena.</p>
     <div class="tv">
     <div class="screen">
-    <img loading="lazy" class="wash" src="letra-fondo.webp" alt="">
-    <div class="record"><img loading="lazy" class="disc" src="disco.webp" alt=""><img loading="lazy" class="cover" src="lado-b.webp" alt="Portada de Lado B, de Los de Prueba"></div>
+    <img loading="lazy" class="wash" src="imagenes/letra-fondo.webp" alt="">
+    <div class="record"><img loading="lazy" class="disc" src="imagenes/disco.webp" alt=""><img loading="lazy" class="cover" src="imagenes/lado-b.webp" alt="Portada de Lado B, de Los de Prueba" data-t-alt="ladoBAlt"></div>
     <div class="song"><div class="bar"><i></i></div><b>Gira el disco</b>Los de Prueba</div>
-    <div class="words"><div class="stack">
+    <div class="words" lang="es"><div class="stack">
     <p class="line" aria-hidden="true"><span>Prendo</span> <span>la</span> <span>radio</span> <span>y</span> <span>se</span> <span>va</span> <span>la</span> <span>tarde</span></p>
     <p class="line" aria-hidden="true"><span>Gira</span> <span>el</span> <span>disco,</span> <span>gira</span> <span>la</span> <span>ciudad</span></p>
     <p class="line" aria-hidden="true"><span>Si</span> <span>la</span> <span>aguja</span> <span>salta</span> <span>en</span> <span>la</span> <span>misma</span> <span>parte</span></p>
@@ -451,134 +62,134 @@
     <p class="line" aria-hidden="true"><span>Si</span> <span>la</span> <span>aguja</span> <span>salta</span> <span>en</span> <span>la</span> <span>misma</span> <span>parte</span></p>
     <p class="line" aria-hidden="true"><span>es</span> <span>que</span> <span>algo</span> <span>me</span> <span>quiere</span> <span>contar</span></p>
     </div></div>
-    <button class="pause" type="button" aria-label="Pausar"><svg class="hold" width="18" height="18" viewBox="0 0 22 22" aria-hidden="true"><rect x="4" y="2" width="5" height="18" rx="2.2" fill="#fff"/><rect x="13" y="2" width="5" height="18" rx="2.2" fill="#fff"/></svg><svg class="go" width="18" height="18" viewBox="0 0 22 22" aria-hidden="true"><path d="M6 4.2v13.600L17.500 11z" fill="#fff" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/></svg></button>
+    <button class="pause" type="button" aria-label="Pausar" data-t-aria="pausar"><svg class="hold" width="18" height="18" viewBox="0 0 22 22" aria-hidden="true"><rect x="4" y="2" width="5" height="18" rx="2.2" fill="#fff"/><rect x="13" y="2" width="5" height="18" rx="2.2" fill="#fff"/></svg><svg class="go" width="18" height="18" viewBox="0 0 22 22" aria-hidden="true"><path d="M6 4.2v13.600L17.500 11z" fill="#fff" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/></svg></button>
     </div>
     </div>
   </section>
 
   <section class="ambiente" id="ambiente">
-    <div class="room" aria-hidden="true"><img loading="lazy" src="ambiente-cuarto.webp" alt=""><div class="hue"><i></i><i></i></div><div class="dusk"></div><div class="fade"></div></div>
-    <h2>Tu cuarto también suena.</h2>
-    <p class="sub">En tu PC, la luz toma los colores de la portada y se mueve con la música.</p>
+    <div class="room" aria-hidden="true"><img loading="lazy" src="imagenes/ambiente-cuarto.webp" alt=""><div class="hue"><i></i><i></i></div><div class="dusk"></div><div class="fade"></div></div>
+    <h2 data-t="ambienteTitulo">Tu cuarto también suena.</h2>
+    <p class="sub" data-t="ambienteTexto">En tu PC, la luz toma los colores de la portada y se mueve con la música.</p>
     <div class="pc">
     <div class="wall"><i></i><i></i></div><div class="shade"></div>
-    <div class="abs date" style="left:36.875cqw;top:3.438cqw;width:20.833cqw;height:1.250cqw;line-height:1.250cqw">sábado, 14 de marzo</div>
+    <div class="abs date" style="left:36.875cqw;top:3.438cqw;width:20.833cqw;height:1.250cqw;line-height:1.250cqw" data-t="fecha">sábado, 14 de marzo</div>
     <svg class="abs clock" viewBox="-155 -146 310 292" style="left:39.219cqw;top:4.479cqw;width:16.146cqw;height:15.208cqw" aria-hidden="true"><path d="M-20-67.500V-109.500A20 20 0 0 1 20-109.500V-52L-20 125.500V129.500H20" transform="translate(-111 0)"/><path d="M-14-103.500 5-129.500V129.500" transform="translate(-46 0)"/><path d="M-20-67.500V-109.500A20 20 0 0 1 20-109.500V-20A20 20 0 0 1 0 0H-7M0 0A20 20 0 0 1 20 20V109.500A20 20 0 0 1-20 109.500V67.500" transform="translate(46 0)"/><path d="M-20-109.500A20 20 0 0 1 20-109.500V109.500A20 20 0 0 1-20 109.500Z" transform="translate(111 0)"/><path d="M0-57h.01M0 57h.01"/></svg>
-    <div class="lean" aria-hidden="true"><div class="abs" style="left:0.052cqw;top:16.094cqw;width:3.333cqw;height:3.438cqw;border-radius:0.573cqw;overflow:hidden"><img loading="lazy" class="abs" src="ambiente-portada-0.webp" alt="" style="left:0.000cqw;top:0.000cqw;width:1.693cqw;height:1.745cqw"><img loading="lazy" class="abs" src="ambiente-portada-1.webp" alt="" style="left:1.667cqw;top:0.000cqw;width:1.693cqw;height:1.745cqw"><img loading="lazy" class="abs" src="ambiente-portada-2.webp" alt="" style="left:0.000cqw;top:1.719cqw;width:1.693cqw;height:1.745cqw"><img loading="lazy" class="abs" src="ambiente-portada-3.webp" alt="" style="left:1.667cqw;top:1.719cqw;width:1.693cqw;height:1.745cqw"></div><b style="left:4.167cqw;top:16.458cqw;font-size:1.068cqw;line-height:1.354cqw">Sigue sonando</b><small style="left:4.167cqw;top:17.865cqw;font-size:0.833cqw;line-height:1.146cqw;opacity:.74">A continuación en Vinyl</small><div class="abs" style="left:17.812cqw;top:16.875cqw;width:2.083cqw;height:2.083cqw;border-radius:50%;background:rgb(255 255 255 / .14)"><svg class="ic" viewBox="0 0 24 24" style="left:0.599cqw;top:0.599cqw;width:0.885cqw;height:0.885cqw;opacity:0.95"><path d="M19.500 12a7.500 7.500 0 1 1-2.200-5.300M19.500 4.500v4h-4"/></svg></div>
-    <div class="item"><div class="slab" style="left:0.469cqw;top:-2.292cqw;width:23.125cqw;height:4.583cqw;border-radius:0.781cqw"></div><img loading="lazy" src="ambiente-portada-0.webp" alt="" style="left:0.781cqw;top:-1.354cqw;width:2.708cqw;height:2.708cqw;border-radius:0.417cqw"><b style="left:4.375cqw;top:-1.354cqw;font-size:1.016cqw;line-height:1.354cqw">Gira el disco</b><small style="left:4.375cqw;top:0.052cqw;font-size:0.885cqw;line-height:1.250cqw;opacity:.7">Los de Prueba</small><div class="eq" style="left:21.146cqw;top:0.208cqw;width:1.302cqw;height:0.938cqw;gap:0.156cqw"><i></i><i></i><i></i><i></i></div></div>
-    <div class="item"><div class="slab" style="left:0.469cqw;top:-2.292cqw;width:23.125cqw;height:4.583cqw;border-radius:0.781cqw"></div><img loading="lazy" src="ambiente-portada-1.webp" alt="" style="left:0.781cqw;top:-1.354cqw;width:2.708cqw;height:2.708cqw;border-radius:0.417cqw"><b style="left:4.375cqw;top:-1.354cqw;font-size:1.016cqw;line-height:1.354cqw">Siesta</b><small style="left:4.375cqw;top:0.052cqw;font-size:0.885cqw;line-height:1.250cqw;opacity:.7">Patio Verde</small><div class="eq" style="left:21.146cqw;top:0.208cqw;width:1.302cqw;height:0.938cqw;gap:0.156cqw"><i></i><i></i><i></i><i></i></div></div>
-    <div class="item"><div class="slab" style="left:0.469cqw;top:-2.292cqw;width:23.125cqw;height:4.583cqw;border-radius:0.781cqw"></div><img loading="lazy" src="ambiente-portada-2.webp" alt="" style="left:0.781cqw;top:-1.354cqw;width:2.708cqw;height:2.708cqw;border-radius:0.417cqw"><b style="left:4.375cqw;top:-1.354cqw;font-size:1.016cqw;line-height:1.354cqw">Café con lluvia</b><small style="left:4.375cqw;top:0.052cqw;font-size:0.885cqw;line-height:1.250cqw;opacity:.7">Dos Paraguas</small><div class="eq" style="left:21.146cqw;top:0.208cqw;width:1.302cqw;height:0.938cqw;gap:0.156cqw"><i></i><i></i><i></i><i></i></div></div>
-    <div class="item"><div class="slab" style="left:0.469cqw;top:-2.292cqw;width:23.125cqw;height:4.583cqw;border-radius:0.781cqw"></div><img loading="lazy" src="ambiente-portada-3.webp" alt="" style="left:0.781cqw;top:-1.354cqw;width:2.708cqw;height:2.708cqw;border-radius:0.417cqw"><b style="left:4.375cqw;top:-1.354cqw;font-size:1.016cqw;line-height:1.354cqw">Lunes en Marte</b><small style="left:4.375cqw;top:0.052cqw;font-size:0.885cqw;line-height:1.250cqw;opacity:.7">Cometa Once</small><div class="eq" style="left:21.146cqw;top:0.208cqw;width:1.302cqw;height:0.938cqw;gap:0.156cqw"><i></i><i></i><i></i><i></i></div></div>
-    <div class="item"><div class="slab" style="left:0.469cqw;top:-2.292cqw;width:23.125cqw;height:4.583cqw;border-radius:0.781cqw"></div><img loading="lazy" src="ambiente-portada-4.webp" alt="" style="left:0.781cqw;top:-1.354cqw;width:2.708cqw;height:2.708cqw;border-radius:0.417cqw"><b style="left:4.375cqw;top:-1.354cqw;font-size:1.016cqw;line-height:1.354cqw">Azotea</b><small style="left:4.375cqw;top:0.052cqw;font-size:0.885cqw;line-height:1.250cqw;opacity:.7">Nina Solar</small><div class="eq" style="left:21.146cqw;top:0.208cqw;width:1.302cqw;height:0.938cqw;gap:0.156cqw"><i></i><i></i><i></i><i></i></div></div>
-    <div class="item"><div class="slab" style="left:0.469cqw;top:-2.292cqw;width:23.125cqw;height:4.583cqw;border-radius:0.781cqw"></div><img loading="lazy" src="ambiente-portada-5.webp" alt="" style="left:0.781cqw;top:-1.354cqw;width:2.708cqw;height:2.708cqw;border-radius:0.417cqw"><b style="left:4.375cqw;top:-1.354cqw;font-size:1.016cqw;line-height:1.354cqw">Faro</b><small style="left:4.375cqw;top:0.052cqw;font-size:0.885cqw;line-height:1.250cqw;opacity:.7">Puerto Nueve</small><div class="eq" style="left:21.146cqw;top:0.208cqw;width:1.302cqw;height:0.938cqw;gap:0.156cqw"><i></i><i></i><i></i><i></i></div></div>
-    <div class="item"><div class="slab" style="left:0.469cqw;top:-2.292cqw;width:23.125cqw;height:4.583cqw;border-radius:0.781cqw"></div><img loading="lazy" src="ambiente-portada-6.webp" alt="" style="left:0.781cqw;top:-1.354cqw;width:2.708cqw;height:2.708cqw;border-radius:0.417cqw"><b style="left:4.375cqw;top:-1.354cqw;font-size:1.016cqw;line-height:1.354cqw">Kilómetro 9</b><small style="left:4.375cqw;top:0.052cqw;font-size:0.885cqw;line-height:1.250cqw;opacity:.7">La Curva</small><div class="eq" style="left:21.146cqw;top:0.208cqw;width:1.302cqw;height:0.938cqw;gap:0.156cqw"><i></i><i></i><i></i><i></i></div></div>
-    <div class="item"><div class="slab" style="left:0.469cqw;top:-2.292cqw;width:23.125cqw;height:4.583cqw;border-radius:0.781cqw"></div><img loading="lazy" src="ambiente-portada-0.webp" alt="" style="left:0.781cqw;top:-1.354cqw;width:2.708cqw;height:2.708cqw;border-radius:0.417cqw"><b style="left:4.375cqw;top:-1.354cqw;font-size:1.016cqw;line-height:1.354cqw">Gira el disco</b><small style="left:4.375cqw;top:0.052cqw;font-size:0.885cqw;line-height:1.250cqw;opacity:.7">Los de Prueba</small><div class="eq" style="left:21.146cqw;top:0.208cqw;width:1.302cqw;height:0.938cqw;gap:0.156cqw"><i></i><i></i><i></i><i></i></div></div>
-    <div class="item"><div class="slab" style="left:0.469cqw;top:-2.292cqw;width:23.125cqw;height:4.583cqw;border-radius:0.781cqw"></div><img loading="lazy" src="ambiente-portada-1.webp" alt="" style="left:0.781cqw;top:-1.354cqw;width:2.708cqw;height:2.708cqw;border-radius:0.417cqw"><b style="left:4.375cqw;top:-1.354cqw;font-size:1.016cqw;line-height:1.354cqw">Siesta</b><small style="left:4.375cqw;top:0.052cqw;font-size:0.885cqw;line-height:1.250cqw;opacity:.7">Patio Verde</small><div class="eq" style="left:21.146cqw;top:0.208cqw;width:1.302cqw;height:0.938cqw;gap:0.156cqw"><i></i><i></i><i></i><i></i></div></div>
-    <div class="item"><div class="slab" style="left:0.469cqw;top:-2.292cqw;width:23.125cqw;height:4.583cqw;border-radius:0.781cqw"></div><img loading="lazy" src="ambiente-portada-2.webp" alt="" style="left:0.781cqw;top:-1.354cqw;width:2.708cqw;height:2.708cqw;border-radius:0.417cqw"><b style="left:4.375cqw;top:-1.354cqw;font-size:1.016cqw;line-height:1.354cqw">Café con lluvia</b><small style="left:4.375cqw;top:0.052cqw;font-size:0.885cqw;line-height:1.250cqw;opacity:.7">Dos Paraguas</small><div class="eq" style="left:21.146cqw;top:0.208cqw;width:1.302cqw;height:0.938cqw;gap:0.156cqw"><i></i><i></i><i></i><i></i></div></div>
-    <div class="item"><div class="slab" style="left:0.469cqw;top:-2.292cqw;width:23.125cqw;height:4.583cqw;border-radius:0.781cqw"></div><img loading="lazy" src="ambiente-portada-3.webp" alt="" style="left:0.781cqw;top:-1.354cqw;width:2.708cqw;height:2.708cqw;border-radius:0.417cqw"><b style="left:4.375cqw;top:-1.354cqw;font-size:1.016cqw;line-height:1.354cqw">Lunes en Marte</b><small style="left:4.375cqw;top:0.052cqw;font-size:0.885cqw;line-height:1.250cqw;opacity:.7">Cometa Once</small><div class="eq" style="left:21.146cqw;top:0.208cqw;width:1.302cqw;height:0.938cqw;gap:0.156cqw"><i></i><i></i><i></i><i></i></div></div>
-    <div class="item"><div class="slab" style="left:0.469cqw;top:-2.292cqw;width:23.125cqw;height:4.583cqw;border-radius:0.781cqw"></div><img loading="lazy" src="ambiente-portada-4.webp" alt="" style="left:0.781cqw;top:-1.354cqw;width:2.708cqw;height:2.708cqw;border-radius:0.417cqw"><b style="left:4.375cqw;top:-1.354cqw;font-size:1.016cqw;line-height:1.354cqw">Azotea</b><small style="left:4.375cqw;top:0.052cqw;font-size:0.885cqw;line-height:1.250cqw;opacity:.7">Nina Solar</small><div class="eq" style="left:21.146cqw;top:0.208cqw;width:1.302cqw;height:0.938cqw;gap:0.156cqw"><i></i><i></i><i></i><i></i></div></div>
-    <div class="item"><div class="slab" style="left:0.469cqw;top:-2.292cqw;width:23.125cqw;height:4.583cqw;border-radius:0.781cqw"></div><img loading="lazy" src="ambiente-portada-5.webp" alt="" style="left:0.781cqw;top:-1.354cqw;width:2.708cqw;height:2.708cqw;border-radius:0.417cqw"><b style="left:4.375cqw;top:-1.354cqw;font-size:1.016cqw;line-height:1.354cqw">Faro</b><small style="left:4.375cqw;top:0.052cqw;font-size:0.885cqw;line-height:1.250cqw;opacity:.7">Puerto Nueve</small><div class="eq" style="left:21.146cqw;top:0.208cqw;width:1.302cqw;height:0.938cqw;gap:0.156cqw"><i></i><i></i><i></i><i></i></div></div>
-    <div class="item"><div class="slab" style="left:0.469cqw;top:-2.292cqw;width:23.125cqw;height:4.583cqw;border-radius:0.781cqw"></div><img loading="lazy" src="ambiente-portada-6.webp" alt="" style="left:0.781cqw;top:-1.354cqw;width:2.708cqw;height:2.708cqw;border-radius:0.417cqw"><b style="left:4.375cqw;top:-1.354cqw;font-size:1.016cqw;line-height:1.354cqw">Kilómetro 9</b><small style="left:4.375cqw;top:0.052cqw;font-size:0.885cqw;line-height:1.250cqw;opacity:.7">La Curva</small><div class="eq" style="left:21.146cqw;top:0.208cqw;width:1.302cqw;height:0.938cqw;gap:0.156cqw"><i></i><i></i><i></i><i></i></div></div>
+    <div class="lean" aria-hidden="true"><div class="abs" style="left:0.052cqw;top:16.094cqw;width:3.333cqw;height:3.438cqw;border-radius:0.573cqw;overflow:hidden"><img loading="lazy" class="abs" src="imagenes/ambiente-portada-0.webp" alt="" style="left:0.000cqw;top:0.000cqw;width:1.693cqw;height:1.745cqw"><img loading="lazy" class="abs" src="imagenes/ambiente-portada-1.webp" alt="" style="left:1.667cqw;top:0.000cqw;width:1.693cqw;height:1.745cqw"><img loading="lazy" class="abs" src="imagenes/ambiente-portada-2.webp" alt="" style="left:0.000cqw;top:1.719cqw;width:1.693cqw;height:1.745cqw"><img loading="lazy" class="abs" src="imagenes/ambiente-portada-3.webp" alt="" style="left:1.667cqw;top:1.719cqw;width:1.693cqw;height:1.745cqw"></div><b style="left:4.167cqw;top:16.458cqw;font-size:1.068cqw;line-height:1.354cqw" data-t="sigueSonando">Sigue sonando</b><small style="left:4.167cqw;top:17.865cqw;font-size:0.833cqw;line-height:1.146cqw;opacity:.74" data-t="aContinuacion">A continuación en Vinyl</small><div class="abs" style="left:17.812cqw;top:16.875cqw;width:2.083cqw;height:2.083cqw;border-radius:50%;background:rgb(255 255 255 / .14)"><svg class="ic" viewBox="0 0 24 24" style="left:0.599cqw;top:0.599cqw;width:0.885cqw;height:0.885cqw;opacity:0.95"><path d="M19.500 12a7.500 7.500 0 1 1-2.200-5.300M19.500 4.500v4h-4"/></svg></div>
+    <div class="item"><div class="slab" style="left:0.469cqw;top:-2.292cqw;width:23.125cqw;height:4.583cqw;border-radius:0.781cqw"></div><img loading="lazy" src="imagenes/ambiente-portada-0.webp" alt="" style="left:0.781cqw;top:-1.354cqw;width:2.708cqw;height:2.708cqw;border-radius:0.417cqw"><b style="left:4.375cqw;top:-1.354cqw;font-size:1.016cqw;line-height:1.354cqw">Gira el disco</b><small style="left:4.375cqw;top:0.052cqw;font-size:0.885cqw;line-height:1.250cqw;opacity:.7">Los de Prueba</small><div class="eq" style="left:21.146cqw;top:0.208cqw;width:1.302cqw;height:0.938cqw;gap:0.156cqw"><i></i><i></i><i></i><i></i></div></div>
+    <div class="item"><div class="slab" style="left:0.469cqw;top:-2.292cqw;width:23.125cqw;height:4.583cqw;border-radius:0.781cqw"></div><img loading="lazy" src="imagenes/ambiente-portada-1.webp" alt="" style="left:0.781cqw;top:-1.354cqw;width:2.708cqw;height:2.708cqw;border-radius:0.417cqw"><b style="left:4.375cqw;top:-1.354cqw;font-size:1.016cqw;line-height:1.354cqw">Siesta</b><small style="left:4.375cqw;top:0.052cqw;font-size:0.885cqw;line-height:1.250cqw;opacity:.7">Patio Verde</small><div class="eq" style="left:21.146cqw;top:0.208cqw;width:1.302cqw;height:0.938cqw;gap:0.156cqw"><i></i><i></i><i></i><i></i></div></div>
+    <div class="item"><div class="slab" style="left:0.469cqw;top:-2.292cqw;width:23.125cqw;height:4.583cqw;border-radius:0.781cqw"></div><img loading="lazy" src="imagenes/ambiente-portada-2.webp" alt="" style="left:0.781cqw;top:-1.354cqw;width:2.708cqw;height:2.708cqw;border-radius:0.417cqw"><b style="left:4.375cqw;top:-1.354cqw;font-size:1.016cqw;line-height:1.354cqw">Café con lluvia</b><small style="left:4.375cqw;top:0.052cqw;font-size:0.885cqw;line-height:1.250cqw;opacity:.7">Dos Paraguas</small><div class="eq" style="left:21.146cqw;top:0.208cqw;width:1.302cqw;height:0.938cqw;gap:0.156cqw"><i></i><i></i><i></i><i></i></div></div>
+    <div class="item"><div class="slab" style="left:0.469cqw;top:-2.292cqw;width:23.125cqw;height:4.583cqw;border-radius:0.781cqw"></div><img loading="lazy" src="imagenes/ambiente-portada-3.webp" alt="" style="left:0.781cqw;top:-1.354cqw;width:2.708cqw;height:2.708cqw;border-radius:0.417cqw"><b style="left:4.375cqw;top:-1.354cqw;font-size:1.016cqw;line-height:1.354cqw">Lunes en Marte</b><small style="left:4.375cqw;top:0.052cqw;font-size:0.885cqw;line-height:1.250cqw;opacity:.7">Cometa Once</small><div class="eq" style="left:21.146cqw;top:0.208cqw;width:1.302cqw;height:0.938cqw;gap:0.156cqw"><i></i><i></i><i></i><i></i></div></div>
+    <div class="item"><div class="slab" style="left:0.469cqw;top:-2.292cqw;width:23.125cqw;height:4.583cqw;border-radius:0.781cqw"></div><img loading="lazy" src="imagenes/ambiente-portada-4.webp" alt="" style="left:0.781cqw;top:-1.354cqw;width:2.708cqw;height:2.708cqw;border-radius:0.417cqw"><b style="left:4.375cqw;top:-1.354cqw;font-size:1.016cqw;line-height:1.354cqw">Azotea</b><small style="left:4.375cqw;top:0.052cqw;font-size:0.885cqw;line-height:1.250cqw;opacity:.7">Nina Solar</small><div class="eq" style="left:21.146cqw;top:0.208cqw;width:1.302cqw;height:0.938cqw;gap:0.156cqw"><i></i><i></i><i></i><i></i></div></div>
+    <div class="item"><div class="slab" style="left:0.469cqw;top:-2.292cqw;width:23.125cqw;height:4.583cqw;border-radius:0.781cqw"></div><img loading="lazy" src="imagenes/ambiente-portada-5.webp" alt="" style="left:0.781cqw;top:-1.354cqw;width:2.708cqw;height:2.708cqw;border-radius:0.417cqw"><b style="left:4.375cqw;top:-1.354cqw;font-size:1.016cqw;line-height:1.354cqw">Faro</b><small style="left:4.375cqw;top:0.052cqw;font-size:0.885cqw;line-height:1.250cqw;opacity:.7">Puerto Nueve</small><div class="eq" style="left:21.146cqw;top:0.208cqw;width:1.302cqw;height:0.938cqw;gap:0.156cqw"><i></i><i></i><i></i><i></i></div></div>
+    <div class="item"><div class="slab" style="left:0.469cqw;top:-2.292cqw;width:23.125cqw;height:4.583cqw;border-radius:0.781cqw"></div><img loading="lazy" src="imagenes/ambiente-portada-6.webp" alt="" style="left:0.781cqw;top:-1.354cqw;width:2.708cqw;height:2.708cqw;border-radius:0.417cqw"><b style="left:4.375cqw;top:-1.354cqw;font-size:1.016cqw;line-height:1.354cqw">Kilómetro 9</b><small style="left:4.375cqw;top:0.052cqw;font-size:0.885cqw;line-height:1.250cqw;opacity:.7">La Curva</small><div class="eq" style="left:21.146cqw;top:0.208cqw;width:1.302cqw;height:0.938cqw;gap:0.156cqw"><i></i><i></i><i></i><i></i></div></div>
+    <div class="item"><div class="slab" style="left:0.469cqw;top:-2.292cqw;width:23.125cqw;height:4.583cqw;border-radius:0.781cqw"></div><img loading="lazy" src="imagenes/ambiente-portada-0.webp" alt="" style="left:0.781cqw;top:-1.354cqw;width:2.708cqw;height:2.708cqw;border-radius:0.417cqw"><b style="left:4.375cqw;top:-1.354cqw;font-size:1.016cqw;line-height:1.354cqw">Gira el disco</b><small style="left:4.375cqw;top:0.052cqw;font-size:0.885cqw;line-height:1.250cqw;opacity:.7">Los de Prueba</small><div class="eq" style="left:21.146cqw;top:0.208cqw;width:1.302cqw;height:0.938cqw;gap:0.156cqw"><i></i><i></i><i></i><i></i></div></div>
+    <div class="item"><div class="slab" style="left:0.469cqw;top:-2.292cqw;width:23.125cqw;height:4.583cqw;border-radius:0.781cqw"></div><img loading="lazy" src="imagenes/ambiente-portada-1.webp" alt="" style="left:0.781cqw;top:-1.354cqw;width:2.708cqw;height:2.708cqw;border-radius:0.417cqw"><b style="left:4.375cqw;top:-1.354cqw;font-size:1.016cqw;line-height:1.354cqw">Siesta</b><small style="left:4.375cqw;top:0.052cqw;font-size:0.885cqw;line-height:1.250cqw;opacity:.7">Patio Verde</small><div class="eq" style="left:21.146cqw;top:0.208cqw;width:1.302cqw;height:0.938cqw;gap:0.156cqw"><i></i><i></i><i></i><i></i></div></div>
+    <div class="item"><div class="slab" style="left:0.469cqw;top:-2.292cqw;width:23.125cqw;height:4.583cqw;border-radius:0.781cqw"></div><img loading="lazy" src="imagenes/ambiente-portada-2.webp" alt="" style="left:0.781cqw;top:-1.354cqw;width:2.708cqw;height:2.708cqw;border-radius:0.417cqw"><b style="left:4.375cqw;top:-1.354cqw;font-size:1.016cqw;line-height:1.354cqw">Café con lluvia</b><small style="left:4.375cqw;top:0.052cqw;font-size:0.885cqw;line-height:1.250cqw;opacity:.7">Dos Paraguas</small><div class="eq" style="left:21.146cqw;top:0.208cqw;width:1.302cqw;height:0.938cqw;gap:0.156cqw"><i></i><i></i><i></i><i></i></div></div>
+    <div class="item"><div class="slab" style="left:0.469cqw;top:-2.292cqw;width:23.125cqw;height:4.583cqw;border-radius:0.781cqw"></div><img loading="lazy" src="imagenes/ambiente-portada-3.webp" alt="" style="left:0.781cqw;top:-1.354cqw;width:2.708cqw;height:2.708cqw;border-radius:0.417cqw"><b style="left:4.375cqw;top:-1.354cqw;font-size:1.016cqw;line-height:1.354cqw">Lunes en Marte</b><small style="left:4.375cqw;top:0.052cqw;font-size:0.885cqw;line-height:1.250cqw;opacity:.7">Cometa Once</small><div class="eq" style="left:21.146cqw;top:0.208cqw;width:1.302cqw;height:0.938cqw;gap:0.156cqw"><i></i><i></i><i></i><i></i></div></div>
+    <div class="item"><div class="slab" style="left:0.469cqw;top:-2.292cqw;width:23.125cqw;height:4.583cqw;border-radius:0.781cqw"></div><img loading="lazy" src="imagenes/ambiente-portada-4.webp" alt="" style="left:0.781cqw;top:-1.354cqw;width:2.708cqw;height:2.708cqw;border-radius:0.417cqw"><b style="left:4.375cqw;top:-1.354cqw;font-size:1.016cqw;line-height:1.354cqw">Azotea</b><small style="left:4.375cqw;top:0.052cqw;font-size:0.885cqw;line-height:1.250cqw;opacity:.7">Nina Solar</small><div class="eq" style="left:21.146cqw;top:0.208cqw;width:1.302cqw;height:0.938cqw;gap:0.156cqw"><i></i><i></i><i></i><i></i></div></div>
+    <div class="item"><div class="slab" style="left:0.469cqw;top:-2.292cqw;width:23.125cqw;height:4.583cqw;border-radius:0.781cqw"></div><img loading="lazy" src="imagenes/ambiente-portada-5.webp" alt="" style="left:0.781cqw;top:-1.354cqw;width:2.708cqw;height:2.708cqw;border-radius:0.417cqw"><b style="left:4.375cqw;top:-1.354cqw;font-size:1.016cqw;line-height:1.354cqw">Faro</b><small style="left:4.375cqw;top:0.052cqw;font-size:0.885cqw;line-height:1.250cqw;opacity:.7">Puerto Nueve</small><div class="eq" style="left:21.146cqw;top:0.208cqw;width:1.302cqw;height:0.938cqw;gap:0.156cqw"><i></i><i></i><i></i><i></i></div></div>
+    <div class="item"><div class="slab" style="left:0.469cqw;top:-2.292cqw;width:23.125cqw;height:4.583cqw;border-radius:0.781cqw"></div><img loading="lazy" src="imagenes/ambiente-portada-6.webp" alt="" style="left:0.781cqw;top:-1.354cqw;width:2.708cqw;height:2.708cqw;border-radius:0.417cqw"><b style="left:4.375cqw;top:-1.354cqw;font-size:1.016cqw;line-height:1.354cqw">Kilómetro 9</b><small style="left:4.375cqw;top:0.052cqw;font-size:0.885cqw;line-height:1.250cqw;opacity:.7">La Curva</small><div class="eq" style="left:21.146cqw;top:0.208cqw;width:1.302cqw;height:0.938cqw;gap:0.156cqw"><i></i><i></i><i></i><i></i></div></div>
     </div>
     <div class="flow">
-    <button class="card" type="button" aria-label="Poner Gira el disco, de Los de Prueba" style="--c:#b2a8e0;left:41.120cqw;top:21.562cqw;width:13.073cqw;height:16.354cqw;border-radius:0.990cqw"><img loading="lazy" src="ambiente-portada-0.webp" alt="" style="left:0.521cqw;top:0.521cqw;width:12.031cqw;height:12.031cqw;border-radius:0.677cqw"><b style="top:13.125cqw;font-size:0.859cqw;line-height:1.250cqw">Gira el disco</b><span style="top:14.375cqw;font-size:0.755cqw;line-height:1.146cqw;opacity:.7">Los de Prueba</span></button>
-    <button class="card" type="button" aria-label="Poner Siesta, de Patio Verde" style="--c:#39e09b;left:41.120cqw;top:21.562cqw;width:13.073cqw;height:16.354cqw;border-radius:0.990cqw"><img loading="lazy" src="ambiente-portada-1.webp" alt="" style="left:0.521cqw;top:0.521cqw;width:12.031cqw;height:12.031cqw;border-radius:0.677cqw"><b style="top:13.125cqw;font-size:0.859cqw;line-height:1.250cqw">Siesta</b><span style="top:14.375cqw;font-size:0.755cqw;line-height:1.146cqw;opacity:.7">Patio Verde</span></button>
-    <button class="card" type="button" aria-label="Poner Café con lluvia, de Dos Paraguas" style="--c:#53e0df;left:41.120cqw;top:21.562cqw;width:13.073cqw;height:16.354cqw;border-radius:0.990cqw"><img loading="lazy" src="ambiente-portada-2.webp" alt="" style="left:0.521cqw;top:0.521cqw;width:12.031cqw;height:12.031cqw;border-radius:0.677cqw"><b style="top:13.125cqw;font-size:0.859cqw;line-height:1.250cqw">Café con lluvia</b><span style="top:14.375cqw;font-size:0.755cqw;line-height:1.146cqw;opacity:.7">Dos Paraguas</span></button>
-    <button class="card" type="button" aria-label="Poner Lunes en Marte, de Cometa Once" style="--c:#e07861;left:41.120cqw;top:21.562cqw;width:13.073cqw;height:16.354cqw;border-radius:0.990cqw"><img loading="lazy" src="ambiente-portada-3.webp" alt="" style="left:0.521cqw;top:0.521cqw;width:12.031cqw;height:12.031cqw;border-radius:0.677cqw"><b style="top:13.125cqw;font-size:0.859cqw;line-height:1.250cqw">Lunes en Marte</b><span style="top:14.375cqw;font-size:0.755cqw;line-height:1.146cqw;opacity:.7">Cometa Once</span></button>
-    <button class="card" type="button" aria-label="Poner Azotea, de Nina Solar" style="--c:#6aa1e0;left:41.120cqw;top:21.562cqw;width:13.073cqw;height:16.354cqw;border-radius:0.990cqw"><img loading="lazy" src="ambiente-portada-4.webp" alt="" style="left:0.521cqw;top:0.521cqw;width:12.031cqw;height:12.031cqw;border-radius:0.677cqw"><b style="top:13.125cqw;font-size:0.859cqw;line-height:1.250cqw">Azotea</b><span style="top:14.375cqw;font-size:0.755cqw;line-height:1.146cqw;opacity:.7">Nina Solar</span></button>
-    <button class="card" type="button" aria-label="Poner Faro, de Puerto Nueve" style="--c:#9dc5e0;left:41.120cqw;top:21.562cqw;width:13.073cqw;height:16.354cqw;border-radius:0.990cqw"><img loading="lazy" src="ambiente-portada-5.webp" alt="" style="left:0.521cqw;top:0.521cqw;width:12.031cqw;height:12.031cqw;border-radius:0.677cqw"><b style="top:13.125cqw;font-size:0.859cqw;line-height:1.250cqw">Faro</b><span style="top:14.375cqw;font-size:0.755cqw;line-height:1.146cqw;opacity:.7">Puerto Nueve</span></button>
-    <button class="card" type="button" aria-label="Poner Kilómetro 9, de La Curva" style="--c:#e0221b;left:41.120cqw;top:21.562cqw;width:13.073cqw;height:16.354cqw;border-radius:0.990cqw"><img loading="lazy" src="ambiente-portada-6.webp" alt="" style="left:0.521cqw;top:0.521cqw;width:12.031cqw;height:12.031cqw;border-radius:0.677cqw"><b style="top:13.125cqw;font-size:0.859cqw;line-height:1.250cqw">Kilómetro 9</b><span style="top:14.375cqw;font-size:0.755cqw;line-height:1.146cqw;opacity:.7">La Curva</span></button>
+    <button class="card" type="button" aria-label="Poner Gira el disco, de Los de Prueba" style="--c:#b2a8e0;left:41.120cqw;top:21.562cqw;width:13.073cqw;height:16.354cqw;border-radius:0.990cqw"><img loading="lazy" src="imagenes/ambiente-portada-0.webp" alt="" style="left:0.521cqw;top:0.521cqw;width:12.031cqw;height:12.031cqw;border-radius:0.677cqw"><b style="top:13.125cqw;font-size:0.859cqw;line-height:1.250cqw">Gira el disco</b><span style="top:14.375cqw;font-size:0.755cqw;line-height:1.146cqw;opacity:.7">Los de Prueba</span></button>
+    <button class="card" type="button" aria-label="Poner Siesta, de Patio Verde" style="--c:#39e09b;left:41.120cqw;top:21.562cqw;width:13.073cqw;height:16.354cqw;border-radius:0.990cqw"><img loading="lazy" src="imagenes/ambiente-portada-1.webp" alt="" style="left:0.521cqw;top:0.521cqw;width:12.031cqw;height:12.031cqw;border-radius:0.677cqw"><b style="top:13.125cqw;font-size:0.859cqw;line-height:1.250cqw">Siesta</b><span style="top:14.375cqw;font-size:0.755cqw;line-height:1.146cqw;opacity:.7">Patio Verde</span></button>
+    <button class="card" type="button" aria-label="Poner Café con lluvia, de Dos Paraguas" style="--c:#53e0df;left:41.120cqw;top:21.562cqw;width:13.073cqw;height:16.354cqw;border-radius:0.990cqw"><img loading="lazy" src="imagenes/ambiente-portada-2.webp" alt="" style="left:0.521cqw;top:0.521cqw;width:12.031cqw;height:12.031cqw;border-radius:0.677cqw"><b style="top:13.125cqw;font-size:0.859cqw;line-height:1.250cqw">Café con lluvia</b><span style="top:14.375cqw;font-size:0.755cqw;line-height:1.146cqw;opacity:.7">Dos Paraguas</span></button>
+    <button class="card" type="button" aria-label="Poner Lunes en Marte, de Cometa Once" style="--c:#e07861;left:41.120cqw;top:21.562cqw;width:13.073cqw;height:16.354cqw;border-radius:0.990cqw"><img loading="lazy" src="imagenes/ambiente-portada-3.webp" alt="" style="left:0.521cqw;top:0.521cqw;width:12.031cqw;height:12.031cqw;border-radius:0.677cqw"><b style="top:13.125cqw;font-size:0.859cqw;line-height:1.250cqw">Lunes en Marte</b><span style="top:14.375cqw;font-size:0.755cqw;line-height:1.146cqw;opacity:.7">Cometa Once</span></button>
+    <button class="card" type="button" aria-label="Poner Azotea, de Nina Solar" style="--c:#6aa1e0;left:41.120cqw;top:21.562cqw;width:13.073cqw;height:16.354cqw;border-radius:0.990cqw"><img loading="lazy" src="imagenes/ambiente-portada-4.webp" alt="" style="left:0.521cqw;top:0.521cqw;width:12.031cqw;height:12.031cqw;border-radius:0.677cqw"><b style="top:13.125cqw;font-size:0.859cqw;line-height:1.250cqw">Azotea</b><span style="top:14.375cqw;font-size:0.755cqw;line-height:1.146cqw;opacity:.7">Nina Solar</span></button>
+    <button class="card" type="button" aria-label="Poner Faro, de Puerto Nueve" style="--c:#9dc5e0;left:41.120cqw;top:21.562cqw;width:13.073cqw;height:16.354cqw;border-radius:0.990cqw"><img loading="lazy" src="imagenes/ambiente-portada-5.webp" alt="" style="left:0.521cqw;top:0.521cqw;width:12.031cqw;height:12.031cqw;border-radius:0.677cqw"><b style="top:13.125cqw;font-size:0.859cqw;line-height:1.250cqw">Faro</b><span style="top:14.375cqw;font-size:0.755cqw;line-height:1.146cqw;opacity:.7">Puerto Nueve</span></button>
+    <button class="card" type="button" aria-label="Poner Kilómetro 9, de La Curva" style="--c:#e0221b;left:41.120cqw;top:21.562cqw;width:13.073cqw;height:16.354cqw;border-radius:0.990cqw"><img loading="lazy" src="imagenes/ambiente-portada-6.webp" alt="" style="left:0.521cqw;top:0.521cqw;width:12.031cqw;height:12.031cqw;border-radius:0.677cqw"><b style="top:13.125cqw;font-size:0.859cqw;line-height:1.250cqw">Kilómetro 9</b><span style="top:14.375cqw;font-size:0.755cqw;line-height:1.146cqw;opacity:.7">La Curva</span></button>
     </div>
     <div class="dock" aria-hidden="true" style="left:28.021cqw;top:42.656cqw;width:39.271cqw;height:3.594cqw;border-radius:1.823cqw"><svg class="ic" viewBox="0 0 24 24" style="left:1.146cqw;top:1.354cqw;width:0.938cqw;height:0.938cqw;opacity:0.6"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg><svg class="ic" viewBox="0 0 24 24" style="left:3.255cqw;top:1.120cqw;width:1.406cqw;height:1.406cqw;opacity:0.95"><path fill="currentColor" stroke="none" d="M22 6.500v11L12.500 12zM12 6.500v11L2.500 12z"/></svg><svg class="ic" viewBox="0 0 24 24" style="left:5.833cqw;top:1.146cqw;width:1.354cqw;height:1.354cqw"><path class="hold" d="M6 3.500h3.500v17H6zM14.500 3.500H18v17h-3.500z" fill="currentColor" stroke="none"/><path class="go" d="M6 4v16l13-8z" fill="currentColor"/></svg><svg class="ic" viewBox="0 0 24 24" style="left:8.359cqw;top:1.120cqw;width:1.406cqw;height:1.406cqw;opacity:0.95"><path fill="currentColor" stroke="none" d="M2 6.500v11L11.500 12zM12 6.500v11l9.500-5.500z"/></svg><svg class="ic" viewBox="0 0 24 24" style="left:10.651cqw;top:1.380cqw;width:0.885cqw;height:0.885cqw;opacity:0.6"><path d="m17 1 4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3"/></svg>
-    <div class="now" style="left:12.552cqw;top:0.521cqw;width:14.062cqw;height:2.292cqw"><img loading="lazy" src="ambiente-portada-0.webp" alt="" style="left:0.000cqw;top:0.000cqw;width:2.083cqw;height:2.083cqw;border-radius:0.365cqw"><b style="left:2.656cqw;top:0;font-size:0.781cqw;line-height:1.042cqw">Gira el disco</b><small style="left:2.656cqw;top:1.094cqw;font-size:0.703cqw;line-height:0.938cqw;opacity:.7">Los de Prueba</small></div>
-    <div class="now" style="left:12.552cqw;top:0.521cqw;width:14.062cqw;height:2.292cqw"><img loading="lazy" src="ambiente-portada-1.webp" alt="" style="left:0.000cqw;top:0.000cqw;width:2.083cqw;height:2.083cqw;border-radius:0.365cqw"><b style="left:2.656cqw;top:0;font-size:0.781cqw;line-height:1.042cqw">Siesta</b><small style="left:2.656cqw;top:1.094cqw;font-size:0.703cqw;line-height:0.938cqw;opacity:.7">Patio Verde</small></div>
-    <div class="now" style="left:12.552cqw;top:0.521cqw;width:14.062cqw;height:2.292cqw"><img loading="lazy" src="ambiente-portada-2.webp" alt="" style="left:0.000cqw;top:0.000cqw;width:2.083cqw;height:2.083cqw;border-radius:0.365cqw"><b style="left:2.656cqw;top:0;font-size:0.781cqw;line-height:1.042cqw">Café con lluvia</b><small style="left:2.656cqw;top:1.094cqw;font-size:0.703cqw;line-height:0.938cqw;opacity:.7">Dos Paraguas</small></div>
-    <div class="now" style="left:12.552cqw;top:0.521cqw;width:14.062cqw;height:2.292cqw"><img loading="lazy" src="ambiente-portada-3.webp" alt="" style="left:0.000cqw;top:0.000cqw;width:2.083cqw;height:2.083cqw;border-radius:0.365cqw"><b style="left:2.656cqw;top:0;font-size:0.781cqw;line-height:1.042cqw">Lunes en Marte</b><small style="left:2.656cqw;top:1.094cqw;font-size:0.703cqw;line-height:0.938cqw;opacity:.7">Cometa Once</small></div>
-    <div class="now" style="left:12.552cqw;top:0.521cqw;width:14.062cqw;height:2.292cqw"><img loading="lazy" src="ambiente-portada-4.webp" alt="" style="left:0.000cqw;top:0.000cqw;width:2.083cqw;height:2.083cqw;border-radius:0.365cqw"><b style="left:2.656cqw;top:0;font-size:0.781cqw;line-height:1.042cqw">Azotea</b><small style="left:2.656cqw;top:1.094cqw;font-size:0.703cqw;line-height:0.938cqw;opacity:.7">Nina Solar</small></div>
-    <div class="now" style="left:12.552cqw;top:0.521cqw;width:14.062cqw;height:2.292cqw"><img loading="lazy" src="ambiente-portada-5.webp" alt="" style="left:0.000cqw;top:0.000cqw;width:2.083cqw;height:2.083cqw;border-radius:0.365cqw"><b style="left:2.656cqw;top:0;font-size:0.781cqw;line-height:1.042cqw">Faro</b><small style="left:2.656cqw;top:1.094cqw;font-size:0.703cqw;line-height:0.938cqw;opacity:.7">Puerto Nueve</small></div>
-    <div class="now" style="left:12.552cqw;top:0.521cqw;width:14.062cqw;height:2.292cqw"><img loading="lazy" src="ambiente-portada-6.webp" alt="" style="left:0.000cqw;top:0.000cqw;width:2.083cqw;height:2.083cqw;border-radius:0.365cqw"><b style="left:2.656cqw;top:0;font-size:0.781cqw;line-height:1.042cqw">Kilómetro 9</b><small style="left:2.656cqw;top:1.094cqw;font-size:0.703cqw;line-height:0.938cqw;opacity:.7">La Curva</small></div>
+    <div class="now" style="left:12.552cqw;top:0.521cqw;width:14.062cqw;height:2.292cqw"><img loading="lazy" src="imagenes/ambiente-portada-0.webp" alt="" style="left:0.000cqw;top:0.000cqw;width:2.083cqw;height:2.083cqw;border-radius:0.365cqw"><b style="left:2.656cqw;top:0;font-size:0.781cqw;line-height:1.042cqw">Gira el disco</b><small style="left:2.656cqw;top:1.094cqw;font-size:0.703cqw;line-height:0.938cqw;opacity:.7">Los de Prueba</small></div>
+    <div class="now" style="left:12.552cqw;top:0.521cqw;width:14.062cqw;height:2.292cqw"><img loading="lazy" src="imagenes/ambiente-portada-1.webp" alt="" style="left:0.000cqw;top:0.000cqw;width:2.083cqw;height:2.083cqw;border-radius:0.365cqw"><b style="left:2.656cqw;top:0;font-size:0.781cqw;line-height:1.042cqw">Siesta</b><small style="left:2.656cqw;top:1.094cqw;font-size:0.703cqw;line-height:0.938cqw;opacity:.7">Patio Verde</small></div>
+    <div class="now" style="left:12.552cqw;top:0.521cqw;width:14.062cqw;height:2.292cqw"><img loading="lazy" src="imagenes/ambiente-portada-2.webp" alt="" style="left:0.000cqw;top:0.000cqw;width:2.083cqw;height:2.083cqw;border-radius:0.365cqw"><b style="left:2.656cqw;top:0;font-size:0.781cqw;line-height:1.042cqw">Café con lluvia</b><small style="left:2.656cqw;top:1.094cqw;font-size:0.703cqw;line-height:0.938cqw;opacity:.7">Dos Paraguas</small></div>
+    <div class="now" style="left:12.552cqw;top:0.521cqw;width:14.062cqw;height:2.292cqw"><img loading="lazy" src="imagenes/ambiente-portada-3.webp" alt="" style="left:0.000cqw;top:0.000cqw;width:2.083cqw;height:2.083cqw;border-radius:0.365cqw"><b style="left:2.656cqw;top:0;font-size:0.781cqw;line-height:1.042cqw">Lunes en Marte</b><small style="left:2.656cqw;top:1.094cqw;font-size:0.703cqw;line-height:0.938cqw;opacity:.7">Cometa Once</small></div>
+    <div class="now" style="left:12.552cqw;top:0.521cqw;width:14.062cqw;height:2.292cqw"><img loading="lazy" src="imagenes/ambiente-portada-4.webp" alt="" style="left:0.000cqw;top:0.000cqw;width:2.083cqw;height:2.083cqw;border-radius:0.365cqw"><b style="left:2.656cqw;top:0;font-size:0.781cqw;line-height:1.042cqw">Azotea</b><small style="left:2.656cqw;top:1.094cqw;font-size:0.703cqw;line-height:0.938cqw;opacity:.7">Nina Solar</small></div>
+    <div class="now" style="left:12.552cqw;top:0.521cqw;width:14.062cqw;height:2.292cqw"><img loading="lazy" src="imagenes/ambiente-portada-5.webp" alt="" style="left:0.000cqw;top:0.000cqw;width:2.083cqw;height:2.083cqw;border-radius:0.365cqw"><b style="left:2.656cqw;top:0;font-size:0.781cqw;line-height:1.042cqw">Faro</b><small style="left:2.656cqw;top:1.094cqw;font-size:0.703cqw;line-height:0.938cqw;opacity:.7">Puerto Nueve</small></div>
+    <div class="now" style="left:12.552cqw;top:0.521cqw;width:14.062cqw;height:2.292cqw"><img loading="lazy" src="imagenes/ambiente-portada-6.webp" alt="" style="left:0.000cqw;top:0.000cqw;width:2.083cqw;height:2.083cqw;border-radius:0.365cqw"><b style="left:2.656cqw;top:0;font-size:0.781cqw;line-height:1.042cqw">Kilómetro 9</b><small style="left:2.656cqw;top:1.094cqw;font-size:0.703cqw;line-height:0.938cqw;opacity:.7">La Curva</small></div>
     <svg class="ic" viewBox="0 0 24 24" style="left:27.161cqw;top:1.068cqw;width:0.885cqw;height:0.885cqw;opacity:0.9"><path fill="currentColor" stroke="none" d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.060 1.060L12 21.230l7.780-7.780 1.060-1.060a5.500 5.500 0 0 0 0-7.780z"/></svg><svg class="ic" viewBox="0 0 24 24" style="left:28.932cqw;top:1.068cqw;width:0.885cqw;height:0.885cqw;opacity:0.9"><path stroke-width="3.600" d="M5 12h.01M12 12h.01M19 12h.01"/></svg><svg class="ic" viewBox="0 0 24 24" style="left:30.964cqw;top:1.328cqw;width:0.990cqw;height:0.990cqw;opacity:0.95"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2zM8 8.500h8M8 12.500h5"/></svg><svg class="ic" viewBox="0 0 24 24" style="left:32.995cqw;top:1.328cqw;width:0.990cqw;height:0.990cqw;opacity:0.95"><path d="M6 4v5M6 13v7M12 4v9M12 17v3M18 4v3M18 11v9M3.800 11h4.400M9.800 15h4.400M15.800 9h4.400"/></svg><svg class="ic" viewBox="0 0 24 24" style="left:35.000cqw;top:1.302cqw;width:1.042cqw;height:1.042cqw;opacity:0.95"><rect x="6.600" y="7.600" width="10.800" height="8.800" rx="2.200"/><path d="M12 2.600v1.700M12 19.700v1.700M2.400 12h1.700M19.900 12h1.700M4.900 4.900l1.200 1.200M17.900 17.900l1.200 1.200M19.100 4.900l-1.200 1.200M6.100 17.900l-1.200 1.200"/></svg><svg class="ic" viewBox="0 0 24 24" style="left:37.057cqw;top:1.328cqw;width:0.990cqw;height:0.990cqw;opacity:0.95"><path d="m11 5-5 4H2v6h4l5 4zM15.540 8.460a5 5 0 0 1 0 7.070"/></svg><div class="abs" style="left:12.552cqw;top:3.021cqw;width:17.344cqw;height:0.135cqw;border-radius:9px;background:linear-gradient(90deg,#fff 34%,rgb(255 255 255 / .24) 34%)"></div></div>
     <canvas width="960" height="540" aria-hidden="true"></canvas>
     </div>
-    <button class="pause" type="button" aria-label="Pausar la luz"><svg class="hold" width="18" height="18" viewBox="0 0 22 22" aria-hidden="true"><rect x="4" y="2" width="5" height="18" rx="2.200" fill="#fff"/><rect x="13" y="2" width="5" height="18" rx="2.200" fill="#fff"/></svg><svg class="go" width="18" height="18" viewBox="0 0 22 22" aria-hidden="true"><path d="M6 4.200v13.600L17.500 11z" fill="#fff" stroke="#fff" stroke-width="2.400" stroke-linejoin="round"/></svg></button>
+    <button class="pause" type="button" aria-label="Pausar la luz" data-t-aria="luzPausar"><svg class="hold" width="18" height="18" viewBox="0 0 22 22" aria-hidden="true"><rect x="4" y="2" width="5" height="18" rx="2.200" fill="#fff"/><rect x="13" y="2" width="5" height="18" rx="2.200" fill="#fff"/></svg><svg class="go" width="18" height="18" viewBox="0 0 22 22" aria-hidden="true"><path d="M6 4.200v13.600L17.500 11z" fill="#fff" stroke="#fff" stroke-width="2.400" stroke-linejoin="round"/></svg></button>
   </section>
 
   <section class="sigue" id="sigue">
-    <h2>Empieza aquí, sigue allá.</h2>
-    <p class="sub">Pasa la canción del celular a la PC o a la TV, desde el mismo segundo.</p>
+    <h2 data-t="sigueTitulo">Empieza aquí, sigue allá.</h2>
+    <p class="sub" data-t="sigueTexto">Pasa la canción del celular a la PC o a la TV, desde el mismo segundo.</p>
     <div class="mesa">
-    <picture><source media="(max-width: 720px)" srcset="sigue-celular-base.webp"><img loading="lazy" src="sigue-pc-base.webp" alt=""></picture>
-    <div class="luces" aria-hidden="true"><picture class="l-cel"><source media="(max-width: 720px)" srcset="sigue-celular-cel.webp"><img loading="lazy" src="sigue-pc-cel.webp" alt=""></picture><picture class="l-pc"><source media="(max-width: 720px)" srcset="sigue-celular-pc.webp"><img loading="lazy" src="sigue-pc-pc.webp" alt=""></picture><picture class="l-tv"><source media="(max-width: 720px)" srcset="sigue-celular-tv.webp"><img loading="lazy" src="sigue-pc-tv.webp" alt=""></picture></div>
+    <picture><source media="(max-width: 720px)" srcset="imagenes/sigue-celular-base.webp"><img loading="lazy" src="imagenes/sigue-pc-base.webp" alt=""></picture>
+    <div class="luces" aria-hidden="true"><picture class="l-cel"><source media="(max-width: 720px)" srcset="imagenes/sigue-celular-cel.webp"><img loading="lazy" src="imagenes/sigue-pc-cel.webp" alt=""></picture><picture class="l-pc"><source media="(max-width: 720px)" srcset="imagenes/sigue-celular-pc.webp"><img loading="lazy" src="imagenes/sigue-pc-pc.webp" alt=""></picture><picture class="l-tv"><source media="(max-width: 720px)" srcset="imagenes/sigue-celular-tv.webp"><img loading="lazy" src="imagenes/sigue-pc-tv.webp" alt=""></picture></div>
     <div class="velo"></div>
-    <button class="eq-dev pc-d" type="button" data-en="pc" aria-label="Seguir en la PC"><span class="off"><b>Tu PC</b>Toca para seguir aquí</span><span class="on"><img loading="lazy" src="letra-fondo.webp" alt=""><span class="hueco"></span><span class="dato"><b>Gira el disco</b><small>Los de Prueba</small><span class="linea"><i></i></span><span class="tiempo"><span class="va">1:07</span><span>3:12</span></span><span class="mando"><svg viewBox="0 0 24 24"><path d="M22 6.500v11L12.500 12zM12 6.500v11L2.500 12z"/></svg><svg viewBox="0 0 24 24"><path d="M6 3.500h3.500v17H6zM14.500 3.500H18v17h-3.500z"/></svg><svg viewBox="0 0 24 24"><path d="M2 6.500v11L11.500 12zM12 6.500v11l9.500-5.500z"/></svg></span></span></span></button>
-    <button class="eq-dev tv-d" type="button" data-en="tv" aria-label="Seguir en la TV"><span class="off"><b>Tu TV</b>Toca para seguir aquí</span><span class="on"><img loading="lazy" src="letra-fondo.webp" alt=""><span class="giro"><img loading="lazy" src="disco.webp" alt=""></span><span class="hueco"></span><span class="dato verso"><i>Prendo la radio y se va la tarde</i><i class="ya">Gira el disco, gira la ciudad</i></span><span class="dato pie"><span class="linea"><i></i></span><span class="tiempo"><span class="va">1:07</span><span>3:12</span></span></span></span></button>
-    <button class="eq-dev cel-d" type="button" data-en="cel" aria-label="Seguir en el celular"><span class="off"><b>Tu celular</b>Toca para seguir aquí</span><span class="on"><img loading="lazy" src="letra-fondo.webp" alt=""><span class="hueco"></span><span class="dato"><b>Gira el disco</b><small>Los de Prueba</small><span class="linea"><i></i></span><span class="tiempo"><span class="va">1:07</span><span>3:12</span></span><span class="mando"><svg viewBox="0 0 24 24"><path d="M22 6.500v11L12.500 12zM12 6.500v11L2.500 12z"/></svg><svg viewBox="0 0 24 24"><path d="M6 3.500h3.500v17H6zM14.500 3.500H18v17h-3.500z"/></svg><svg viewBox="0 0 24 24"><path d="M2 6.500v11L11.500 12zM12 6.500v11l9.500-5.500z"/></svg></span></span></span></button>
-    <img loading="lazy" class="vuela" src="lado-b.webp" alt="">
+    <button class="eq-dev pc-d" type="button" data-en="pc" aria-label="Seguir en la PC" data-t-aria="enPcAria"><span class="off" data-t="enPc"><b>Tu PC</b>Toca para seguir aquí</span><span class="on"><img loading="lazy" src="imagenes/letra-fondo.webp" alt=""><span class="hueco"></span><span class="dato"><b>Gira el disco</b><small>Los de Prueba</small><span class="linea"><i></i></span><span class="tiempo"><span class="va">1:07</span><span>3:12</span></span><span class="mando"><svg viewBox="0 0 24 24"><path d="M22 6.500v11L12.500 12zM12 6.500v11L2.500 12z"/></svg><svg viewBox="0 0 24 24"><path d="M6 3.500h3.500v17H6zM14.500 3.500H18v17h-3.500z"/></svg><svg viewBox="0 0 24 24"><path d="M2 6.500v11L11.500 12zM12 6.500v11l9.500-5.500z"/></svg></span></span></span></button>
+    <button class="eq-dev tv-d" type="button" data-en="tv" aria-label="Seguir en la TV" data-t-aria="enTvAria"><span class="off" data-t="enTv"><b>Tu TV</b>Toca para seguir aquí</span><span class="on"><img loading="lazy" src="imagenes/letra-fondo.webp" alt=""><span class="giro"><img loading="lazy" src="imagenes/disco.webp" alt=""></span><span class="hueco"></span><span class="dato verso"><i>Prendo la radio y se va la tarde</i><i class="ya">Gira el disco, gira la ciudad</i></span><span class="dato pie"><span class="linea"><i></i></span><span class="tiempo"><span class="va">1:07</span><span>3:12</span></span></span></span></button>
+    <button class="eq-dev cel-d" type="button" data-en="cel" aria-label="Seguir en el celular" data-t-aria="enCelularAria"><span class="off" data-t="enCelular"><b>Tu celular</b>Toca para seguir aquí</span><span class="on"><img loading="lazy" src="imagenes/letra-fondo.webp" alt=""><span class="hueco"></span><span class="dato"><b>Gira el disco</b><small>Los de Prueba</small><span class="linea"><i></i></span><span class="tiempo"><span class="va">1:07</span><span>3:12</span></span><span class="mando"><svg viewBox="0 0 24 24"><path d="M22 6.500v11L12.500 12zM12 6.500v11L2.500 12z"/></svg><svg viewBox="0 0 24 24"><path d="M6 3.500h3.500v17H6zM14.500 3.500H18v17h-3.500z"/></svg><svg viewBox="0 0 24 24"><path d="M2 6.500v11L11.500 12zM12 6.500v11l9.500-5.500z"/></svg></span></span></span></button>
+    <img loading="lazy" class="vuela" src="imagenes/lado-b.webp" alt="">
     </div>
   </section>
 
   <section class="cara" id="cara">
-    <h2>Cámbiale la cara.</h2>
-    <p class="sub">La misma canción, con el reproductor que más te guste.</p>
+    <h2 data-t="caraTitulo">Cámbiale la cara.</h2>
+    <p class="sub" data-t="caraTexto">La misma canción, con el reproductor que más te guste.</p>
     <div class="repro d-disco" aria-hidden="true">
-    <div class="cap c-disco"><img loading="lazy" class="lava" src="letra-fondo.webp" alt=""><div class="noche"></div><svg class="plato" data-v="0 0 1000 1406" viewBox="0 0 1000 1406" style="overflow:visible"><defs><linearGradient id="ca-0" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#0a0b0c"/><stop offset="1" stop-color="#1c1d20"/></linearGradient></defs><rect x="795" y="42" width="200" height="380" rx="100" opacity=".35"/><rect x="785" y="20" width="200" height="380" rx="100" fill="url(#ca-0)" stroke="#fff" stroke-opacity=".07" stroke-width="1.600"/><image href="cara-disco.webp" x="-645.1" y="-104.1" width="1614.3" height="1614.3"/></svg></div>
-    <div class="cap c-poster"><img loading="lazy" class="lava" src="letra-fondo.webp" alt=""><div class="noche"></div></div>
+    <div class="cap c-disco"><img loading="lazy" class="lava" src="imagenes/letra-fondo.webp" alt=""><div class="noche"></div><svg class="plato" data-v="0 0 1000 1406" viewBox="0 0 1000 1406" style="overflow:visible"><defs><linearGradient id="ca-0" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#0a0b0c"/><stop offset="1" stop-color="#1c1d20"/></linearGradient></defs><rect x="795" y="42" width="200" height="380" rx="100" opacity=".35"/><rect x="785" y="20" width="200" height="380" rx="100" fill="url(#ca-0)" stroke="#fff" stroke-opacity=".07" stroke-width="1.600"/><image href="imagenes/cara-disco.webp" x="-645.1" y="-104.1" width="1614.3" height="1614.3"/></svg></div>
+    <div class="cap c-poster"><img loading="lazy" class="lava" src="imagenes/letra-fondo.webp" alt=""><div class="noche"></div></div>
     <div class="cap c-linea base"><div class="pasado"></div><div class="sombra"></div></div>
     <div class="cap c-reloj base"></div>
-    <div class="caja"><img loading="lazy" class="gira" src="cara-portada.webp" alt=""><img loading="lazy" src="cara-poster.webp" alt=""></div>
+    <div class="caja"><img loading="lazy" class="gira" src="imagenes/cara-portada.webp" alt=""><img loading="lazy" src="imagenes/cara-poster.webp" alt=""></div>
     <div class="cap c-disco"><svg class="plato" viewBox="0 0 1000 1406" style="overflow:visible"><defs><linearGradient id="ca-m" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#55585c"/><stop offset="0.1" stop-color="#6f7277"/><stop offset="0.3" stop-color="#8b8e93"/><stop offset="0.52" stop-color="#a3a6aa"/><stop offset="0.66" stop-color="#bdc0c3"/><stop offset="0.76" stop-color="#d6d8db"/><stop offset="0.84" stop-color="#c3c5c8"/><stop offset="0.93" stop-color="#919498"/><stop offset="1" stop-color="#606368"/></linearGradient><linearGradient id="ca-d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#09090a"/><stop offset="0.4" stop-color="#161618"/><stop offset="0.68" stop-color="#26272a"/><stop offset="0.8" stop-color="#3a3b3f"/><stop offset="0.9" stop-color="#242528"/><stop offset="1" stop-color="#0f0f11"/></linearGradient><linearGradient id="ca-1" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#2b2c2f"/><stop offset="1" stop-color="#18191b"/></linearGradient><linearGradient id="ca-2" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#303135"/><stop offset="1" stop-color="#1b1c1e"/></linearGradient><linearGradient id="ca-3" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#34353a"/><stop offset="1" stop-color="#1f2023"/></linearGradient></defs><g transform="translate(905 142)" opacity=".34"><g class="brazo"><rect x="90.0" y="-14.5" width="786.0" height="29.0" rx="14" fill="#000" /><rect x="34.0" y="-18.8" width="66.0" height="37.6" rx="4" fill="#000" /><rect x="-52.0" y="-58.0" width="94.0" height="146.0" rx="12" fill="#000" /><rect x="-100.0" y="-26.0" width="60.0" height="84.0" rx="10" fill="#000" /><g transform="translate(876.0) rotate(27)"><rect x="-14.0" y="-32.0" width="159.0" height="64.0" rx="9" fill="#000" /></g></g></g><g transform="translate(895 125)"><g class="brazo"><rect x="90.0" y="-14.5" width="736.0" height="29.0" rx="0" fill="url(#ca-m)" /><rect x="821.0" y="-17.5" width="59.0" height="35.0" rx="3" fill="url(#ca-d)" /><rect x="34.0" y="-18.8" width="66.0" height="37.6" rx="3" fill="url(#ca-d)" /><rect x="-52.0" y="-58.0" width="94.0" height="146.0" rx="12" fill="#0c0c0e" /><rect x="-52.0" y="-47.0" width="83.0" height="135.0" rx="12" fill="url(#ca-1)" stroke="#fff" stroke-opacity=".08" stroke-width="1.6"/><rect x="-100.0" y="-26.0" width="60.0" height="84.0" rx="10" fill="#0d0d0f" /><rect x="-100.0" y="-18.0" width="52.0" height="76.0" rx="10" fill="url(#ca-2)" stroke="#fff" stroke-opacity=".08" stroke-width="1.6"/><g transform="translate(876.0) rotate(27)"><path d="M112-24 127-67" stroke="#8f9297" stroke-width="10.5" stroke-linecap="round"/><rect x="-14.0" y="-32.0" width="159.0" height="64.0" rx="9" fill="#111113" /><rect x="-14.0" y="-24.0" width="151.0" height="56.0" rx="9" fill="url(#ca-3)" stroke="#fff" stroke-opacity=".08" stroke-width="1.6"/><rect x="14.0" y="-22.0" width="1.5" height="52.0" rx="0" fill="#000" /><rect x="126.0" y="8.0" width="2.5" height="18.0" rx="0" fill="#000" /></g></g></g></svg><div class="estrofa"><span>Prendo la radio y se va la tarde</span><span class="ya">Gira el disco, gira la ciudad</span><span>Si la aguja salta en la misma parte</span></div><div class="rot" style="left:43%;bottom:3.125cqw">Gira el disco<small>Los de Prueba</small></div></div>
     <div class="cap c-poster"><svg class="arcos" viewBox="0 0 1280 800" style="overflow:visible"><path class="onda o0" d="M633.0 17.8L636.9 16.7M635.5 26.6L653.1 21.9M637.8 35.5L666.1 28.2M640.0 44.3L674.0 36.2M642.1 53.2L676.1 45.6M644.0 62.2L673.4 56.0M645.9 71.1L668.2 66.8M647.5 80.1L663.3 77.3M649.1 89.1L661.0 87.1M650.5 98.1L662.5 96.3M651.8 107.2L667.5 105.0M653.0 116.2L674.2 113.7M654.0 125.3L679.9 122.6M654.9 134.4L682.3 131.9M655.7 143.5L679.7 141.6M656.3 152.6L672.0 151.6M656.8 161.7L661.2 161.5M657.2 170.9L674.7 170.3M657.4 180.0L686.4 179.4M657.5 189.1L693.6 189.0M657.5 198.3L695.1 198.6M657.3 207.4L691.3 208.2M657.0 216.5L683.7 217.6M656.6 225.7L675.0 226.6M656.1 234.8L667.8 235.6M655.4 243.9L663.7 244.6M654.6 253.0L663.3 253.8M653.6 262.1L665.5 263.4M652.5 271.1L668.5 273.1M651.3 280.2L669.8 282.8M650.0 289.2L667.5 291.9M648.5 298.2L660.7 300.3M646.9 307.2L651.7 308.1M645.2 316.2L661.0 319.4M643.3 325.1L669.6 330.8M641.3 334.1L675.0 341.8M639.2 342.9L675.6 351.9M637.0 351.8L671.0 360.7M634.6 360.6L662.2 368.3M632.1 369.4L651.3 375.0M629.5 378.2L640.5 381.5M626.7 386.9L631.9 388.6M623.8 395.5L628.6 397.2M620.8 404.2L624.7 405.5M617.7 412.7L624.2 415.2M614.5 421.3L623.7 424.9M611.1 429.8L621.2 433.9M607.6 438.2L615.4 441.5M604.0 446.6L609.0 448.8M600.2 454.9L613.1 460.8M596.4 463.2L617.6 473.3M592.4 471.4L620.2 485.1M588.3 479.6L619.3 495.4M584.1 487.7L614.1 503.6M579.7 495.7L604.9 509.5M575.3 503.7L593.0 513.8M570.7 511.6L580.4 517.3M566.0 519.5L569.8 521.8M561.3 527.3L569.0 532.1M556.4 535.0L565.1 540.6M551.3 542.6L558.6 547.4M546.2 550.2L551.0 553.4M541.0 557.7L544.7 560.3M535.6 565.1L539.4 567.8M530.2 572.4L535.3 576.3M524.6 579.7L534.3 587.1M519.0 586.8L534.1 599.0M513.2 593.9L533.3 610.5M507.4 600.9L530.4 620.5M501.4 607.8L524.4 628.0M495.3 614.7L515.2 632.6"/><path class="onda o1" d="M633.0 17.8L673.3 6.3M635.5 26.6L672.6 16.6M637.8 35.5L666.1 28.2M640.0 44.3L655.7 40.6M642.1 53.2L648.0 51.9M644.0 62.2L661.7 58.5M645.9 71.1L670.9 66.2M647.5 80.1L674.7 75.2M649.1 89.1L673.8 85.0M650.5 98.1L670.0 95.2M651.8 107.2L666.0 105.2M653.0 116.2L664.4 114.9M654.0 125.3L666.3 124.0M654.9 134.4L671.9 132.8M655.7 143.5L679.5 141.7M656.3 152.6L686.6 150.7M656.8 161.7L690.7 160.1M657.2 170.9L689.7 169.8M657.4 180.0L683.3 179.5M657.5 189.1L672.3 189.1M657.5 198.3L663.9 198.3M657.3 207.4L676.1 207.9M657.0 216.5L684.8 217.6M656.6 225.7L688.3 227.3M656.1 234.8L686.6 236.8M655.4 243.9L680.9 246.0M654.6 253.0L673.6 254.8M653.6 262.1L667.2 263.6M652.5 271.1L663.5 272.5M651.3 280.2L663.3 281.9M650.0 289.2L665.9 291.7M648.5 298.2L669.4 301.8M646.9 307.2L671.5 311.8M645.2 316.2L670.1 321.2M643.3 325.1L664.2 329.6M641.3 334.1L653.8 336.9M639.2 342.9L645.5 344.5M637.0 351.8L654.6 356.4M634.6 360.6L661.3 368.0M632.1 369.4L663.7 378.7M629.5 378.2L661.3 388.0M626.7 386.9L654.5 395.9M623.8 395.5L645.1 402.8M620.8 404.2L635.3 409.3M617.7 412.7L627.2 416.3M614.5 421.3L621.9 424.2M611.1 429.8L619.6 433.2M607.6 438.2L619.1 443.1M604.0 446.6L618.6 453.1M600.2 454.9L616.3 462.3M596.4 463.2L610.8 470.1M592.4 471.4L601.6 476.0M588.3 479.6L594.1 482.5M584.1 487.7L598.7 495.5M579.7 495.7L602.3 508.1M575.3 503.7L602.9 519.4M570.7 511.6L599.4 528.5M566.0 519.5L592.0 535.2M561.3 527.3L581.7 540.0M556.4 535.0L570.1 543.9M551.3 542.6L559.2 547.8M546.2 550.2L550.2 552.9M541.0 557.7L544.6 560.2M535.6 565.1L539.7 568.0M530.2 572.4L536.4 577.1M524.6 579.7L532.7 585.9M519.0 586.8L527.1 593.3M513.2 593.9L519.0 598.7M507.4 600.9L512.4 605.2M501.4 607.8L512.3 617.4M495.3 614.7L512.0 629.7"/><path class="onda o2" d="M633.0 17.8L649.6 13.1M635.5 26.6L662.9 19.2M637.8 35.5L674.8 26.0M640.0 44.3L682.6 34.1M642.1 53.2L684.6 43.7M644.0 62.2L680.4 54.5M645.9 71.1L671.5 66.1M647.5 80.1L660.4 77.8M649.1 89.1L655.9 88.0M650.5 98.1L665.6 95.9M651.8 107.2L670.4 104.6M653.0 116.2L670.5 114.1M654.0 125.3L667.7 123.9M654.9 134.4L664.4 133.5M655.7 143.5L663.0 142.9M656.3 152.6L665.3 152.0M656.8 161.7L671.4 161.0M657.2 170.9L679.9 170.1M657.4 180.0L688.5 179.4M657.5 189.1L694.6 189.0M657.5 198.3L695.8 198.6M657.3 207.4L691.3 208.2M657.0 216.5L681.8 217.5M656.6 225.7L669.1 226.3M656.1 234.8L664.0 235.3M655.4 243.9L673.2 245.3M654.6 253.0L678.0 255.3M653.6 262.1L677.9 264.8M652.5 271.1L673.7 273.8M651.3 280.2L667.6 282.5M650.0 289.2L662.0 291.1M648.5 298.2L658.8 300.0M646.9 307.2L658.9 309.5M645.2 316.2L662.0 319.6M643.3 325.1L666.3 330.1M641.3 334.1L669.6 340.6M639.2 342.9L669.7 350.4M637.0 351.8L665.2 359.2M634.6 360.6L655.9 366.5M632.1 369.4L643.2 372.7M629.5 378.2L637.3 380.6M626.7 386.9L644.6 392.7M623.8 395.5L648.3 403.9M620.8 404.2L647.5 413.7M617.7 412.7L642.5 422.0M614.5 421.3L634.6 429.1M611.1 429.8L625.9 435.8M607.6 438.2L618.4 442.8M604.0 446.6L613.4 450.7M600.2 454.9L611.2 459.9M596.4 463.2L610.9 470.1M592.4 471.4L610.9 480.5M588.3 479.6L609.2 490.3M584.1 487.7L604.4 498.5M579.7 495.7L595.9 504.6M575.3 503.7L584.2 508.8M570.7 511.6L577.7 515.7M566.0 519.5L581.6 528.9M561.3 527.3L583.1 541.0M556.4 535.0L581.2 551.0M551.3 542.6L575.4 558.7M546.2 550.2L566.6 564.2M541.0 557.7L556.2 568.4M535.6 565.1L545.9 572.6M530.2 572.4L537.2 577.7M524.6 579.7L530.8 584.4M519.0 586.8L526.4 592.7M513.2 593.9L523.0 602.0M507.4 600.9L519.2 611.0M501.4 607.8L513.8 618.7M495.3 614.7L505.8 624.1"/><path class="riel" d="M623.1 16.0A622.9 622.9 0 0 1 485.6 612.0"/><path class="va-arco" pathLength="1" d="M623.1 16.0A622.9 622.9 0 0 1 485.6 612.0"/><g class="punto" style="transform-origin:25.6px 192.0px"><circle cx="648.5" cy="192.0" r="8"/></g></svg><div class="estrofa"><span>Prendo la radio y se va la tarde</span><span class="ya">Gira el disco, gira la ciudad</span><span>Si la aguja salta en la misma parte</span></div><div class="rot" style="left:2.344cqw;bottom:6.875cqw">Gira el disco<small>Los de Prueba &nbsp; <span class="va">1:10</span> / 3:12</small></div><div class="teclas"><svg viewBox="0 0 24 24"><path d="M22 6.500v11L12.500 12zM12 6.500v11L2.500 12z"/></svg><svg viewBox="0 0 24 24"><path d="M6 3.500h3.500v17H6zM14.500 3.500H18v17h-3.500z"/></svg><svg viewBox="0 0 24 24"><path d="M2 6.500v11L11.500 12zM12 6.500v11l9.500-5.500z"/></svg></div></div>
     <div class="cap c-linea"><div class="rot" style="">Gira el disco<small>Los de Prueba</small></div><div class="teclas"><svg viewBox="0 0 24 24"><path d="M22 6.500v11L12.500 12zM12 6.500v11L2.500 12z"/></svg><svg viewBox="0 0 24 24"><path d="M6 3.500h3.500v17H6zM14.500 3.500H18v17h-3.500z"/></svg><svg viewBox="0 0 24 24"><path d="M2 6.500v11L11.500 12zM12 6.500v11l9.500-5.500z"/></svg></div><div class="canta">Gira el disco, gira la ciudad</div><div class="cifra ida va">1:10</div><div class="cifra toda">3:12</div></div>
-    <div class="cap c-reloj"><div class="fecha">sábado, 14 de marzo</div><div class="hora">21:30</div><div class="rot" style="">Gira el disco<small>Los de Prueba</small></div><div class="teclas"><svg viewBox="0 0 24 24"><path d="M22 6.500v11L12.500 12zM12 6.500v11L2.500 12z"/></svg><svg viewBox="0 0 24 24"><path d="M6 3.500h3.500v17H6zM14.500 3.500H18v17h-3.500z"/></svg><svg viewBox="0 0 24 24"><path d="M2 6.500v11L11.500 12zM12 6.500v11l9.500-5.500z"/></svg></div><div class="hilo"><i></i></div></div>
+    <div class="cap c-reloj"><div class="fecha" data-t="fecha">sábado, 14 de marzo</div><div class="hora">21:30</div><div class="rot" style="">Gira el disco<small>Los de Prueba</small></div><div class="teclas"><svg viewBox="0 0 24 24"><path d="M22 6.500v11L12.500 12zM12 6.500v11L2.500 12z"/></svg><svg viewBox="0 0 24 24"><path d="M6 3.500h3.500v17H6zM14.500 3.500H18v17h-3.500z"/></svg><svg viewBox="0 0 24 24"><path d="M2 6.500v11L11.500 12zM12 6.500v11l9.500-5.500z"/></svg></div><div class="hilo"><i></i></div></div>
     </div>
-    <div class="estilos" role="group" aria-label="Estilo del reproductor"><button type="button" aria-pressed="true">Tocadiscos</button><button type="button" aria-pressed="false">Póster</button><button type="button" aria-pressed="false">Tiempo</button><button type="button" aria-pressed="false">Reloj</button></div>
+    <div class="estilos" role="group" aria-label="Estilo del reproductor" data-t-aria="estilosAria"><button type="button" aria-pressed="true" data-t="estiloDisco">Tocadiscos</button><button type="button" aria-pressed="false" data-t="estiloPoster">Póster</button><button type="button" aria-pressed="false" data-t="estiloTiempo">Tiempo</button><button type="button" aria-pressed="false" data-t="estiloReloj">Reloj</button></div>
   </section>
 
   <section class="queson" id="cancion">
     <div class="arte" aria-hidden="true">
-    <div class="toma si"><img loading="lazy" src="cancion-0-borrosa.webp" alt=""><img loading="lazy" class="media" src="cancion-0-media.webp" alt=""><img loading="lazy" class="clara" src="cancion-0-clara.webp" alt=""></div>
-    <div class="toma"><img loading="lazy" src="cancion-1-borrosa.webp" alt=""><img loading="lazy" class="media" src="cancion-1-media.webp" alt=""><img loading="lazy" class="clara" src="cancion-1-clara.webp" alt=""></div>
-    <div class="toma"><img loading="lazy" src="cancion-2-borrosa.webp" alt=""><img loading="lazy" class="media" src="cancion-2-media.webp" alt=""><img loading="lazy" class="clara" src="cancion-2-clara.webp" alt=""></div>
-    <div class="toma"><img loading="lazy" src="cancion-3-borrosa.webp" alt=""><img loading="lazy" class="media" src="cancion-3-media.webp" alt=""><img loading="lazy" class="clara" src="cancion-3-clara.webp" alt=""></div>
+    <div class="toma si"><img loading="lazy" src="imagenes/cancion-0-borrosa.webp" alt=""><img loading="lazy" class="media" src="imagenes/cancion-0-media.webp" alt=""><img loading="lazy" class="clara" src="imagenes/cancion-0-clara.webp" alt=""></div>
+    <div class="toma"><img loading="lazy" src="imagenes/cancion-1-borrosa.webp" alt=""><img loading="lazy" class="media" src="imagenes/cancion-1-media.webp" alt=""><img loading="lazy" class="clara" src="imagenes/cancion-1-clara.webp" alt=""></div>
+    <div class="toma"><img loading="lazy" src="imagenes/cancion-2-borrosa.webp" alt=""><img loading="lazy" class="media" src="imagenes/cancion-2-media.webp" alt=""><img loading="lazy" class="clara" src="imagenes/cancion-2-clara.webp" alt=""></div>
+    <div class="toma"><img loading="lazy" src="imagenes/cancion-3-borrosa.webp" alt=""><img loading="lazy" class="media" src="imagenes/cancion-3-media.webp" alt=""><img loading="lazy" class="clara" src="imagenes/cancion-3-clara.webp" alt=""></div>
     </div>
     <div class="ancho-q">
-    <h2>¿Qué canción es esa?</h2>
-    <p class="sub">Suena algo que te gusta y no sabes cómo se llama. Vinyl la escucha y te lo dice.</p>
-    <div class="radar" aria-live="polite"><div class="oye-s"><span class="ondas-s" aria-hidden="true"><i style="--h:0.70;--t:0.34s;--d:-0.00s"></i><i style="--h:0.63;--t:0.44s;--d:-0.28s"></i><i style="--h:0.45;--t:0.54s;--d:-0.56s"></i><i style="--h:0.36;--t:0.39s;--d:-0.21s"></i><i style="--h:0.90;--t:0.49s;--d:-0.49s"></i><i style="--h:0.71;--t:0.34s;--d:-0.14s"></i><i style="--h:0.51;--t:0.44s;--d:-0.42s"></i><i style="--h:0.46;--t:0.54s;--d:-0.07s"></i><i style="--h:0.39;--t:0.39s;--d:-0.35s"></i><i style="--h:0.92;--t:0.49s;--d:-0.00s"></i><i style="--h:0.67;--t:0.34s;--d:-0.28s"></i><i style="--h:0.39;--t:0.44s;--d:-0.56s"></i><i style="--h:0.67;--t:0.54s;--d:-0.21s"></i><i style="--h:0.45;--t:0.39s;--d:-0.49s"></i><i style="--h:0.86;--t:0.49s;--d:-0.14s"></i><i style="--h:0.57;--t:0.34s;--d:-0.42s"></i><i style="--h:0.40;--t:0.44s;--d:-0.07s"></i><i style="--h:0.84;--t:0.54s;--d:-0.35s"></i><i style="--h:0.50;--t:0.39s;--d:-0.00s"></i><i style="--h:0.74;--t:0.49s;--d:-0.28s"></i><i style="--h:0.42;--t:0.34s;--d:-0.56s"></i><i style="--h:0.46;--t:0.44s;--d:-0.21s"></i></span><span>Escuchando…</span></div><div class="dio"><img loading="lazy" src="ambiente-portada-3.webp" alt=""><span><b>Lunes en Marte</b><i style="font-style:normal">Cometa Once</i></span></div></div>
-    <button type="button">Probar con otra</button>
+    <h2 data-t="cancionTitulo">¿Qué canción es esa?</h2>
+    <p class="sub" data-t="cancionTexto">Suena algo que te gusta y no sabes cómo se llama. Vinyl la escucha y te lo dice.</p>
+    <div class="radar" aria-live="polite"><div class="oye-s"><span class="ondas-s" aria-hidden="true"><i style="--h:0.70;--t:0.34s;--d:-0.00s"></i><i style="--h:0.63;--t:0.44s;--d:-0.28s"></i><i style="--h:0.45;--t:0.54s;--d:-0.56s"></i><i style="--h:0.36;--t:0.39s;--d:-0.21s"></i><i style="--h:0.90;--t:0.49s;--d:-0.49s"></i><i style="--h:0.71;--t:0.34s;--d:-0.14s"></i><i style="--h:0.51;--t:0.44s;--d:-0.42s"></i><i style="--h:0.46;--t:0.54s;--d:-0.07s"></i><i style="--h:0.39;--t:0.39s;--d:-0.35s"></i><i style="--h:0.92;--t:0.49s;--d:-0.00s"></i><i style="--h:0.67;--t:0.34s;--d:-0.28s"></i><i style="--h:0.39;--t:0.44s;--d:-0.56s"></i><i style="--h:0.67;--t:0.54s;--d:-0.21s"></i><i style="--h:0.45;--t:0.39s;--d:-0.49s"></i><i style="--h:0.86;--t:0.49s;--d:-0.14s"></i><i style="--h:0.57;--t:0.34s;--d:-0.42s"></i><i style="--h:0.40;--t:0.44s;--d:-0.07s"></i><i style="--h:0.84;--t:0.54s;--d:-0.35s"></i><i style="--h:0.50;--t:0.39s;--d:-0.00s"></i><i style="--h:0.74;--t:0.49s;--d:-0.28s"></i><i style="--h:0.42;--t:0.34s;--d:-0.56s"></i><i style="--h:0.46;--t:0.44s;--d:-0.21s"></i></span><span data-t="escuchando">Escuchando…</span></div><div class="dio"><img loading="lazy" src="imagenes/ambiente-portada-3.webp" alt=""><span><b>Lunes en Marte</b><i style="font-style:normal">Cometa Once</i></span></div></div>
+    <button type="button" data-t="otraCancion">Probar con otra</button>
     </div>
   </section>
 
   <section class="trae" id="traer">
-    <h2>Trae tu música.</h2>
-    <div class="t-dice"><p class="si">De YouTube Music salen canciones, álbumes y listas.</p><p>De Spotify traes tus listas y tus Me gusta.</p><p>De Apple Music traes tus listas, con solo pegar el enlace.</p><p>De Tidal traes tus listas, desde el celular.</p><p>Y de tus archivos suena lo que ya tienes guardado.</p></div>
+    <h2 data-t="traerTitulo">Trae tu música.</h2>
+    <div class="t-dice"><p class="si" data-t="traerYoutube">De YouTube Music salen canciones, álbumes y listas.</p><p data-t="traerSpotify">De Spotify traes tus listas y tus Me gusta.</p><p data-t="traerApple">De Apple Music traes tus listas, con solo pegar el enlace.</p><p data-t="traerTidal">De Tidal traes tus listas, desde el celular.</p><p data-t="traerArchivos">Y de tus archivos suena lo que ya tienes guardado.</p></div>
     <div class="t-escena">
-    <div class="t-plano" aria-hidden="true"><img loading="lazy" src="trae-disco.webp" alt=""><div class="t-tono"><i class="si" style="--c:#b2a8e0"></i><i style="--c:#4fc48c"></i><i style="--c:#45bcb4"></i><i style="--c:#e07c5a"></i><i style="--c:#5c86e0"></i><i style="--c:#9db4c6"></i><i style="--c:#ee5a50"></i></div>
-    <div class="t-mesa"><div class="t-onda"></div><div class="t-sello"><img loading="lazy" class="si" src="ambiente-portada-0.webp" alt=""><img loading="lazy" src="ambiente-portada-1.webp" alt=""><img loading="lazy" src="ambiente-portada-2.webp" alt=""><img loading="lazy" src="ambiente-portada-3.webp" alt=""><img loading="lazy" src="ambiente-portada-4.webp" alt=""><img loading="lazy" src="ambiente-portada-5.webp" alt=""><img loading="lazy" src="ambiente-portada-6.webp" alt=""></div><div class="t-brillo"></div></div><div class="t-eje"></div></div>
-    <button class="t-nodo t-youtube si" type="button" style="--x:-1;--y:1"><i><img loading="lazy" src="trae-icono-youtube.webp" alt=""></i>YouTube Music</button>
-    <button class="t-nodo t-spotify" type="button" style="--x:-0.53;--y:0.29"><i><img loading="lazy" src="trae-icono-spotify.webp" alt=""></i>Spotify</button>
-    <button class="t-nodo t-apple" type="button" style="--x:0;--y:0"><i><img loading="lazy" src="trae-icono-apple.webp" alt=""></i>Apple Music</button>
-    <button class="t-nodo t-tidal" type="button" style="--x:0.53;--y:0.29"><i><img loading="lazy" src="trae-icono-tidal.webp" alt=""></i>Tidal</button>
-    <button class="t-nodo t-archivos" type="button" style="--x:1;--y:1"><i><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.600" stroke-linejoin="round" aria-hidden="true"><path d="M3 18V6.500A1.500 1.500 0 0 1 4.500 5h4.300l2.200 2.500h8.500A1.500 1.500 0 0 1 21 9v9a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 18z"/></svg></i>Tus archivos</button>
+    <div class="t-plano" aria-hidden="true"><img loading="lazy" src="imagenes/trae-disco.webp" alt=""><div class="t-tono"><i class="si" style="--c:#b2a8e0"></i><i style="--c:#4fc48c"></i><i style="--c:#45bcb4"></i><i style="--c:#e07c5a"></i><i style="--c:#5c86e0"></i><i style="--c:#9db4c6"></i><i style="--c:#ee5a50"></i></div>
+    <div class="t-mesa"><div class="t-onda"></div><div class="t-sello"><img loading="lazy" class="si" src="imagenes/ambiente-portada-0.webp" alt=""><img loading="lazy" src="imagenes/ambiente-portada-1.webp" alt=""><img loading="lazy" src="imagenes/ambiente-portada-2.webp" alt=""><img loading="lazy" src="imagenes/ambiente-portada-3.webp" alt=""><img loading="lazy" src="imagenes/ambiente-portada-4.webp" alt=""><img loading="lazy" src="imagenes/ambiente-portada-5.webp" alt=""><img loading="lazy" src="imagenes/ambiente-portada-6.webp" alt=""></div><div class="t-brillo"></div></div><div class="t-eje"></div></div>
+    <button class="t-nodo t-youtube si" type="button" style="--x:-1;--y:1"><i><img loading="lazy" src="imagenes/trae-icono-youtube.webp" alt=""></i>YouTube Music</button>
+    <button class="t-nodo t-spotify" type="button" style="--x:-0.53;--y:0.29"><i><img loading="lazy" src="imagenes/trae-icono-spotify.webp" alt=""></i>Spotify</button>
+    <button class="t-nodo t-apple" type="button" style="--x:0;--y:0"><i><img loading="lazy" src="imagenes/trae-icono-apple.webp" alt=""></i>Apple Music</button>
+    <button class="t-nodo t-tidal" type="button" style="--x:0.53;--y:0.29"><i><img loading="lazy" src="imagenes/trae-icono-tidal.webp" alt=""></i>Tidal</button>
+    <button class="t-nodo t-archivos" type="button" style="--x:1;--y:1"><i><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.600" stroke-linejoin="round" aria-hidden="true"><path d="M3 18V6.500A1.500 1.500 0 0 1 4.500 5h4.300l2.200 2.500h8.500A1.500 1.500 0 0 1 21 9v9a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 18z"/></svg></i><span data-t="tusArchivos">Tus archivos</span></button>
     </div>
   </section>
 
   <section class="dudas" id="ayuda">
-    <h2>Preguntas rápidas.</h2>
+    <h2 data-t="dudasTitulo">Preguntas rápidas.</h2>
     <div class="d-lista">
-    <details open><summary>¿Tiene anuncios?</summary><div class="d-resp"><p>No. Vinyl es gratis y no tiene anuncios.</p></div></details>
-    <details><summary>¿Tengo que crear una cuenta?</summary><div class="d-resp"><p>No. La abres y pones música. Solo inicias sesión si quieres traer tus listas de otra app, como Spotify.</p></div></details>
-    <details><summary>¿Suena sin internet?</summary><div class="d-resp"><p>Sí. Lo que descargues suena sin conexión, y tus propios archivos también.</p></div></details>
-    <details><summary>¿Dónde funciona?</summary><div class="d-resp"><p>En celulares y TV con Android, y en PC con Windows.</p></div></details>
-    <details id="help-android"><summary>¿Cómo la instalo en Android?</summary><div class="d-resp"><ol><li>Abre el archivo que se descargó, <b>Vinyl.apk</b>.</li><li>Si tu celular te lo pide, permite instalar apps desde tu navegador.</li><li>Pulsa <b>Instalar</b> y ábrela.</li></ol><p>¿La descarga se queda al 100 % y no termina? Cancélala y abre esta página en otro navegador, como Chrome.</p></div></details>
-    <details id="help-windows"><summary>¿Cómo la instalo en Windows?</summary><div class="d-resp"><ol><li>Abre el archivo que se descargó, <b>Instalar-Vinyl.exe</b>.</li><li>Si sale un aviso azul de Windows, pulsa <b>Más información</b> y luego <b>Ejecutar de todas formas</b>.</li><li>Pulsa <b>Instalar</b> y ábrela.</li></ol></div></details>
-    <details><summary>¿Cómo la pongo en mi TV?</summary><div class="d-resp"><ol><li>Instala Vinyl en tu celular y conéctalo al mismo Wi-Fi que la TV.</li><li>En Vinyl, entra a <b>Integración de dispositivos</b> y toca <b>Enviar Vinyl a mi televisor</b>.</li><li>Sigue los pasos que salen en la pantalla.</li></ol><p>¿Prefieres instalarla a mano? Usa el archivo <a href="https://github.com/Eduardo2506/VinylPC-Phone/releases/download/descargar/Vinyl.apk">para TV de 64 bits</a> o, si no abre, el <a href="https://github.com/Eduardo2506/VinylPC-Phone/releases/download/descargar/Vinyl-32bits.apk">de 32 bits</a>.</p></div></details>
+    <details open><summary data-t="anunciosP">¿Tiene anuncios?</summary><div class="d-resp" data-t="anunciosR"><p>No. Vinyl es gratis y no tiene anuncios.</p></div></details>
+    <details><summary data-t="cuentaP">¿Tengo que crear una cuenta?</summary><div class="d-resp" data-t="cuentaR"><p>No. La abres y pones música. Solo inicias sesión si quieres traer tus listas de otra app, como Spotify.</p></div></details>
+    <details><summary data-t="internetP">¿Suena sin internet?</summary><div class="d-resp" data-t="internetR"><p>Sí. Lo que descargues suena sin conexión, y tus propios archivos también.</p></div></details>
+    <details><summary data-t="dondeP">¿Dónde funciona?</summary><div class="d-resp" data-t="dondeR"><p>En celulares y TV con Android, y en PC con Windows.</p></div></details>
+    <details id="help-android"><summary data-t="androidP">¿Cómo la instalo en Android?</summary><div class="d-resp" data-t="androidR"><ol><li>Abre el archivo que se descargó, <b>Vinyl.apk</b>.</li><li>Si tu celular te lo pide, permite instalar apps desde tu navegador.</li><li>Pulsa <b>Instalar</b> y ábrela.</li></ol><p>¿La descarga se queda al 100 % y no termina? Cancélala y abre esta página en otro navegador, como Chrome.</p></div></details>
+    <details id="help-windows"><summary data-t="windowsP">¿Cómo la instalo en Windows?</summary><div class="d-resp" data-t="windowsR"><ol><li>Abre el archivo que se descargó, <b>Instalar-Vinyl.exe</b>.</li><li>Si sale un aviso azul de Windows, pulsa <b>Más información</b> y luego <b>Ejecutar de todas formas</b>.</li><li>Pulsa <b>Instalar</b> y ábrela.</li></ol></div></details>
+    <details><summary data-t="teleP">¿Cómo la pongo en mi TV?</summary><div class="d-resp" data-t="teleR"><ol><li>Instala Vinyl en tu celular y conéctalo al mismo Wi-Fi que la TV.</li><li>En Vinyl, entra a <b>Integración de dispositivos</b> y toca <b>Enviar Vinyl a mi televisor</b>.</li><li>Sigue los pasos que salen en la pantalla.</li></ol><p>¿Prefieres instalarla a mano? Usa el archivo <a href="https://github.com/Eduardo2506/VinylPC-Phone/releases/download/descargar/Vinyl.apk">para TV de 64 bits</a> o, si no abre, el <a href="https://github.com/Eduardo2506/VinylPC-Phone/releases/download/descargar/Vinyl-32bits.apk">de 32 bits</a>.</p></div></details>
     </div>
   </section>
 
   <section class="final" id="descargar">
-    <h2>Dale play.</h2>
-    <div class="f-botones"><a class="first" data-para="android" href="https://github.com/Eduardo2506/VinylPC-Phone/releases/download/descargar/Vinyl.apk">Descargar para Android</a><a data-para="windows" href="https://github.com/Eduardo2506/VinylPC-Phone/releases/download/descargar/Instalar-Vinyl.exe">Descargar para Windows</a></div>
+    <h2 data-t="finalTitulo">Dale play.</h2>
+    <div class="f-botones"><a class="first" data-para="android" href="https://github.com/Eduardo2506/VinylPC-Phone/releases/download/descargar/Vinyl.apk" data-t="paraAndroid">Descargar para Android</a><a data-para="windows" href="https://github.com/Eduardo2506/VinylPC-Phone/releases/download/descargar/Instalar-Vinyl.exe" data-t="paraWindows">Descargar para Windows</a></div>
     <div class="f-luz"></div>
     <div class="f-disco" aria-hidden="true"><svg viewBox="0 0 168 168"><circle cx="84" cy="84" r="84" fill="#fff"/><path d="M33 84a51 51 0 0 1 51-51M135 84a51 51 0 0 1-51 51" fill="none" stroke="#0a0a0c" stroke-width="19" stroke-linecap="round"/><circle cx="84" cy="84" r="22" fill="#0a0a0c"/><circle cx="84" cy="84" r="3" fill="#fff"/></svg></div>
     <div class="f-pie"></div>
@@ -589,424 +200,8 @@
   <p id="ask-words"></p>
   <div class="answers">
     <button type="button" id="ask-back"></button>
-    <a id="ask-go" href="#">Descargar</a>
+    <a id="ask-go" href="#" data-t="descargar">Descargar</a>
   </div>
 </dialog>
-<script>
-  const agent = navigator.userAgent;
-  const device = /iPhone|iPad|iPod/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1) ? "iphone" : /Android/.test(agent) ? "android" : /Windows NT/.test(agent) ? "windows" : "other";
-  const ways = [...document.querySelectorAll(".way, .f-botones a")].map(link => [link.dataset.para || link.id, link]);
-  const ask = document.getElementById("ask");
-  const [title, words, go, back] = ["ask-title", "ask-words", "ask-go", "ask-back"].map(id => document.getElementById(id));
-  let ready = null;
-
-  if (device === "windows") {
-    for (const [kind, link] of ways) link.classList.toggle("first", kind === "windows");
-  }
-  document.getElementById("iphone").hidden = device !== "iphone";
-
-  function show(heading, text, link) {
-    title.textContent = heading;
-    words.textContent = text;
-    go.hidden = !link;
-    if (link) go.href = link;
-    back.textContent = link ? "Cancelar" : "Entendido";
-    ask.showModal();
-    back.focus();
-  }
-
-  function warning(kind) {
-    if (device === "iphone") return ["No funciona en iPhone", "Este archivo no se puede instalar en un iPhone ni en un iPad."];
-    if (kind === "windows" && device === "android") return ["Este archivo es para PC", "Estás en un celular, y aquí no se puede instalar. ¿Quieres descargarlo de todas formas?"];
-    if (kind === "android" && device === "windows") return ["Este archivo es para celular", "Estás en una PC, y aquí no se puede instalar. ¿Quieres descargarlo de todas formas?"];
-    return null;
-  }
-
-  for (const [kind, link] of ways) {
-    link.addEventListener("click", event => {
-      const file = link.href.split("/").pop();
-      if (ready && !ready.includes(file)) {
-        event.preventDefault();
-        return show("Todavía se está preparando", "La última versión estará lista en unos minutos. Vuelve a intentarlo dentro de un rato.");
-      }
-      const warned = warning(kind);
-      if (warned) {
-        event.preventDefault();
-        return show(...warned, link.href);
-      }
-      const help = document.getElementById(`help-${kind}`);
-      help.open = true;
-      help.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-    });
-  }
-  go.addEventListener("click", () => ask.close());
-  back.addEventListener("click", () => ask.close());
-  ask.addEventListener("click", event => { if (event.target === ask) ask.close(); });
-
-  fetch("https://api.github.com/repos/Eduardo2506/VinylPC-Phone/releases/tags/descargar")
-    .then(answer => answer.ok ? answer.json() : answer.status === 404 ? { assets: [] } : null)
-    .then(page => { if (page) ready = page.assets.map(file => file.name); })
-    .catch(() => {});
-
-  function letra(root) {
-  const lines = [...root.querySelectorAll('.line')], stack = root.querySelector('.stack'), btn = root.querySelector('.pause');
-  const n = lines.length / 3;
-  let at = n + 1, timers = [], playing = true, seen = true;
-  const clear = () => { timers.forEach(clearTimeout); timers = []; };
-  const later = (f, ms) => timers.push(setTimeout(f, ms));
-  const place = () => { stack.style.transform = 'translateY(' + -lines[at].offsetTop + 'px)'; };
-  const show = (all) => {
-  clear();
-  lines.forEach((l, i) => { l.classList.toggle('on', i === at); if (i !== at) for (const w of l.children) w.classList.remove('sung'); });
-  place();
-  const words = [...lines[at].children];
-  if (all) { words.forEach((w) => w.classList.add('sung')); return; }
-  const step = Math.min(340, 2300 / words.length);
-  words.forEach((w, k) => later(() => w.classList.add('sung'), 260 + k * step));
-  later(next, 3300);
-  };
-  const next = () => {
-  if (at + 1 >= 2 * n) {
-  root.classList.add('jump'); at -= n;
-  lines.forEach((l, i) => { l.classList.toggle('on', i === at); for (const w of l.children) w.classList.toggle('sung', i === at); });
-  place(); void stack.offsetHeight; root.classList.remove('jump');
-  }
-  at++; show();
-  };
-  const set = (on) => { playing = on; root.classList.toggle('stopped', !on); btn.setAttribute('aria-label', on ? 'Pausar' : 'Reproducir'); if (on && seen) show(); else show(true); };
-  const tap = () => set(!playing);
-  const pick = (e) => { const l = e.target.closest('.line'); if (!l) return; const i = lines.indexOf(l); at = n + (i % n); set(true); };
-  const size = () => { root.classList.add('jump'); place(); void stack.offsetHeight; root.classList.remove('jump'); };
-  btn.addEventListener('click', tap); stack.addEventListener('click', pick); addEventListener('resize', size);
-  const io = new IntersectionObserver(([e]) => { const was = seen; seen = e.isIntersecting; if (was && !seen) clear(); if (!was && seen && playing) show(); });
-  io.observe(root); show();
-  if (document.fonts) document.fonts.ready.then(size);
-  return () => { clear(); io.disconnect(); btn.removeEventListener('click', tap); stack.removeEventListener('click', pick); removeEventListener('resize', size); };
-  }
-  letra(document.getElementById("letra"));
-
-  function ambiente(root) {
-  const songs = [{"c": ["#b2a8e0", "#b2a8e0"], "f": "ambiente-fondo-0.webp"}, {"c": ["#39e09b", "#94e0ba"], "f": "ambiente-fondo-1.webp"}, {"c": ["#53e0df", "#acd5e0"], "f": "ambiente-fondo-2.webp"}, {"c": ["#e07861", "#e07861"], "f": "ambiente-fondo-3.webp"}, {"c": ["#6aa1e0", "#dadde0"], "f": "ambiente-fondo-4.webp"}, {"c": ["#9dc5e0", "#9dc5e0"], "f": "ambiente-fondo-5.webp"}, {"c": ["#e0221b", "#e0665b"], "f": "ambiente-fondo-6.webp"}];
-  const $ = (q) => root.querySelector(q), $$ = (q) => [...root.querySelectorAll(q)];
-  const cards = $$('.card'), items = $$('.item'), nows = $$('.now'), hues = $$('.hue i'), walls = $$('.wall i');
-  const canvas = $('.pc canvas'), ctx = canvas.getContext('2d'), dusk = $('.dusk'), btn = $('.pause');
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const n = songs.length, W = canvas.width, H = canvas.height, U = H / 1080, SEG = 1536, mod = (a, b) => ((a % b) + b) % b;
-  let ready = false, at = 0, playing = true, seen = false, raf = 0, last = 0, turn = 0, top = 0;
-  const PLACES = [[0, 1, 0, 1], [200, .84, .7, 1], [305, .72, .73, 1], [366, .63, .75, 0]];
-  const rowY = (s) => s < 0 ? 416 + 46 * s : 416 + 73 * Math.min(s, 1) + 62 * Math.max(s - 1, 0);
-  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
-  let tones = songs[0].c.map(rgb);
-  const swap = (pair, style, fast) => {
-  const up = pair[1 - top], down = pair[top];
-  Object.assign(up.style, style); up.style.zIndex = 1; down.style.zIndex = 0;
-  if (!fast) up.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, easing: 'cubic-bezier(.23,1,.32,1)' });
-  };
-  const show = (fast) => {
-  const s = songs[at];
-  root.style.setProperty('--a', s.c[0]);
-  swap(hues, { backgroundImage: `linear-gradient(90deg, ${s.c[0]} 30%, ${s.c[1]} 72%)` }, fast);
-  swap(walls, { backgroundImage: `url("${s.f}")` }, fast);
-  top = 1 - top;
-  cards.forEach((c, i) => {
-  const away = mod(i - at + 3, n) - 3, p = PLACES[Math.abs(away)], side = Math.sign(away);
-  c.style.transform = `perspective(57.3cqw) translateX(${side * p[0] / 19.2}cqw) rotateY(${-side * p[2]}rad) scale(${p[1]})`;
-  c.style.opacity = p[3]; c.style.zIndex = 5 - Math.abs(away); c.style.visibility = p[3] ? '' : 'hidden';
-  c.tabIndex = p[3] ? 0 : -1; if (away) c.removeAttribute('aria-current'); else c.setAttribute('aria-current', 'true');
-  });
-  items.forEach((r, i) => {
-  const slot = mod(i - at + 1, 2 * n) - 1;
-  r.style.transform = `translateY(${rowY(slot) / 19.2}cqw)`;
-  r.style.opacity = slot < 0 || slot > 7 ? 0 : 1 - Math.min(Math.max((slot - 5.6) / 2.6, 0), 1);
-  r.style.zIndex = slot ? 0 : 1; r.classList.toggle('on', slot === 0);
-  });
-  nows.forEach((e, i) => e.classList.toggle('on', i === at));
-  turn = 0;
-  };
-  const smooth = (a, b, x) => { x = Math.min(Math.max((x - a) / (b - a), 0), 1); return x * x * (3 - 2 * x); };
-  const SCALE = 1.19, DEPTH = Math.ceil(56 * 2.56 * U), px = [], half = 1920 + 1080;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-  const l = x, r = W - 1 - x, t = y, b = H - 1 - y, far = Math.min(l, r, t, b);
-  if (far >= DEPTH) { x = W - DEPTH - 1; continue; }
-  let along;
-  if (far === t) along = l < r ? (l < DEPTH ? l - t * t / Math.max(l, 1) : l) : (r < DEPTH ? W - r + t * t / Math.max(r, 1) : l);
-  else if (far === r) along = W + (t < DEPTH ? t - r * r / Math.max(t, 1) : b < DEPTH ? H - b + r * r / Math.max(b, 1) : t);
-  else if (far === b) along = W + H + (r < DEPTH ? r - b * b / Math.max(r, 1) : l < DEPTH ? W - l + b * b / Math.max(l, 1) : r);
-  else along = 2 * W + H + (b < DEPTH ? b - l * l / Math.max(b, 1) : t < DEPTH ? H - t + l * l / Math.max(t, 1) : b);
-  px.push((y * W + x) * 4, Math.floor(mod(along / (2 * (W + H)), 1) * SEG) % SEG, far / U);
-  }
-  const P = Int32Array.from(px), img = ctx.createImageData(W, H), out = img.data;
-  const G = Array.from({ length: 5 }, () => new Float32Array(SEG)), T = new Float32Array(SEG * 3);
-  const EXP = Float32Array.from({ length: 256 }, (_, i) => Math.exp(-i / 32)), BELL = Float32Array.from({ length: 256 }, (_, i) => Math.exp(-((i / 100) ** 2)));
-  let lap = .06, push = 0, hold = 0, level = .55, rest = 9, on = still ? 1 : 0, w0 = 0, w1 = .37, clockT = 0, beat = 0;
-  const ink = tones.map((t) => [...t]);
-  const light = (dt) => {
-  const go = (now, to, up, down) => now + (to - now) * (1 - Math.exp(-dt * (to > now ? up : down)));
-  on = go(on, playing ? 1 : 0, 3, 1.7); rest += dt;
-  if (playing && !still) {
-  clockT += dt;
-  if (clockT > .64) { clockT -= .64; beat++; push = beat % 2 ? .92 : .7; level = Math.max(level, push); rest = 0; hold = .17; }
-  }
-  hold -= dt; if (hold <= 0) push *= Math.exp(-dt / .12);
-  if (rest > .12) level = go(level, still ? .62 : .42, 3, 3.6);
-  if (!still) { lap = mod(lap + dt * (.085 + .56 * push), 1); w0 = mod(w0 + dt * (.022 + .12 * push), 1); w1 = mod(w1 - dt * (.013 - .05 * push), 1); }
-  for (let k = 0; k < 2; k++) for (let c = 0; c < 3; c++) ink[k][c] = still ? tones[k][c] : go(ink[k][c], tones[k][c], 3.4, 3.4);
-  for (let i = 0; i < SEG; i++) {
-  const a = i / SEG, tr = mod(a - lap, 1) * 2, pl = tr % 1;
-  const own = .5 + .5 * Math.min(smooth(0, .08, pl), 1 - smooth(.9, 1, pl)), first = tr < 1 ? own : 1 - own;
-  const lit = Math.pow(Math.min(pl / .87, 1), 1.2) * (1 - smooth(.86, .995, pl)) * level;
-  let bump = .5 + .5 * (.62 * Math.sin((a - w0) * 94.25) + .38 * Math.sin((a - w1) * 56.55));
-  const al = (a * 2 * half) % half, near = Math.min(al, Math.abs(al - 1920), half - al), q = 170 * SCALE;
-  bump = .32 + (bump - .32) * smooth(q * .25, q, near);
-  G[0][i] = (.2 + 3.7 * lit * Math.sqrt(lit) * (.8 + .4 * bump)) * on; G[1][i] = 32 / ((2.4 + 2.6 * lit) * SCALE);
-  G[2][i] = (.08 + 1.24 * lit) * on; const wide = (10 + lit * (9 + 27 * bump)) * SCALE; G[3][i] = 100 / wide;
-  for (let c = 0; c < 3; c++) T[i * 3 + c] = ink[0][c] * first + ink[1][c] * (1 - first);
-  }
-  for (let k = 0; k < P.length; k += 3) {
-  const o = P[k], s = P[k + 1], f = P[k + 2], e1 = f * G[1][s] | 0, e2 = f * G[3][s] | 0;
-  const e = (e1 < 256 ? G[0][s] * EXP[e1] : 0) + (e2 < 256 ? G[2][s] * BELL[e2] : 0);
-  const w = e > 1 ? Math.min((e - 1) * .2, .62) : 0;
-  for (let c = 0; c < 3; c++) out[o + c] = (T[s * 3 + c] * (1 - w) + w) * 255;
-  out[o + 3] = Math.min(e, 1) * 255;
-  }
-  ctx.putImageData(img, 0, 0);
-  dusk.style.opacity = .9 - on * (.42 + .5 * Math.min(level, 1)) ;
-  };
-  const frame = (now) => {
-  raf = requestAnimationFrame(frame);
-  if (now - last < 30) return;
-  const dt = Math.min((now - last) / 1000, .05); last = now;
-  light(dt); if (playing && (turn += dt) > 6) pick(at + 1);
-  };
-  const wake = () => { cancelAnimationFrame(raf); if (still) light(9); else if (seen && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(frame); } };
-  const set = (v) => { playing = v; root.classList.toggle('stopped', !v); btn.setAttribute('aria-label', v ? 'Pausar la luz' : 'Encender la luz'); if (still) light(9); };
-  const pick = (i) => { at = mod(i, n); tones = songs[at].c.map(rgb); show(); if (still) light(9); };
-  const tap = () => set(!playing);
-  btn.addEventListener('click', tap);
-  cards.forEach((c, i) => c.onclick = () => { if (i === at) return tap(); pick(i); if (!playing) set(true); });
-  const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen && !ready) { ready = true; songs.forEach((s) => { new Image().src = s.f; }); } wake(); });
-  io.observe(root); document.addEventListener('visibilitychange', wake); show(true); light(.4);
-  return () => { cancelAnimationFrame(raf); io.disconnect(); btn.removeEventListener('click', tap); document.removeEventListener('visibilitychange', wake); };
-  }
-  ambiente(document.getElementById("ambiente"));
-
-  function sigue(root) {
-  const mesa = root.querySelector('.mesa'), fly = root.querySelector('.vuela'), devs = [...root.querySelectorAll('.eq-dev')];
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches, tour = ['cel', 'pc', 'cel', 'tv'];
-  let on = 'cel', step = 0, sec = 67, seen = false, mine = false, left = 0, wait = 0, tick = 0, run = null;
-  const box = (e) => {
-  const s = e.getBoundingClientRect(), m = mesa.getBoundingClientRect(), z = m.width / mesa.offsetWidth || 1;
-  return [(s.left - m.left) / z, (s.top - m.top) / z, s.width / z / 300];
-  };
-  const slot = (d) => {
-  return box(root.querySelector(`.${d}-d .hueco`));
-  };
-  const css = ([x, y, k]) => `translate(${x}px, ${y}px) scale(${k})`;
-  const here = () => box(fly);
-  const place = () => { if (run) { run.cancel(); run = null; } fly.style.transform = css(slot(on)); };
-  const paint = () => {
-  const t = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
-  root.querySelectorAll('.va').forEach((e) => { e.textContent = t; });
-  root.querySelectorAll('.linea i').forEach((e) => { e.style.transform = `scaleX(${sec / 192})`; });
-  };
-  const move = (d) => {
-  if (d === on) return;
-  const a = here(), b = slot(d); on = d;
-  root.classList.remove('en-cel', 'en-pc', 'en-tv'); root.classList.add('en-' + d);
-  if (run) run.cancel();
-  fly.style.transform = css(b);
-  if (still) { fly.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300 }); return; }
-  const lift = Math.min(90, 30 + Math.hypot(b[0] - a[0], b[1] - a[1]) * .12), n = 14, frames = [];
-  for (let i = 0; i <= n; i++) {
-  const t = i / n, up = 4 * t * (1 - t), k = a[2] + (b[2] - a[2]) * t, big = k * (1 + .1 * up), off = (big - k) * 150;
-  frames.push({ transform: css([a[0] + (b[0] - a[0]) * t - off, a[1] + (b[1] - a[1]) * t - lift * up - off, big]) });
-  }
-  run = fly.animate(frames, { duration: 850, easing: 'cubic-bezier(.77,0,.175,1)' });
-  };
-  const auto = () => { clearTimeout(wait); if (seen && !mine && !still && left > 0) wait = setTimeout(() => { left--; step = (step + 1) % tour.length; move(tour[step]); auto(); }, left === tour.length ? 2200 : 3600); };
-  const beat = () => { clearInterval(tick); if (seen) tick = setInterval(() => { sec = sec >= 191 ? 67 : sec + 1; paint(); }, 1000); };
-  const pick = (e) => { mine = true; clearTimeout(wait); move(e.currentTarget.dataset.en); };
-  devs.forEach((d) => d.addEventListener('click', pick)); addEventListener('resize', place);
-  root.classList.add('en-cel'); place(); paint();
-  const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen && step === 0) left = tour.length; auto(); beat(); }, { threshold: .35 });
-  io.observe(mesa);
-  return () => { clearTimeout(wait); clearInterval(tick); io.disconnect(); devs.forEach((d) => d.removeEventListener('click', pick)); removeEventListener('resize', place); };
-  }
-  sigue(document.getElementById("sigue"));
-
-  function cara(root) {
-  const $ = (s) => root.querySelector(s), $$ = (s) => [...root.querySelectorAll(s)];
-  const box = $('.repro'), caja = $('.caja'), gira = $('.gira'), tabs = $$('.estilos button'), names = ['disco', 'poster', 'linea', 'reloj'];
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let on = 0, sec = 70, seen = false, mine = false, left = 0, wait = 0, tick = 0, spin = null;
-  const spot = () => {
-  const w = box.clientWidth, h = box.clientHeight, small = w < h, k = w / 1280;
-  const deck = small ? w * .985 : Math.min(h / 1.406, w * .485), top = (h - deck * 1.406) / 2;
-  const pu = small ? w * .88 : Math.min(h * 1.02, w * .5), pk = pu / 640;
-  if (on === 0) { const r = .526 * 1.406 * deck / 2; return { deck, top, pk, x: .162 * deck - r, y: top + .703 * deck - r, s: 2 * r, cut: 'inset(0px 0px 0px 0px round 400px)' }; }
-  if (on === 1) {
-  const mx = pu * .04, my = pu * .3, r = pu * .953, s = Math.max(pu, my + r), x = (mx + r - s) / 2, u = 800 / s, px = (n) => (n * u).toFixed(1) + 'px';
-  return { deck, top, pk, x, y: 0, s, cut: `inset(${px(my - r)} ${px(x + s - mx - r)} ${px(s - my - r)} ${px(mx - r - x)} round ${px(r)})` };
-  }
-  if (on === 2) return small ? { deck, top, pk, x: 20, y: 20, s: 60, cut: 'inset(0px 0px 0px 0px round 210px)' } : { deck, top, pk, x: 30 * k, y: 34 * k, s: 84 * k, cut: 'inset(0px 0px 0px 0px round 210px)' };
-  return small ? { deck, top, pk, x: 20, y: h - 88, s: 54, cut: 'inset(0px 0px 0px 0px round 180px)' } : { deck, top, pk, x: 330 * k, y: h - 122 * k, s: 58 * k, cut: 'inset(0px 0px 0px 0px round 180px)' };
-  };
-  const place = (fast) => {
-  const p = spot();
-  if (fast) { caja.classList.add('fijo'); }
-  caja.style.transform = `translate(${p.x}px, ${p.y}px) scale(${p.s / 800})`; caja.style.clipPath = p.cut;
-  $$('.plato').forEach((e) => { e.style.cssText = `overflow:visible;left:0;top:${p.top}px;width:${p.deck}px;height:${p.deck * 1.406}px`; });
-  $('.arcos').style.cssText = `overflow:visible;left:0;top:0;width:${1280 * p.pk}px;height:${800 * p.pk}px`;
-  if (fast) { void caja.offsetWidth; caja.classList.remove('fijo'); }
-  paint();
-  };
-  const paint = () => {
-  const t = sec / 192, w = box.clientWidth, small = w < box.clientHeight;
-  const time = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
-  $$('.va').forEach((e) => { e.textContent = time; });
-  $$('.brazo').forEach((e) => { e.style.transform = `rotate(${on === 0 ? 98.37 + (113.32 - 98.37) * t : 88}deg)`; });
-  $('.va-arco').style.strokeDashoffset = 1 - t; $('.punto').style.transform = `rotate(${-16.41 + (42.40 + 16.41) * t}deg)`;
-  const wide = $('.toda').offsetWidth, edge = small ? 16 : w * .0234, gap = w * .011, lo = edge + wide + gap, hi = Math.max(lo + 1, w * (small ? 1 : .93) - edge - wide - gap), line = lo + (hi - lo) * t;
-  $('.pasado').style.transform = `translateX(${line - w}px)`; $('.ida').style.transform = `translateX(${line - gap - wide}px)`; $('.toda').style.transform = `translateX(${line + gap}px)`;
-  $('.hilo i').style.transform = `scaleX(${t})`;
-  };
-  const turn = () => {
-  if (still) return;
-  if (on === 0) { if (spin) spin.cancel(); spin = gira.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: 13846, iterations: Infinity, delay: 500 }); if (!seen) spin.pause(); }
-  else if (spin) {
-  const m = new DOMMatrix(getComputedStyle(gira).transform), a = Math.atan2(m.b, m.a) * 180 / Math.PI;
-  spin.cancel(); spin = null; gira.animate([{ transform: `rotate(${a}deg)` }, { transform: 'rotate(0deg)' }], { duration: 700, easing: 'cubic-bezier(.77,0,.175,1)' });
-  }
-  };
-  const show = (i) => {
-  if (i === on) return; on = i;
-  names.forEach((n, k) => box.classList.toggle('d-' + n, k === i));
-  tabs.forEach((b, k) => b.setAttribute('aria-pressed', k === i)); $('.estilos').style.setProperty('--k', i);
-  place(); turn();
-  };
-  const auto = () => { clearTimeout(wait); if (seen && !mine && !still && left > 0) wait = setTimeout(() => { left--; show((on + 1) % 4); auto(); }, left === 4 ? 2600 : 3200); };
-  const beat = () => { clearInterval(tick); if (seen) tick = setInterval(() => { sec = sec >= 191 ? 70 : sec + 1; paint(); }, 1000); };
-  const pick = (e) => { mine = true; clearTimeout(wait); show(tabs.indexOf(e.currentTarget)); };
-  const size = () => place(true);
-  tabs.forEach((b) => b.addEventListener('click', pick)); addEventListener('resize', size);
-  place(true); turn(); if (document.fonts) document.fonts.ready.then(size);
-  const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen && on === 0) left = 4; if (spin) { if (seen) spin.play(); else spin.pause(); } auto(); beat(); }, { threshold: .4 });
-  io.observe(box);
-  return () => { clearTimeout(wait); clearInterval(tick); io.disconnect(); if (spin) spin.cancel(); tabs.forEach((b) => b.removeEventListener('click', pick)); removeEventListener('resize', size); };
-  }
-  cara(document.getElementById("cara"));
-
-  function queson(root) {
-  const songs = [["Lunes en Marte", "Cometa Once", "ambiente-portada-3.webp"], ["Siesta", "Patio Verde", "ambiente-portada-1.webp"], ["Kilómetro 9", "La Curva", "ambiente-portada-6.webp"], ["Café con lluvia", "Dos Paraguas", "ambiente-portada-2.webp"]];
-  const shots = [...root.querySelectorAll('.toma')], btn = root.querySelector('button'), dio = root.querySelector('.dio'), art = dio.querySelector('img'), name = dio.querySelector('b'), who = dio.querySelector('i');
-  let at = 0, wait = 0, busy = false, started = false;
-  const listen = (i) => {
-  clearTimeout(wait); busy = true;
-  root.classList.remove('hallada-s'); root.classList.add('oyendo-s');
-  wait = setTimeout(() => {
-  at = i; shots.forEach((s, k) => s.classList.toggle('si', k === i));
-  }, started ? 300 : 0);
-  const sharp = shots[i].querySelector('.clara'), ready = Promise.all([sharp, new Image()].map((im, k) => { if (k) im.src = songs[i][2]; return im.decode ? im.decode().catch(() => {}) : 0; }));
-  setTimeout(() => ready.then(() => {
-  name.textContent = songs[i][0]; who.textContent = songs[i][1]; art.src = songs[i][2];
-  root.classList.remove('oyendo-s'); root.classList.add('hallada-s'); busy = false;
-  }), 3000);
-  started = true;
-  };
-  const next = () => { if (!busy) listen((at + 1) % songs.length); };
-  btn.addEventListener('click', next);
-  const io = new IntersectionObserver(([e]) => { if (e.isIntersecting && !started) listen(0); }, { threshold: .45 });
-  io.observe(root);
-  return () => { clearTimeout(wait); io.disconnect(); btn.removeEventListener('click', next); };
-  }
-  queson(document.getElementById("cancion"));
-
-  function trae(root) {
-  const box = root.querySelector('.t-escena'), plane = root.querySelector('.t-plano'), wave = root.querySelector('.t-onda');
-  const all = (q) => [...root.querySelectorAll(q)], nodes = all('.t-nodo'), says = all('.t-dice p'), labels = all('.t-sello img'), tones = all('.t-tono i');
-  const brings = [[6, 3, 0], [0, 5, 1], [1, 4, 3], [3, 6, 2], [2, 0, 5]], src = ["ambiente-portada-0.webp", "ambiente-portada-1.webp", "ambiente-portada-2.webp", "ambiente-portada-3.webp", "ambiente-portada-4.webp", "ambiente-portada-5.webp", "ambiente-portada-6.webp"];
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let on = 0, seen = false, held = false, turn = 0, timers = [], k = .6;
-  const fit = () => { const w = box.clientWidth, h = box.clientHeight; k = Math.max(w / 2400 * (w < 641 ? 1.75 : 1.06), Math.min(h / 1200, w / 1500)); plane.style.setProperty('--k', k); };
-  const mark = (list, i) => list.forEach((e, n) => e.classList.toggle('si', n === i));
-  const land = (i) => { mark(labels, i); mark(tones, i); if (!still) wave.animate([{ transform: 'scale(.36)', opacity: 1 }, { transform: 'scale(1)', opacity: 0 }], { duration: 900, easing: 'cubic-bezier(.23,1,.32,1)' }); };
-  const fly = (i, n) => {
-  const e = new Image(); e.src = src[i]; e.alt = ''; e.className = 't-viaja'; box.appendChild(e);
-  const s = e.offsetWidth / 2, icon = n.firstElementChild, a = [n.offsetLeft + n.offsetWidth / 2, n.offsetTop + icon.offsetHeight / 2], b = [box.clientWidth / 2, box.clientHeight - (1200 - 708) * k];
-  const c = [(a[0] * 1.2 + b[0] * .8) / 2, Math.min(a[1], b[1]) - box.clientHeight * .06], f = [];
-  for (let j = 0; j <= 18; j++) {
-  const t = j / 18, q = 1 - t, x = q * q * a[0] + 2 * q * t * c[0] + t * t * b[0], y = q * q * a[1] + 2 * q * t * c[1] + t * t * b[1], flat = Math.max(0, (t - .45) / .55);
-  f.push({ transform: `translate(${x - s}px, ${y - s}px) perspective(900px) rotateX(${flat * 62}deg) rotateZ(${(a[0] < b[0] ? -8 : 8) * Math.sin(t * Math.PI)}deg) scale(${.4 + Math.min(1, t * 2.6) * .6 - flat * .3})`, opacity: Math.min(1, t * 8, q * 9) });
-  }
-  e.animate(f, { duration: 1300, easing: 'cubic-bezier(.77,0,.175,1)' }).finished.then(() => { e.remove(); land(i); }, () => e.remove());
-  };
-  const clear = () => { clearTimeout(turn); timers.forEach(clearTimeout); timers = []; };
-  const show = (i) => {
-  clear(); on = i; mark(nodes, i); mark(says, i);
-  nodes.forEach((e, n) => e.setAttribute('aria-pressed', n === i));
-  if (still) { land(brings[i][2]); return; }
-  if (!seen) return;
-  brings[i].forEach((p, n) => timers.push(setTimeout(() => fly(p, nodes[i]), 150 + n * 620)));
-  if (!held) turn = setTimeout(() => show((on + 1) % nodes.length), 4200);
-  };
-  const pick = (e) => { held = true; show(nodes.indexOf(e.currentTarget)); };
-  nodes.forEach((n) => n.addEventListener('click', pick));
-  const ro = new ResizeObserver(fit); ro.observe(box); fit();
-  const io = new IntersectionObserver(([e]) => { const was = seen; seen = e.isIntersecting; root.classList.toggle('t-quieta', !seen); if (!seen) clear(); else if (!was && !held) show(on); }, { threshold: .3 });
-  io.observe(box);
-  return () => { clear(); io.disconnect(); ro.disconnect(); nodes.forEach((n) => n.removeEventListener('click', pick)); };
-  }
-  trae(document.getElementById("traer"));
-
-  function cierre(root) {
-  root.classList.add('f-espera');
-  const io = new IntersectionObserver(([e]) => { root.classList.toggle('f-quieta', !e.isIntersecting); if (e.isIntersecting) root.classList.remove('f-espera'); }, { threshold: .3 });
-  io.observe(root);
-  return () => io.disconnect();
-  }
-  cierre(document.getElementById("descargar"));
-
-  function llegadas() {
-    const soft = "cubic-bezier(.23,1,.32,1)", calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const rise = (y, x = 0) => ({ opacity: 0, translate: `${x}px ${y}px` });
-    const lights = [{ opacity: 0 }, { opacity: .6, offset: .22 }, { opacity: .3, offset: .38 }, { opacity: 1 }];
-    const title = (id) => [`#${id} h2`, [["h2", rise(38), 0, 800], [".sub, .t-dice", rise(24), 110, 700]]];
-    const plan = {
-      letra: [title("letra"), ["#letra .tv", [[".tv", { opacity: 0, scale: .93, translate: "0 80px" }, 0, 1000], [".disc", { translate: "-46% 0" }, 420, 1100], [".song", rise(18), 480, 700], [".words", rise(0, 44), 380, 900]]]],
-      ambiente: [title("ambiente"), ["#ambiente .pc", [[".room", { opacity: 0 }, 260, 1500], [".pc", lights, 0, 700], [".lean", rise(0, -36), 520, 900], [".card", { opacity: 0, scale: .72 }, 420, 900, 70]]]],
-      sigue: [title("sigue"), ["#sigue .cel-d", [[".mesa > picture", { opacity: 0 }, 420, 1300], [".luces", lights, 80, 700], [".cel-d, .vuela", lights, 80, 700], [".pc-d", { opacity: 0 }, 620, 700], [".tv-d", { opacity: 0 }, 780, 700]]]],
-      cara: [title("cara"), ["#cara .repro", [[".repro", { opacity: 0, transform: "perspective(1500px) translateY(110px) rotateX(24deg) scale(.94)" }, 0, 1100], [".estilos", rise(26), 420, 700]]]],
-      cancion: [["#cancion h2", [[".arte", { opacity: 0, scale: 1.16 }, 0, 1700], ["h2", rise(0, -54), 120, 900], [".sub", rise(0, -40), 220, 850], [".radar", rise(0, -28), 340, 800], ["button", rise(22), 460, 700]]]],
-      traer: [title("traer"), ["#traer .t-escena", [[".t-plano", { opacity: 0, translate: "0 200px" }, 0, 1200], [".t-nodo", { opacity: 0, scale: .55, translate: "0 60px" }, 120, 800, 85]]]],
-      ayuda: [title("ayuda"), ["#ayuda .d-lista", [["details", rise(34), 0, 700, 65]]]],
-      descargar: [["#descargar h2", [["h2", { opacity: 0, scale: .8, translate: "0 40px" }, 0, 900], [".f-botones", rise(24), 180, 700], [".f-luz", { opacity: 0 }, 300, 1400]]]]
-    };
-    const waiting = new Map();
-    const watch = new IntersectionObserver((seen) => {
-      for (const e of seen) {
-        if (!e.isIntersecting) continue;
-        watch.unobserve(e.target);
-        for (const a of waiting.get(e.target)) e.boundingClientRect.top < 0 ? a.cancel() : a.play();
-        waiting.delete(e.target);
-      }
-    }, { rootMargin: "0px 0px -14% 0px", threshold: .12 });
-    for (const [id, groups] of Object.entries(plan)) {
-      const root = document.getElementById(id);
-      if (!root || !root.animate) continue;
-      for (const [when, steps] of groups) {
-        const mark = document.querySelector(when), list = [];
-        if (!mark) continue;
-        for (const [who, from, delay, duration, gap = 0] of steps) root.querySelectorAll(who).forEach((el, i) => {
-          const still = calm && !Array.isArray(from);
-          if (still && !("opacity" in from)) return;
-          const a = el.animate(calm ? [{ opacity: 0 }, {}] : Array.isArray(from) ? from : [from, {}], { delay: delay + i * gap, duration, easing: Array.isArray(from) && !calm ? "linear" : soft, fill: "backwards" });
-          a.pause(); list.push(a);
-        });
-        waiting.set(mark, list); watch.observe(mark);
-      }
-    }
-  }
-  llegadas();
-</script>
 </body>
 </html>
