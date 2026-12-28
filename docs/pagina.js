@@ -144,11 +144,12 @@ const set = (on) => { playing = on; root.classList.toggle('stopped', !on); nombr
 const tap = () => set(!playing);
 const pick = (e) => { const l = e.target.closest('.line'); if (!l) return; const i = lines.indexOf(l); at = n + (i % n); set(true); };
 const size = () => { root.classList.add('jump'); place(); void stack.offsetHeight; root.classList.remove('jump'); };
-btn.addEventListener('click', tap); stack.addEventListener('click', pick); addEventListener('resize', size);
+const reword = () => { size(); show(!playing || !seen); };
+btn.addEventListener('click', tap); stack.addEventListener('click', pick); addEventListener('resize', size); addEventListener('idioma', reword);
 const io = new IntersectionObserver(([e]) => { const was = seen; seen = e.isIntersecting; if (was && !seen) clear(); if (!was && seen && playing) show(); });
 io.observe(root); show();
 if (document.fonts) document.fonts.ready.then(size);
-return () => { clear(); io.disconnect(); btn.removeEventListener('click', tap); stack.removeEventListener('click', pick); removeEventListener('resize', size); };
+return () => { clear(); io.disconnect(); btn.removeEventListener('click', tap); stack.removeEventListener('click', pick); removeEventListener('resize', size); removeEventListener('idioma', reword); };
 }
 letra(document.getElementById("letra"));
 
@@ -364,7 +365,7 @@ return () => { clearTimeout(wait); clearInterval(tick); io.disconnect(); if (spi
 cara(document.getElementById("cara"));
 
 function queson(root) {
-const songs = [["Lunes en Marte", "Cometa Once", "imagenes/ambiente-portada-3.webp"], ["Siesta", "Patio Verde", "imagenes/ambiente-portada-1.webp"], ["Kilómetro 9", "La Curva", "imagenes/ambiente-portada-6.webp"], ["Café con lluvia", "Dos Paraguas", "imagenes/ambiente-portada-2.webp"]];
+const songs = [["cancionMarte", "Cometa Once", "imagenes/ambiente-portada-3.webp"], ["cancionSiesta", "Patio Verde", "imagenes/ambiente-portada-1.webp"], ["cancionKilometro", "La Curva", "imagenes/ambiente-portada-6.webp"], ["cancionCafe", "Dos Paraguas", "imagenes/ambiente-portada-2.webp"]];
 const shots = [...root.querySelectorAll('.toma')], btn = root.querySelector('button'), dio = root.querySelector('.dio'), art = dio.querySelector('img'), name = dio.querySelector('b'), who = dio.querySelector('i');
 let at = 0, wait = 0, busy = false, started = false;
 const listen = (i) => {
@@ -373,9 +374,9 @@ root.classList.remove('hallada-s'); root.classList.add('oyendo-s');
 wait = setTimeout(() => {
 at = i; shots.forEach((s, k) => s.classList.toggle('si', k === i));
 }, started ? 300 : 0);
-const sharp = shots[i].querySelector('.clara'), ready = Promise.all([sharp, new Image()].map((im, k) => { if (k) im.src = songs[i][2]; return im.decode ? im.decode().catch(() => {}) : 0; }));
+const sharp = shots[i].querySelector('.clara'), ready = Promise.all([sharp, new Image()].map((im, k) => { if (k) im.src = imagen(songs[i][2]); return im.decode ? im.decode().catch(() => {}) : 0; }));
 setTimeout(() => ready.then(() => {
-name.textContent = songs[i][0]; who.textContent = songs[i][1]; art.src = songs[i][2];
+name.dataset.t = songs[i][0]; name.innerHTML = texto(songs[i][0]); who.textContent = songs[i][1]; art.src = imagen(songs[i][2]);
 root.classList.remove('oyendo-s'); root.classList.add('hallada-s'); busy = false;
 }), 3000);
 started = true;
@@ -398,7 +399,7 @@ const fit = () => { const w = box.clientWidth, h = box.clientHeight; k = Math.ma
 const mark = (list, i) => list.forEach((e, n) => e.classList.toggle('si', n === i));
 const land = (i) => { mark(labels, i); mark(tones, i); if (!still) wave.animate([{ transform: 'scale(.36)', opacity: 1 }, { transform: 'scale(1)', opacity: 0 }], { duration: 900, easing: 'cubic-bezier(.23,1,.32,1)' }); };
 const fly = (i, n) => {
-const e = new Image(); e.src = src[i]; e.alt = ''; e.className = 't-viaja'; box.appendChild(e);
+const e = new Image(); e.src = imagen(src[i]); e.alt = ''; e.className = 't-viaja'; box.appendChild(e);
 const s = e.offsetWidth / 2, icon = n.firstElementChild, a = [n.offsetLeft + n.offsetWidth / 2, n.offsetTop + icon.offsetHeight / 2], b = [box.clientWidth / 2, box.clientHeight - (1200 - 708) * k];
 const c = [(a[0] * 1.2 + b[0] * .8) / 2, Math.min(a[1], b[1]) - box.clientHeight * .06], f = [];
 for (let j = 0; j <= 18; j++) {

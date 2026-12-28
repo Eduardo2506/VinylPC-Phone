@@ -1,6 +1,11 @@
+function conPalabras(frase) {
+  return frase.split(" ").map(palabra => `<span>${palabra}</span>`).join(" ");
+}
+
 const textos = {
   es: {
     otro: "English",
+    cancionSiesta: "Siesta",
     otroCodigo: "en",
     pausar: "Pausar",
     reproducir: "Reproducir",
@@ -47,7 +52,22 @@ const textos = {
 
     letraTitulo: "Lyrics, big and bold.",
     letraTexto: "Follow every line as it plays.",
-    ladoBAlt: "Cover of Lado B, by Los de Prueba",
+    ladoBAlt: "Cover of Side B, by Los de Prueba",
+
+    cancionGira: "Spin the Record",
+    cancionCafe: "Coffee &amp; Rain",
+    cancionMarte: "Monday on Mars",
+    cancionAzotea: "Rooftop",
+    cancionFaro: "Lighthouse",
+    cancionKilometro: "Kilometer 9",
+    verso1: "I turn the radio on, the evening fades",
+    linea1: conPalabras("I turn the radio on, the evening fades"),
+    verso2: "Spin the record, spin the city",
+    linea2: conPalabras("Spin the record, spin the city"),
+    verso3: "If the needle skips on the same old part",
+    linea3: conPalabras("If the needle skips on the same old part"),
+    verso4: "there's something it wants to say",
+    linea4: conPalabras("there's something it wants to say"),
 
     ambienteTitulo: "Your room plays along.",
     ambienteTexto: "On your PC, the light takes its colors from the cover and moves with the music.",
@@ -120,6 +140,23 @@ function idiomaInicial() {
 
 let idioma = idiomaInicial();
 
+const conTexto = ["portada", "portada-celular", "lado-b", "cara-portada", "ambiente-portada-0", "ambiente-portada-2", "ambiente-portada-3", "ambiente-portada-4", "ambiente-portada-5", "ambiente-portada-6"];
+
+function imagen(ruta) {
+  const nombre = ruta.split("/").pop();
+  if (!conTexto.includes(nombre.replace(".webp", ""))) return ruta;
+  return idioma === "en" ? `imagenes/en/${nombre}` : `imagenes/${nombre}`;
+}
+
+function cambiarImagenes() {
+  for (const [etiqueta, atributo] of [["source", "srcset"], ["img", "src"]]) {
+    document.querySelectorAll(`${etiqueta}[${atributo}^="imagenes/"]`).forEach(e => {
+      const actual = e.getAttribute(atributo), nueva = imagen(actual);
+      if (nueva !== actual) e.setAttribute(atributo, nueva);
+    });
+  }
+}
+
 function texto(clave) {
   return textos[idioma][clave] ?? textos.es[clave];
 }
@@ -138,6 +175,7 @@ function recordarOriginales() {
 
 function traducir() {
   document.documentElement.lang = idioma;
+  cambiarImagenes();
   document.querySelectorAll("[data-t]").forEach(e => { e.innerHTML = texto(e.dataset.t); });
   document.querySelectorAll("[data-t-aria]").forEach(e => e.setAttribute("aria-label", texto(e.dataset.tAria)));
   document.querySelectorAll("[data-t-alt]").forEach(e => { e.alt = texto(e.dataset.tAlt); });
@@ -146,12 +184,20 @@ function traducir() {
     e.setAttribute("aria-label", texto("poner").replace("{cancion}", cancion).replace("{artista}", artista));
   });
   document.getElementById("idioma").lang = texto("otroCodigo");
+  dispatchEvent(new Event("idioma"));
 }
 
 function prepararIdioma() {
   recordarOriginales();
   traducir();
-  document.getElementById("idioma").addEventListener("click", () => {
+  const boton = document.getElementById("idioma"), portada = document.querySelector(".scene img");
+  const adelantar = () => {
+    const nombre = portada.currentSrc.split("/").pop();
+    new Image().src = `imagenes/${idioma === "en" ? "" : "en/"}${nombre}`;
+  };
+  boton.addEventListener("pointerenter", adelantar);
+  boton.addEventListener("focus", adelantar);
+  boton.addEventListener("click", () => {
     idioma = texto("otroCodigo");
     try { localStorage.setItem("idioma", idioma); } catch {}
     traducir();
