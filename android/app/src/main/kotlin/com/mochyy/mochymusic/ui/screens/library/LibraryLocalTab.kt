@@ -150,7 +150,7 @@ private fun LocalFolderGrid(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 pair.forEach { folder ->
                     if (folder == null) {
-                        AddFolderCard(onClick = onAddFolder, modifier = Modifier.weight(1f))
+                        LibraryAddCard(text = stringResource(R.string.lib_local_add_folder), onClick = onAddFolder, modifier = Modifier.weight(1f))
                     } else {
                         LibraryCategoryCard(
                             title = localFolderName(folder.path, folder.name),
@@ -186,7 +186,7 @@ private fun SdCardMark() {
 private val AddFolderDash = PathEffect.dashPathEffect(floatArrayOf(14f, 10f))
 
 @Composable
-private fun AddFolderCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun LibraryAddCard(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
@@ -218,7 +218,7 @@ private fun AddFolderCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
         }
         Spacer(modifier = Modifier.width(8.dp))
         Text(
-            text = stringResource(R.string.lib_local_add_folder),
+            text = text,
             color = SearchColors.Primary,
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold,

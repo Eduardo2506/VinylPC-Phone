@@ -7,6 +7,7 @@ import com.mochyy.mochymusic.ui.component.songRow
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.TextStyle
@@ -201,6 +203,8 @@ fun <T> LibraryCollectionPage(
     roundCovers: Boolean = false,
     secondsOf: ((T) -> Int)? = null,
     rowWrapper: @Composable (item: T, row: @Composable () -> Unit) -> Unit = { _, row -> row() },
+    newLabel: String? = null,
+    onNew: () -> Unit = {},
 ) {
     val playerConnection = LocalPlayerConnection.current
     val idle = remember { MutableStateFlow<MediaMetadata?>(null) }
@@ -231,6 +235,8 @@ fun <T> LibraryCollectionPage(
             value = built
         }
     }
+
+    val showsNew = newLabel != null && query.text.isBlank()
 
     if (searching) {
         BackHandler {
@@ -265,8 +271,8 @@ fun <T> LibraryCollectionPage(
                 LibraryIndexRail(
                     sections = shown.sections,
                     onSectionSelected = { key ->
-                        // +1 for the header above the rows
-                        shown.firstRowOf[key]?.let { row -> glide.glideTo(row + 1) }
+                        val rowsAbove = if (showsNew) 2 else 1
+                        shown.firstRowOf[key]?.let { row -> glide.glideTo(row + rowsAbove) }
                     },
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -305,6 +311,10 @@ fun <T> LibraryCollectionPage(
                     null
                 },
             )
+        }
+
+        if (showsNew) {
+            item(key = "new_entry", contentType = "new") { NewEntryRow(newLabel.orEmpty(), onNew) }
         }
 
         if (shown == null) {
@@ -370,6 +380,37 @@ fun <T> LibraryCollectionPage(
         }
 
         item(key = "bottom_spacer", contentType = "spacer") { Spacer(Modifier.height(60.dp)) }
+    }
+}
+
+@Composable
+private fun NewEntryRow(label: String, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(start = 36.dp, end = 24.dp, top = 9.dp, bottom = 9.dp),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.size(39.dp).clip(TrackShape).background(BoneColor),
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.add),
+                contentDescription = null,
+                tint = Color.White.copy(alpha = 0.85f),
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        Text(
+            text = label,
+            style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
+            color = Color.White.copy(alpha = 0.9f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 11.dp),
+        )
     }
 }
 

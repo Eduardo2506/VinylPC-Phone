@@ -193,6 +193,9 @@ fun LibraryHomeScreen(
     val resyncAll = if (tab == LibraryTab.Imported) rememberResyncAll(navController) else null
     val openTransfer = { kind: TransferKind -> menuState.showTransferSheet(kind, importViewModel) }
 
+    var creatingPlaylist by remember { mutableStateOf(false) }
+    if (creatingPlaylist) NewPlaylistSheet(navController, onDismiss = { creatingPlaylist = false })
+
     Box(modifier = modifier.fillMaxSize()) {
         LibraryScaffold(
             title = stringResource(R.string.filter_library),
@@ -286,6 +289,7 @@ fun LibraryHomeScreen(
                         },
                         onOpen = { item -> openLibraryItem(item, navController, playerConnection, songs) },
                         onUnpin = viewModel::unpin,
+                        onNewPlaylist = { creatingPlaylist = true },
                         navController = navController,
                     )
                 }
@@ -395,6 +399,7 @@ private fun LazyListScope.libraryAllTab(
     importBanner: (@Composable () -> Unit)?,
     onOpen: (CatalogItem) -> Unit,
     onUnpin: (String) -> Unit,
+    onNewPlaylist: () -> Unit,
     navController: NavController,
 ) {
     if (rewrapBanner != null) {
@@ -414,6 +419,13 @@ private fun LazyListScope.libraryAllTab(
     // A completely empty library gets one honest message instead of four zero-count cards.
     if (songs.isEmpty() && albums == 0 && artists == 0 && playlists == 0 && youTubeLikes == null && pinnedItems.isEmpty()) {
         item(key = "empty") { LibraryEmptyState(text = stringResource(R.string.library_empty_import)) }
+        item(key = "new_playlist") {
+            LibraryAddCard(
+                text = stringResource(R.string.create_playlist),
+                onClick = onNewPlaylist,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = SearchHorizontalPadding).height(60.dp),
+            )
+        }
         return
     }
 
@@ -467,6 +479,15 @@ private fun LazyListScope.libraryAllTab(
                 LibraryCardEntry(stringResource(R.string.albums), albums, albumCovers, { navController.navigate("library/albums") }),
                 LibraryCardEntry(stringResource(R.string.artists), artists, artistCovers, { navController.navigate("library/artists") }, roundCovers = true),
             ),
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+    }
+
+    item(key = "new_playlist") {
+        LibraryAddCard(
+            text = stringResource(R.string.create_playlist),
+            onClick = onNewPlaylist,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = SearchHorizontalPadding).height(60.dp),
         )
         Spacer(modifier = Modifier.height(10.dp))
     }

@@ -5,8 +5,10 @@ package com.mochyy.mochymusic.ui.screens.library
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -19,6 +21,7 @@ import com.mochyy.mochymusic.db.entities.Song
 import com.mochyy.mochymusic.extensions.toMediaItem
 import com.mochyy.mochymusic.playback.PlayerConnection
 import com.mochyy.mochymusic.playback.queues.ListQueue
+import com.mochyy.mochymusic.ui.component.CreatePlaylistDialog
 import com.mochyy.mochymusic.ui.component.LocalMenuState
 import com.mochyy.mochymusic.ui.menu.AlbumMenu
 import com.mochyy.mochymusic.ui.menu.ArtistMenu
@@ -137,6 +140,9 @@ internal fun LibraryPlaylistsPage(navController: NavController) {
     val menuState = LocalMenuState.current
     val scope = rememberCoroutineScope()
     val title = stringResource(R.string.playlists)
+    var creating by remember { mutableStateOf(false) }
+
+    if (creating) NewPlaylistSheet(navController, onDismiss = { creating = false })
 
     LibraryCollectionPage(
         title = title,
@@ -164,5 +170,19 @@ internal fun LibraryPlaylistsPage(navController: NavController) {
             scope.playGathered(player, title, shuffle) { ordered.flatMap { list -> database.playlistSongs(list.id).first().map { it.song } } }
         },
         navController = navController,
+        newLabel = stringResource(R.string.create_playlist),
+        onNew = { creating = true },
+    )
+}
+
+@Composable
+internal fun NewPlaylistSheet(navController: NavController, onDismiss: () -> Unit) {
+    var created by remember { mutableStateOf<String?>(null) }
+    CreatePlaylistDialog(
+        onDismiss = {
+            onDismiss()
+            created?.let { navController.navigate("local_playlist/$it") }
+        },
+        onPlaylistCreated = { created = it },
     )
 }
