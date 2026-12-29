@@ -15,6 +15,7 @@ pub(crate) struct Wish {
     pub strength: f32,
     pub reach: f32,
     pub every_screen: bool,
+    pub calm: bool,
 }
 
 #[derive(Default)]
@@ -447,6 +448,7 @@ impl Band {
 #[cfg(windows)]
 mod screens {
     use super::{Band, Feed, Light, Side, Wish};
+    use crate::rhythm::Rhythm;
     use std::sync::atomic::Ordering;
     use std::time::{Duration, Instant};
     use windows::core::w;
@@ -463,6 +465,7 @@ mod screens {
 
     const DEPTH: f32 = 0.135;
     const LOOK: Duration = Duration::from_millis(1500);
+    const SHARE: f64 = 0.9;
 
     #[derive(Clone, Copy, PartialEq, Eq)]
     struct Screen {
@@ -625,6 +628,7 @@ mod screens {
         let mut looked: Option<Instant> = None;
         let (mut away, mut saving, mut shown) = (false, false, false);
         let mut last = Instant::now();
+        let mut rhythm = Rhythm::new(SHARE);
         let mut shades = Vec::new();
         while !feed.over.load(Ordering::Relaxed) {
             let mut message = MSG::default();
@@ -644,6 +648,7 @@ mod screens {
             if looked.is_none_or(|at| at.elapsed() > LOOK) {
                 looked = Some(Instant::now());
                 saving = on_battery();
+                rhythm.listen();
                 let list = screens(want.every_screen);
                 away = busy(&list);
                 if list != now {
@@ -673,8 +678,14 @@ mod screens {
                 panes.iter().flat_map(|(_, all)| all).for_each(|p| p.show(visible));
                 shown = visible;
             }
-            let frame = if !visible && !playing { 200 } else if saving { 45 } else { 33 };
-            std::thread::sleep(Duration::from_millis(frame).saturating_sub(last.elapsed()));
+            rhythm.spent(last.elapsed());
+            rhythm.calm = want.calm;
+            let next = match (visible || playing, saving) {
+                (false, _) => last + Duration::from_millis(200),
+                (_, true) => last + Duration::from_millis(45),
+                _ => rhythm.next(last),
+            };
+            std::thread::sleep(next.saturating_duration_since(Instant::now()));
         }
     }
 }
@@ -684,7 +695,7 @@ mod tests {
     use super::*;
 
     fn wish(playing: bool) -> Wish {
-        Wish { playing, tones: [[0.88, 0.05, 0.24], [0.89, 0.71, 0.05]], two: true, sparks: true, pulse: None, strength: 0.75, reach: 0.7, every_screen: false }
+        Wish { playing, tones: [[0.88, 0.05, 0.24], [0.89, 0.71, 0.05]], two: true, sparks: true, pulse: None, strength: 0.75, reach: 0.7, every_screen: false, calm: false }
     }
 
     fn drum(t: f32) -> [f32; 4] {
@@ -716,6 +727,26 @@ mod tests {
         let mut ear = Ear::default();
         let hum = (0..360).filter(|i| ear.hears(0.4 + 0.02 * (*i as f32 * 0.3).sin(), 0.1, 0.028).0.is_some()).count();
         assert!(hum <= 1, "{hum}");
+    }
+
+    #[test]
+    fn faster_screens_hear_the_same_kicks_and_run_the_same_lap() {
+        let run = |hz: f32| {
+            let (mut light, mut ear, mut hits, mut far) = (Light::new(), Ear::default(), 0, 0.0);
+            for i in 0..(10.0 * hz) as usize {
+                let (bands, before) = (drum(i as f32 / hz), light.lap);
+                hits += usize::from(ear.hears(bands[0], bands[2], 1.0 / hz).0.is_some());
+                light.step(&wish(true), bands, [1280.0, 720.0], 1.0 / hz);
+                far += (light.lap - before).rem_euclid(1.0);
+            }
+            (hits, far)
+        };
+        let (_, usual) = run(30.0);
+        for hz in [60.0, 75.0, 144.0, 240.0] {
+            let (hits, far) = run(hz);
+            assert!((14..=16).contains(&hits), "{hz}: {hits}");
+            assert!((far / usual - 1.0).abs() < 0.12, "{hz}: {far} {usual}");
+        }
     }
 
     #[test]

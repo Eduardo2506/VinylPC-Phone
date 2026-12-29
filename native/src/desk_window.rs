@@ -1,3 +1,4 @@
+use crate::rhythm::Rhythm;
 use crate::{configure_surface, gfx, pick_alpha_mode, pick_color_space, pick_surface_format, shell, ui};
 use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::Arc;
@@ -21,7 +22,7 @@ use winit::window::{Window, WindowId};
 
 const FRAME: Duration = Duration::from_millis(33);
 const SAVING: Duration = Duration::from_millis(50);
-const TOUCHED: Duration = Duration::from_millis(16);
+const SHARE: f64 = 0.9;
 const REST: Duration = Duration::from_millis(120);
 const LOOK: Duration = Duration::from_millis(300);
 const PLACE: Duration = Duration::from_secs(3);
@@ -85,6 +86,8 @@ pub(crate) struct DeskWindow {
     looked: Option<Instant>,
     placed: Instant,
     last: Instant,
+    due: Instant,
+    rhythm: Rhythm,
 }
 
 fn screen() -> Option<(RECT, i32)> {
@@ -171,7 +174,7 @@ impl DeskWindow {
         };
         configure_surface(&surface, &gpu.device, &config);
         let now = Instant::now();
-        let mut desk = Self { window, hwnd, parent, raised: icons.is_some(), surface, config, scene: gfx::Scene::new(), ui: ui::Ui::new(), screen: area, bar, seen: true, shown: false, saving: false, held: false, wheel: None, moving: true, song: None, looked: None, placed: now, last: now };
+        let mut desk = Self { window, hwnd, parent, raised: icons.is_some(), surface, config, scene: gfx::Scene::new(), ui: ui::Ui::new(), screen: area, bar, seen: true, shown: false, saving: false, held: false, wheel: None, moving: true, song: None, looked: None, placed: now, last: now, due: now, rhythm: Rhythm::new(SHARE) };
         desk.place();
         Ok(desk)
     }
@@ -205,6 +208,7 @@ impl DeskWindow {
         }
         self.looked = Some(now);
         self.saving = on_battery();
+        self.rhythm.listen();
         if now.saturating_duration_since(self.placed) > PLACE {
             self.placed = now;
             if let Some((area, bar)) = screen() {
@@ -255,7 +259,7 @@ impl DeskWindow {
         moved || turned || rolled != 0
     }
 
-    pub fn tick(&mut self, now: Instant, time: f32, gpu: &gfx::Gpu, renderer: &mut gfx::Renderer, text: &mut gfx::TextSystem, shell: &mut shell::Shell) -> Instant {
+    pub fn tick(&mut self, now: Instant, time: f32, beside: Duration, gpu: &gfx::Gpu, renderer: &mut gfx::Renderer, text: &mut gfx::TextSystem, shell: &mut shell::Shell) -> Instant {
         self.look(now, gpu);
         let wanted = shell.has_desk_song();
         if wanted != self.shown {
@@ -272,20 +276,20 @@ impl DeskWindow {
         let fresh = self.song.as_ref() != Some(&song);
         self.song = Some(song);
         self.moving |= touched || fresh || shell.picture_landed();
-        let pace = if touched || self.held {
-            TOUCHED
-        } else if self.saving {
-            SAVING
-        } else {
-            FRAME
-        };
+        self.rhythm.calm = shell.calm_ambience() && !touched && !self.held;
+        if touched || self.held {
+            self.due = self.due.min(self.rhythm.next(self.last));
+        }
         if !self.moving {
             return now + if self.ui.input.pointer.is_some() { FRAME } else { REST };
         }
-        if now.saturating_duration_since(self.last) >= pace {
+        if now >= self.due {
             self.moving = self.draw(now, time, gpu, renderer, text, shell);
+            self.rhythm.spent(now.elapsed() + beside);
+            let calm = self.saving && !touched && !self.held;
+            self.due = if calm { now + SAVING } else { self.rhythm.next(now) };
         }
-        self.last + pace
+        self.due
     }
 
     fn draw(&mut self, now: Instant, time: f32, gpu: &gfx::Gpu, renderer: &mut gfx::Renderer, text: &mut gfx::TextSystem, shell: &mut shell::Shell) -> bool {
@@ -324,6 +328,7 @@ pub(crate) struct Trial<'a> {
     pub until: Instant,
     pub desk: Option<DeskWindow>,
     pub drawn: u32,
+    pub late: u32,
 }
 
 impl winit::application::ApplicationHandler for Trial<'_> {
@@ -343,14 +348,15 @@ impl winit::application::ApplicationHandler for Trial<'_> {
         let now = Instant::now();
         let Some(desk) = self.desk.as_mut().filter(|d| now < self.until && !d.lost()) else {
             let seen = self.desk.as_ref().map(|d| (d.seen, d.shown, d.lost()));
-            println!("desk drew {} frames in {:.1}s, (seen, shown, lost) {seen:?}", self.drawn, self.begun.elapsed().as_secs_f32());
+            println!("desk drew {} frames in {:.1}s, {:.1} fps at the end, (seen, shown, lost) {seen:?}", self.drawn, self.begun.elapsed().as_secs_f32(), self.late as f32 / 5.0);
             self.desk = None;
             event_loop.exit();
             return;
         };
         let before = desk.last;
-        let next = desk.tick(now, self.begun.elapsed().as_secs_f32(), self.gpu, self.renderer, self.text, self.shell);
+        let next = desk.tick(now, self.begun.elapsed().as_secs_f32(), Duration::ZERO, self.gpu, self.renderer, self.text, self.shell);
         self.drawn += u32::from(desk.last != before);
+        self.late += u32::from(desk.last != before && self.until - now < Duration::from_secs(5));
         event_loop.set_control_flow(winit::event_loop::ControlFlow::WaitUntil(next));
     }
 }

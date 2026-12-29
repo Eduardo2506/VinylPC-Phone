@@ -9,6 +9,8 @@ mod firewall;
 mod float_window;
 #[cfg(windows)]
 mod desk_window;
+#[cfg(windows)]
+mod rhythm;
 mod gfx;
 mod i18n;
 #[cfg(target_os = "linux")]
@@ -358,6 +360,8 @@ struct Running {
     desk: Option<desk_window::DeskWindow>,
     #[cfg(windows)]
     desk_retry: Option<Instant>,
+    #[cfg(windows)]
+    drawn_in: Duration,
     #[cfg(any(target_os = "linux", windows))]
     tray: TrayWindow,
     // the finger on the glass on a touch screen, how fast a flicked list is still gliding, and whether the pointer goes once the finger's gone
@@ -910,7 +914,8 @@ impl Running {
             }
         }
         let time = self.started.elapsed().as_secs_f32();
-        let next = self.desk.as_mut()?.tick(now, time, &self.gpu, &mut self.renderer, &mut self.text, &mut self.shell);
+        let beside = if self.last_frame.elapsed() < Duration::from_millis(100) { self.drawn_in } else { Duration::ZERO };
+        let next = self.desk.as_mut()?.tick(now, time, beside, &self.gpu, &mut self.renderer, &mut self.text, &mut self.shell);
         if self.shell.window_request.is_some() {
             self.dirty = true;
         }
@@ -1003,6 +1008,8 @@ impl Running {
             desk: None,
             #[cfg(windows)]
             desk_retry: None,
+            #[cfg(windows)]
+            drawn_in: Duration::ZERO,
             #[cfg(any(target_os = "linux", windows))]
             tray: TrayWindow::default(),
             finger: None,
@@ -1337,6 +1344,10 @@ impl Running {
         drop(view);
         window.pre_present_notify();
         self.gpu.queue.present(frame);
+        #[cfg(windows)]
+        {
+            self.drawn_in = self.last_frame.elapsed();
+        }
         if suboptimal {
             self.config.width = size.width.max(1);
             self.config.height = size.height.max(1);
@@ -2347,7 +2358,7 @@ fn headless(args: &[String], gpu_prefs: &gfx::GpuPrefs) -> Result<(), String> {
         let begun = Instant::now();
         let until = begun + Duration::from_secs_f32(long);
         let events = winit::event_loop::EventLoop::new().map_err(|e| e.to_string())?;
-        let mut trial = desk_window::Trial { gpu: &gpu, renderer: &mut renderer, text: &mut text, shell: &mut shell, begun, until, desk: None, drawn: 0 };
+        let mut trial = desk_window::Trial { gpu: &gpu, renderer: &mut renderer, text: &mut text, shell: &mut shell, begun, until, desk: None, drawn: 0, late: 0 };
         events.run_app(&mut trial).map_err(|e| e.to_string())?;
     }
     if flag("--desk") {

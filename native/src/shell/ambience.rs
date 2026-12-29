@@ -12,6 +12,7 @@ use crate::ui::{col, div, id, id_at, paint, row, text, El, Ui};
 use serde_json::json;
 
 const LIGHT: &[&str] = &["ambience", "light"];
+const CALM: &[&str] = &["ambience", "calm"];
 const PLAIN: [[f32; 3]; 2] = [[1.0, 0.94, 0.86], [0.7, 0.82, 1.0]];
 
 #[derive(Default)]
@@ -19,7 +20,7 @@ pub(crate) struct Ambience {
     glow: Option<Glow>,
     asked: String,
     tones: Option<[[f32; 3]; 2]>,
-    told: Option<(bool, [[f32; 3]; 2], [u32; 2], [bool; 3])>,
+    told: Option<(bool, [[f32; 3]; 2], [u32; 2], [bool; 3], bool)>,
     sample: Option<Light>,
     pulse: Option<Pulse>,
 }
@@ -32,6 +33,10 @@ impl Shell {
     pub(crate) fn set_light(&mut self, on: bool) {
         set_pref(&mut self.settings, LIGHT, json!(on));
         self.backend.update_settings(self.settings.clone());
+    }
+
+    pub(crate) fn calm_ambience(&self) -> bool {
+        pref_bool(&self.settings, CALM, false)
     }
 
     fn light_ways(&self) -> [bool; 3] {
@@ -68,13 +73,14 @@ impl Shell {
         let tones = self.ambience.tones.unwrap_or(PLAIN);
         let size = [pref_f32(&self.settings, &["ambience", "strength"], 0.75), pref_f32(&self.settings, &["ambience", "reach"], 0.7)];
         let ways = self.light_ways();
-        let told = (playing, tones, size.map(f32::to_bits), ways);
+        let calm = self.calm_ambience();
+        let told = (playing, tones, size.map(f32::to_bits), ways, calm);
         let pulse = self.player.pulse();
         let same = self.ambience.pulse.as_ref().is_some_and(|p| p.same(&pulse));
         if same && self.ambience.told == Some(told) {
             return;
         }
-        let wish = Wish { playing, tones, pulse: Some(pulse.clone()), strength: size[0], reach: size[1], every_screen: ways[0], two: ways[1], sparks: ways[2] };
+        let wish = Wish { playing, tones, pulse: Some(pulse.clone()), strength: size[0], reach: size[1], every_screen: ways[0], two: ways[1], sparks: ways[2], calm };
         match &self.ambience.glow {
             Some(glow) => glow.tell(wish),
             None => self.ambience.glow = Some(Glow::start(wish)),
@@ -125,7 +131,7 @@ fn preview<'a>(shell: &mut Shell, ui: &mut Ui, on: bool) -> El<'a> {
     let still = !animations_enabled(&shell.settings);
     let size = [pref_f32(&shell.settings, &["ambience", "strength"], 0.75), pref_f32(&shell.settings, &["ambience", "reach"], 0.7)];
     let ways = shell.light_ways();
-    let wish = Wish { playing: on, tones: shell.ambience.tones.unwrap_or(PLAIN), pulse: None, strength: size[0], reach: size[1], every_screen: false, two: ways[1], sparks: false };
+    let wish = Wish { playing: on, tones: shell.ambience.tones.unwrap_or(PLAIN), pulse: None, strength: size[0], reach: size[1], every_screen: false, two: ways[1], sparks: false, calm: false };
     let bands = if playing { shell.player.theme_audio() } else { [0.0, 0.3, 0.0, 0.0] };
     if on && !still {
         ui.keep_moving();
@@ -217,6 +223,7 @@ pub(super) fn page<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'
     let (r_quality, quality_to) = pick_row(ui, "am-desk-quality", "Video quality", &["1080p", "720p", "480p"], quality);
     let style = DESK_STYLES.iter().position(|s| *s == pref_str(&shell.settings, DESK_STYLE, "")).unwrap_or(0);
     let (r_style, style_to) = pick_row(ui, "am-desk-style", "Lyrics style", &["Poster", "Classic"], style);
+    let (r_pace, pace_to) = pick_row(ui, "am-pace", "Smoothness", &["Monitor", "30 fps"], usize::from(shell.calm_ambience()));
     let mut keep = |path: &[&str], value: serde_json::Value| {
         set_pref(&mut shell.settings, path, value);
         *dirty = true;
@@ -246,6 +253,9 @@ pub(super) fn page<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'
     }
     if let Some(v) = style_to {
         keep(DESK_STYLE, json!(DESK_STYLES[v]));
+    }
+    if let Some(v) = pace_to {
+        keep(CALM, json!(v == 1));
     }
     if let Some(v) = dim_to {
         keep(DESK_DIM, json!(v));
@@ -288,6 +298,8 @@ pub(super) fn page<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'
         .child(crate::ui::div().h(12.0))
         .child_if(cfg!(windows), || desktop)
         .child_if(cfg!(windows), || crate::ui::div().h(12.0))
+        .child_if(cfg!(windows) && (on || desk), || card_group().child(r_pace))
+        .child_if(cfg!(windows) && (on || desk), || crate::ui::div().h(12.0))
         .child(card_group().child(r_float))
 }
 
