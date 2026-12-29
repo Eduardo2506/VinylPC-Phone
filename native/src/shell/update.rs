@@ -9,7 +9,7 @@ use crate::theme::{bold, font, TEXT, TEXT_SECONDARY};
 use crate::ui::{col, id, row, text_raw, El, Ui};
 use serde_json::json;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 use vinyl_core::updater::{Prepared, Release};
 
 pub(crate) const VERSION: &str = match option_env!("VINYL_VERSION") {
@@ -17,8 +17,9 @@ pub(crate) const VERSION: &str = match option_env!("VINYL_VERSION") {
     None => env!("CARGO_PKG_VERSION"),
 };
 const SELF_UPDATE_OFF: bool = option_env!("VINYL_VERSION").is_none();
-const LOOK_EVERY: Duration = Duration::from_secs(4 * 3600);
-const WAKE_EVERY: Duration = Duration::from_secs(10 * 60);
+const LOOK_EVERY: Duration = Duration::from_secs(15 * 60);
+const WAKE_EVERY: Duration = Duration::from_secs(5 * 60);
+const BACK_AFTER: Duration = Duration::from_secs(2 * 60);
 
 static DUE: AtomicBool = AtomicBool::new(false);
 
@@ -33,6 +34,7 @@ pub(crate) struct UpdateState {
     note: Option<String>,
     manual: bool,
     told: Option<String>,
+    looked: Option<Instant>,
 }
 
 impl Shell {
@@ -42,6 +44,7 @@ impl Shell {
             return;
         }
         self.update.checking = true;
+        self.update.looked = Some(Instant::now());
         self.update.manual = manual;
         self.update.note = manual.then(|| "Checking...".to_string());
         let previews = pref_bool(&self.settings, &["updates", "previews"], false);
@@ -78,8 +81,20 @@ impl Shell {
         if crate::notice::was_clicked() {
             self.window_request = Some(super::WindowRequest::Show);
         }
+        if DUE.swap(false, Ordering::SeqCst) {
+            self.look_quietly();
+        }
+    }
+
+    pub(crate) fn look_again(&mut self) {
+        if !SELF_UPDATE_OFF && self.update.looked.is_some_and(|at| at.elapsed() >= BACK_AFTER) {
+            self.look_quietly();
+        }
+    }
+
+    fn look_quietly(&mut self) {
         let busy = self.update.checking || self.update.progress.is_some() || self.update.ready.is_some();
-        if DUE.swap(false, Ordering::SeqCst) && !busy && auto_update_check(&self.settings) {
+        if !busy && auto_update_check(&self.settings) {
             self.check_update(false);
         }
     }

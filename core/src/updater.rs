@@ -99,10 +99,14 @@ fn compare_versions(a: &str, b: &str) -> Option<Ordering> {
 }
 
 // the newest release later than the running one, or none when this is already the latest
-pub async fn check(http: &reqwest::Client, current: &str, previews: bool) -> Result<Option<Release>, String> {
-    let list = match from_api(http, previews).await {
-        Ok(list) => list,
-        Err(why) => from_feed(http).await.map_err(|_| why)?,
+pub async fn check(http: &reqwest::Client, current: &str, previews: bool, manual: bool) -> Result<Option<Release>, String> {
+    let quiet = if manual || previews { None } else { from_feed(http).await.ok().filter(|list| !list.is_empty()) };
+    let list = match quiet {
+        Some(list) => list,
+        None => match from_api(http, previews).await {
+            Ok(list) => list,
+            Err(why) => from_feed(http).await.map_err(|_| why)?,
+        },
     };
     Ok(list
         .into_iter()
@@ -432,6 +436,16 @@ mod tests {
             let (version, link) = phone_app(&reqwest::Client::new(), arch).await.unwrap();
             println!("{version} {link}");
             assert!(link.ends_with(&format!("-{arch}.apk")));
+        }
+    }
+
+    #[tokio::test]
+    #[ignore]
+    async fn a_new_version_is_found_online_quietly_and_by_hand() {
+        for manual in [false, true] {
+            let release = check(&reqwest::Client::new(), "1.1.20", false, manual).await.unwrap().unwrap();
+            println!("{manual} {} {:?}", release.version, release.asset_url);
+            assert!(newer(&release.version, "1.1.20") && release.asset_url.is_some());
         }
     }
 

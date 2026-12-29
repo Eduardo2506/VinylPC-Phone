@@ -485,6 +485,7 @@ impl ApplicationHandler for App {
                 if focused {
                     #[cfg(any(target_os = "linux", windows))]
                     r.shell.set_tray_window_visible(true);
+                    r.shell.look_again();
                     r.unfocused_since = None;
                     r.surface_occluded = false;
                     r.os_occluded = false;

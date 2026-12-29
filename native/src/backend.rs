@@ -1845,7 +1845,7 @@ impl Backend {
                                     Some(Reply::Profiles(news))
                                 }
                                 Request::CheckUpdate { previews, manual } => {
-                                    let news = match updater::check(&innertube.http, crate::shell::update::VERSION, previews).await {
+                                    let news = match updater::check(&innertube.http, crate::shell::update::VERSION, previews, manual).await {
                                         Ok(Some(release)) => UpdateNews::Available(release),
                                         Ok(None) => UpdateNews::UpToDate { manual },
                                         Err(message) => UpdateNews::CheckFailed { message, manual },
