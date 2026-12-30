@@ -19,7 +19,14 @@ data class LyricsEntity(
     fun stillStands(now: Long = System.currentTimeMillis()): Boolean =
         lyrics != LYRICS_NOT_FOUND || now - missedAt < MISS_KEPT_MS
 
+    fun keeping(before: LyricsEntity?): LyricsEntity =
+        if (before != null && before.lyrics == lyrics) before.copy(provider = provider, missedAt = missedAt) else this
+
+    fun mayBeAnotherSong(): Boolean = missedAt == 0L && provider in GuessedByLength
+
     companion object {
+        private val GuessedByLength = setOf("LrcLib", "LrcRed", "Deezer", "NetEase", "QQMusic", "Kugou")
+
         const val LYRICS_NOT_FOUND = "LYRICS_NOT_FOUND"
 
         // how long a song no source had lyrics for is left alone, long enough to spare the servers and short enough to pick up lyrics added later
@@ -30,7 +37,7 @@ data class LyricsEntity(
             id = id,
             lyrics = lyrics,
             provider = provider,
-            missedAt = if (lyrics == LYRICS_NOT_FOUND) System.currentTimeMillis() else 0L,
+            missedAt = System.currentTimeMillis(),
         )
     }
 }

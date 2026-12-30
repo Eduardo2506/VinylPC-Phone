@@ -1500,16 +1500,15 @@ class MusicService :
             Triple(mediaMetadata, showLyrics, visible)
         }.collectLatest(scope) { (mediaMetadata, showLyrics, visible) ->
             // skip background lyrics fetches when the ui is hidden so track changes don't wake every lyrics provider
-            if (visible && showLyrics && mediaMetadata != null && database.lyrics(mediaMetadata.id)
-                    .first()?.stillStands() != true
-            ) {
+            val saved = if (visible && showLyrics && mediaMetadata != null) database.lyrics(mediaMetadata.id).first() else null
+            if (visible && showLyrics && mediaMetadata != null && (saved?.stillStands() != true || saved?.mayBeAnotherSong() == true)) {
                 // brief debounce so rapid track skips cancel before hitting any lyrics server
                 delay(350)
                 val lyricsWithProvider = lyricsHelper.getLyrics(mediaMetadata)
                 // offline or packs still loading: nothing was asked; try again once ready
                 if (com.mochyy.mochymusic.lyrics.LyricsHelper.shouldCache(lyricsWithProvider)) {
                     database.query {
-                        upsert(LyricsEntity.fromLookup(mediaMetadata.id, lyricsWithProvider.lyrics, lyricsWithProvider.provider))
+                        upsert(LyricsEntity.fromLookup(mediaMetadata.id, lyricsWithProvider.lyrics, lyricsWithProvider.provider).keeping(saved))
                     }
                 }
             }

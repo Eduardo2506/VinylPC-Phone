@@ -1,5 +1,6 @@
 package com.vinyl.essentials.kugou
 
+import com.vinyl.essentials.directlyrics.songScore
 import com.vinyl.essentials.kugou.models.DownloadLyricsResponse
 import com.vinyl.essentials.kugou.models.Keyword
 import com.vinyl.essentials.kugou.models.SearchLyricsResponse
@@ -50,7 +51,7 @@ object KuGou {
     suspend fun getLyrics(title: String, artist: String, duration: Int, album: String? = null): Result<String> =
         runCatching {
             val keyword = generateKeyword(title, artist, album)
-            getLyricsCandidate(keyword, duration)?.let { candidate ->
+            getLyricsCandidate(keyword, duration, title, artist)?.let { candidate ->
                 Base64.Default.decode(downloadLyrics(candidate.id, candidate.accesskey).content).decodeToString()
                     .normalize()
             } ?: throw IllegalStateException("No lyrics candidate")
@@ -75,15 +76,21 @@ object KuGou {
     }
 
     suspend fun getLyricsCandidate(
-        keyword: Keyword, duration: Int
+        keyword: Keyword, duration: Int, title: String, artist: String
     ): SearchLyricsResponse.Candidate? {
         searchSongs(keyword).data.info.forEach { song ->
-            if (duration == -1 || abs(song.duration - duration) <= DURATION_TOLERANCE) {
+            if ((duration == -1 || abs(song.duration - duration) <= DURATION_TOLERANCE) &&
+                songScore(listOf(song.songname), listOf(song.singername), song.duration, title, artist, duration) > 0
+            ) {
                 val candidate = searchLyricsByHash(song.hash).candidates.firstOrNull()
                 if (candidate != null) return candidate
             }
         }
-        return searchLyricsByKeyword(keyword, duration).candidates.firstOrNull()
+        return searchLyricsByKeyword(keyword, duration).candidates.firstOrNull { found ->
+            val names = listOf(found.song, found.singer)
+            val seconds = if (found.duration > 10_000) found.duration / 1000 else found.duration
+            songScore(names, names, seconds.toInt(), title, artist, duration) > 0
+        }
     }
 
     suspend fun searchSongs(keyword: Keyword) =

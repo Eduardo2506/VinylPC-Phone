@@ -36,7 +36,7 @@ constructor(
                 com.mochyy.mochymusic.lyrics.LyricsUtils.isSyllableSplit(existing.lyrics)
             // lyrics kept from a source the app no longer asks are fetched again from the ones it does
             val retiredSource = existing != null && existing.provider in RetiredProviders
-            if (existing != null && existing.stillStands() && !staleSyllableSplit && !retiredSource) return@launch
+            if (existing != null && existing.stillStands() && !existing.mayBeAnotherSong() && !staleSyllableSplit && !retiredSource) return@launch
 
             val lyricsWithProvider = lyricsHelper.getLyrics(mediaMetadata)
             // nothing was asked (offline or packs still loading): allow retry next time and don't poison the 7-day miss cache
@@ -45,7 +45,7 @@ constructor(
                 return@launch
             }
             database.query {
-                upsert(LyricsEntity.fromLookup(id, lyricsWithProvider.lyrics, lyricsWithProvider.provider))
+                upsert(LyricsEntity.fromLookup(id, lyricsWithProvider.lyrics, lyricsWithProvider.provider).keeping(existing))
             }
         }
     }

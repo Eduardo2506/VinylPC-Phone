@@ -187,7 +187,7 @@ constructor(
         lyricsHelper.rememberChoice(mediaMetadata.id, choice)
         viewModelScope.launch(Dispatchers.IO) {
             database.query {
-                upsert(LyricsEntity(mediaMetadata.id, choice.lyrics, choice.provider))
+                upsert(LyricsEntity.fromLookup(mediaMetadata.id, choice.lyrics, choice.provider))
             }
         }
     }

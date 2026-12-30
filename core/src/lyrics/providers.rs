@@ -208,12 +208,13 @@ impl LyricsMatch {
 
     pub fn normalize(text: &str) -> String {
         let re = Regex::new(r"\s*[(（\[【「『《].*?[)）\]】」』》]").unwrap();
-        let stripped = re.replace_all(text, "");
-        stripped
-            .to_lowercase()
-            .chars()
-            .filter(|c| c.is_alphanumeric())
-            .collect()
+        let bare = Self::plain(&re.replace_all(text, ""));
+        if bare.is_empty() { Self::plain(text) } else { bare }
+    }
+
+    fn plain(text: &str) -> String {
+        use unicode_normalization::{char::is_combining_mark, UnicodeNormalization};
+        text.nfd().filter(|c| !is_combining_mark(*c)).collect::<String>().to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect()
     }
 
     pub fn similarity(first: &str, second: &str) -> f64 {
@@ -271,54 +272,76 @@ pub fn best_match<Ref: Clone>(
     artist: &str,
     duration_sec: i64,
 ) -> Option<Ref> {
-    let wanted_title = LyricsMatch::normalize(title);
-    let wanted_artist = LyricsMatch::normalize(artist);
-    if wanted_title.is_empty() {
-        return None;
-    }
     let mut best: Option<(Ref, i32)> = None;
     for candidate in candidates {
         if duration_sec > 0 && (candidate.duration_sec - duration_sec).abs() > 8 {
             continue;
         }
-        let title_score = candidate
-            .titles
-            .iter()
-            .map(|t| LyricsMatch::normalize(t))
-            .filter(|n| !n.is_empty())
-            .map(|name| {
-                if name == wanted_title {
-                    2
-                } else if name.contains(&wanted_title) || wanted_title.contains(&name) {
-                    1
-                } else {
-                    0
-                }
-            })
-            .max()
-            .unwrap_or(0);
-        if title_score == 0 {
-            continue;
-        }
-        let artist_score = if !wanted_artist.is_empty()
-            && candidate
-                .artists
-                .iter()
-                .map(|a| LyricsMatch::normalize(a))
-                .any(|name| {
-                    !name.is_empty()
-                        && (wanted_artist.contains(&name) || name.contains(&wanted_artist))
-                }) {
-            2
-        } else {
-            0
-        };
-        let score = title_score + artist_score;
-        if best.as_ref().map(|(_, s)| score > *s).unwrap_or(true) {
+        let score = song_score(&candidate.titles, &candidate.artists, candidate.duration_sec, title, artist, duration_sec);
+        if score > best.as_ref().map_or(0, |(_, s)| *s) {
             best = Some((candidate.r#ref.clone(), score));
         }
     }
     best.map(|(r, _)| r)
+}
+
+const UNSURE_TOLERANCE: i64 = 3;
+
+fn song_score(titles: &[String], artists: &[String], found_sec: i64, title: &str, artist: &str, duration_sec: i64) -> i32 {
+    let wanted_title = LyricsMatch::normalize(title);
+    if wanted_title.is_empty() {
+        return 0;
+    }
+    let title_score = titles
+        .iter()
+        .map(|t| LyricsMatch::normalize(t))
+        .filter(|found| !found.is_empty())
+        .map(|found| match () {
+            _ if found == wanted_title => 2,
+            _ if found.contains(&wanted_title) || wanted_title.contains(&found) => 1,
+            _ => 0,
+        })
+        .max()
+        .unwrap_or(0);
+    if title_score == 0 {
+        return 0;
+    }
+    match same_artist(artist, artists, &wanted_title) {
+        Some(true) => title_score + 2,
+        Some(false) => 0,
+        None if title_score == 2 && duration_sec > 0 && (found_sec - duration_sec).abs() <= UNSURE_TOLERANCE => 1,
+        None => 0,
+    }
+}
+
+fn same_artist(wanted: &str, found: &[String], wanted_title: &str) -> Option<bool> {
+    let ours = artist_parts(wanted);
+    let theirs: Vec<String> = found.iter().flat_map(|name| artist_parts(name)).collect();
+    if ours.is_empty() || theirs.is_empty() {
+        return None;
+    }
+    let holds = |whole: &str, part: &str| part.chars().count() >= if is_latin(part) { 3 } else { 2 } && whole.contains(part);
+    let together = theirs.iter().any(|their| {
+        ours.iter().any(|our| our == their || holds(our, their) || holds(their, our)) || (their != wanted_title && holds(wanted_title, their))
+    });
+    let latin = |parts: &[String]| parts.iter().any(|part| is_latin(part));
+    if together {
+        Some(true)
+    } else if latin(&ours) == latin(&theirs) {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+fn is_latin(text: &str) -> bool {
+    text.chars().any(|c| c.is_ascii_alphabetic() || ('\u{c0}'..='\u{24f}').contains(&c))
+}
+
+fn artist_parts(text: &str) -> Vec<String> {
+    static BREAKS: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    let breaks = BREAKS.get_or_init(|| Regex::new(r"(?i)[,;/&+|·、，()（）]|\s(?:and|x|y|e|feat\.?|ft\.?|featuring|with|con|vs\.?)\s").unwrap());
+    breaks.split(text).map(LyricsMatch::plain).filter(|part| !part.is_empty()).collect()
 }
 
 #[derive(Clone, Debug)]
@@ -698,6 +721,7 @@ pub async fn lrclib_lyrics(http: &LyricsHTTP, query: &LyricsQuery) -> Option<Str
             ("artist_name", Some(&clean_artist)),
             ("album_name", query.album.as_deref()),
         ],
+        vec![("track_name", Some(&clean_title)), ("artist_name", Some(&clean_artist))],
         vec![("track_name", Some(&clean_title))],
         vec![("q", Some(&q_both))],
         vec![("q", Some(&clean_title))],
@@ -720,11 +744,15 @@ pub async fn lrclib_lyrics(http: &LyricsHTTP, query: &LyricsQuery) -> Option<Str
                 .get("plainLyrics")
                 .string()
                 .filter(|s| !s.trim().is_empty());
-            if synced.is_some() || plain.is_some() {
+            let track_name = item.get("trackName").string().unwrap_or_default();
+            let artist_name = item.get("artistName").string().unwrap_or_default();
+            let duration = item.get("duration").double().unwrap_or(0.0);
+            let names = (std::slice::from_ref(&track_name), std::slice::from_ref(&artist_name));
+            if (synced.is_some() || plain.is_some()) && song_score(names.0, names.1, duration as i64, &clean_title, &query.artist, query.duration) > 0 {
                 tracks.push(Track {
-                    track_name: item.get("trackName").string().unwrap_or_default(),
-                    artist_name: item.get("artistName").string().unwrap_or_default(),
-                    duration: item.get("duration").double().unwrap_or(0.0),
+                    track_name,
+                    artist_name,
+                    duration,
                     synced,
                     plain,
                 });
@@ -1124,7 +1152,12 @@ pub async fn kugou_lyrics(http: &LyricsHTTP, query: &LyricsQuery) -> Option<Stri
             {
                 continue;
             }
-            if let Some((id, key)) = kugou_search_lyrics(http, &[("hash", Some(&hash))]).await {
+            let named = [song.get("songname").string().unwrap_or_default()];
+            let sung = [song.get("singername").string().unwrap_or_default()];
+            if song_score(&named, &sung, song.get("duration").int().unwrap_or(0), &title, &query.artist, query.duration) == 0 {
+                continue;
+            }
+            if let Some((id, key)) = kugou_search_lyrics(http, &[("hash", Some(&hash))], None).await {
                 if let Some(lrc) = kugou_download(http, &id, &key).await {
                     return Some(lrc);
                 }
@@ -1143,6 +1176,7 @@ pub async fn kugou_lyrics(http: &LyricsHTTP, query: &LyricsQuery) -> Option<Stri
             ("keyword", Some(&keyword)),
             ("duration", dur_ms.as_deref()),
         ],
+        Some((&title, &query.artist, query.duration)),
     )
     .await?;
     kugou_download(http, &id, &key).await
@@ -1151,6 +1185,7 @@ pub async fn kugou_lyrics(http: &LyricsHTTP, query: &LyricsQuery) -> Option<Stri
 async fn kugou_search_lyrics(
     http: &LyricsHTTP,
     extra: &[(&str, Option<&str>)],
+    wanted: Option<(&str, &str, i64)>,
 ) -> Option<(String, String)> {
     let mut params = vec![
         ("ver", Some("1")),
@@ -1162,7 +1197,13 @@ async fn kugou_search_lyrics(
         .get_json("https://lyrics.kugou.com/search", &params, &[], 10)
         .await
         .ok()?;
-    let cand = json.get("candidates").array().into_iter().next()?;
+    let cand = json.get("candidates").array().into_iter().find(|found| {
+        wanted.is_none_or(|(title, artist, seconds)| {
+            let names = ["song", "singer"].map(|part| found.get(part).string().unwrap_or_default());
+            let length = found.get("duration").int().unwrap_or(0);
+            song_score(&names, &names, if length > 10_000 { length / 1000 } else { length }, title, artist, seconds) > 0
+        })
+    })?;
     let id = cand
         .get("id")
         .string()
@@ -1198,5 +1239,35 @@ async fn kugou_download(http: &LyricsHTTP, id: &str, key: &str) -> Option<String
         Some(TimedLine::to_lrc(&lines))
     } else {
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn score(found: (&str, &str, i64), wanted: (&str, &str, i64)) -> i32 {
+        song_score(&[found.0.into()], &[found.1.into()], found.2, wanted.0, wanted.1, wanted.2)
+    }
+
+    #[test]
+    fn a_song_as_long_by_someone_else_is_not_the_song() {
+        let wanted = ("GS VOL 2", "Feid, Alvaro Diaz", 235);
+        assert_eq!(score(("The Sweetest Thing - Mark G's Flavor City Remix", "Kaysha", 235), wanted), 0);
+        assert_eq!(score(("GS VOL 2", "Kaysha", 235), wanted), 0);
+        assert_eq!(score(("GS VOL 2", "Feid e Alvaro Diaz", 235), wanted), 4);
+        assert_eq!(score(("GS VOL 2", "Feid、Alvaro Díaz", 234), wanted), 4);
+        assert_eq!(score(("GS", "Feid", 234), wanted), 3);
+        assert_eq!(score(("Vuelve", "Ricky Martin", 200), ("Vuelve", "Daddy Yankee, Bad Bunny", 200)), 0);
+        assert!(score(("Tití Me Preguntó", "Bad Bunny", 243), ("Titi me pregunto", "Bad Bunny", 243)) > 0);
+        assert!(score(("Feid - GS VOL 2", "Feid", 235), ("Feid - GS VOL 2 (Official Video)", "Universal Music", 235)) > 0);
+    }
+
+    #[test]
+    fn a_name_in_another_script_needs_the_same_title_and_length() {
+        let wanted = ("Lemon", "Kenshi Yonezu", 256);
+        assert_eq!(score(("Lemon", "米津玄師", 255), wanted), 1);
+        assert_eq!(score(("Lemon", "米津玄師", 249), wanted), 0);
+        assert_eq!(score(("Lemon Tree", "米津玄師", 256), wanted), 0);
     }
 }

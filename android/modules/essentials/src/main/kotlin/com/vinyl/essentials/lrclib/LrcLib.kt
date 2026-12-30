@@ -1,6 +1,7 @@
 package com.vinyl.essentials.lrclib
 
 import com.vinyl.essentials.lrclib.models.Track
+import com.vinyl.essentials.directlyrics.songScore
 import com.vinyl.essentials.lrclib.models.bestMatchingFor
 import com.vinyl.essentials.lrclib.models.bestMatchingForRelaxed
 import io.ktor.client.HttpClient
@@ -91,44 +92,26 @@ object LrcLib {
         artist: String,
         title: String,
         album: String? = null,
+        duration: Int = -1,
     ): List<Track> {
         val cleanedTitle = cleanTitle(title)
         val cleanedArtist = cleanArtist(artist)
-
-        var results = queryLyricsWithParams(
-            trackName = cleanedTitle,
-            artistName = cleanedArtist,
-            albumName = album
-        ).filter { it.syncedLyrics != null || it.plainLyrics != null }
-
-        if (results.isNotEmpty()) return results
-
-        results = queryLyricsWithParams(
-            trackName = cleanedTitle
-        ).filter { it.syncedLyrics != null || it.plainLyrics != null }
-
-        if (results.isNotEmpty()) return results
-
-        results = queryLyricsWithParams(
-            query = "$cleanedArtist $cleanedTitle"
-        ).filter { it.syncedLyrics != null || it.plainLyrics != null }
-
-        if (results.isNotEmpty()) return results
-
-        results = queryLyricsWithParams(
-            query = cleanedTitle
-        ).filter { it.syncedLyrics != null || it.plainLyrics != null }
-
-        if (results.isNotEmpty()) return results
-
-        if (cleanedTitle != title.trim()) {
-            results = queryLyricsWithParams(
-                trackName = title.trim(),
-                artistName = artist.trim()
-            ).filter { it.syncedLyrics != null || it.plainLyrics != null }
+        val searches = buildList<suspend () -> List<Track>> {
+            add { queryLyricsWithParams(trackName = cleanedTitle, artistName = cleanedArtist, albumName = album) }
+            if (album != null) add { queryLyricsWithParams(trackName = cleanedTitle, artistName = cleanedArtist) }
+            add { queryLyricsWithParams(trackName = cleanedTitle) }
+            add { queryLyricsWithParams(query = "$cleanedArtist $cleanedTitle") }
+            add { queryLyricsWithParams(query = cleanedTitle) }
+            if (cleanedTitle != title.trim()) add { queryLyricsWithParams(trackName = title.trim(), artistName = artist.trim()) }
         }
-
-        return results
+        for (search in searches) {
+            val results = search().filter { track ->
+                (track.syncedLyrics != null || track.plainLyrics != null) &&
+                    songScore(listOf(track.trackName), listOf(track.artistName), track.duration.toInt(), cleanedTitle, artist, duration) > 0
+            }
+            if (results.isNotEmpty()) return results
+        }
+        return emptyList()
     }
 
     suspend fun getLyrics(
@@ -137,7 +120,7 @@ object LrcLib {
         duration: Int,
         album: String? = null,
     ) = runCatching {
-        val tracks = queryLyrics(artist, title, album)
+        val tracks = queryLyrics(artist, title, album, duration)
         val cleanedTitle = cleanTitle(title)
         val cleanedArtist = cleanArtist(artist)
 
@@ -169,7 +152,7 @@ object LrcLib {
         album: String? = null,
         callback: (String) -> Unit,
     ) {
-        val tracks = queryLyrics(artist, title, album)
+        val tracks = queryLyrics(artist, title, album, duration)
         val cleanedTitle = cleanTitle(title)
         val cleanedArtist = cleanArtist(artist)
         var count = 0

@@ -19,5 +19,7 @@ data class SearchLyricsResponse(
         val productFrom: String,
         val duration: Long,
         val accesskey: String,
+        val song: String = "",
+        val singer: String = "",
     )
 }
