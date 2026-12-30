@@ -1064,6 +1064,62 @@ class MusicService :
         return wrapped
     }
 
+    private var steeredPlayer: com.mochyy.mochymusic.link.remote.SteeredPlayer? = null
+    private var steeredRemote: com.mochyy.mochymusic.link.remote.RemoteControl? = null
+
+    private fun giveSession(base: ExoPlayer) {
+        val own = wrapSessionPlayer(base)
+        if (steeredPlayer == null) (mediaSession as MediaSession).player = own
+    }
+
+    private fun followSteering() {
+        if (isTelevision()) return
+        scope.launch {
+            if (!PhoneLinkHost.hasPairedDevices(this@MusicService)) PhoneLinkHost.instantiated.first { it }
+            val remote = dagger.hilt.android.EntryPointAccessors
+                .fromApplication(applicationContext, com.mochyy.mochymusic.link.remote.RemoteControlEntryPoint::class.java)
+                .remoteControl()
+            launch {
+                combine(remote.target, remote.now) { target, now -> target != null && now?.song != null }
+                    .distinctUntilChanged()
+                    .collect { steering -> showSteered(remote.takeIf { steering }) }
+            }
+            launch {
+                remote.now.map { Triple(it?.liked, it?.repeat, it?.shuffle) }
+                    .distinctUntilChanged()
+                    .collect { if (steeredPlayer != null) updateNotification() }
+            }
+        }
+    }
+
+    private fun showSteered(remote: com.mochyy.mochymusic.link.remote.RemoteControl?) {
+        if ((remote != null) == (steeredPlayer != null)) return
+        val old = steeredPlayer
+        val next = remote?.let { com.mochyy.mochymusic.link.remote.SteeredPlayer(it, scope) }
+        steeredPlayer = next
+        steeredRemote = remote
+        runCatching { (mediaSession as MediaSession).player = next ?: activeCardPlayer ?: wrapSessionPlayer(player) }
+            .onFailure { Timber.tag(TAG).e(it, "Failed to swap player in MediaSession") }
+        old?.letGo()
+        updateNotification()
+    }
+
+    private fun likeSteered(wanted: Boolean?) {
+        val remote = steeredRemote ?: return
+        val now = remote.now.value ?: return
+        val song = now.song ?: return
+        val liked = wanted ?: !now.liked
+        scope.launch(Dispatchers.IO) {
+            val stored = database.getSongByIdBlocking(song.id)?.song
+            if ((stored?.liked == true) != liked) {
+                database.transaction {
+                    if (stored == null) insert(song) { it.toggleLike() } else update(stored.toggleLike())
+                }
+            }
+            remote.like(liked)
+        }
+    }
+
     private fun trimServiceCaches() {
         val now = System.currentTimeMillis()
         val keepIds = HashSet<String>(4)
@@ -1216,9 +1272,9 @@ class MusicService :
 
         mediaLibrarySessionCallback.apply {
             service = this@MusicService
-            toggleLike = ::toggleLike
-            setLiked = ::setLiked
-            toggleStartRadio = ::toggleStartRadio
+            toggleLike = { if (steeredPlayer != null) likeSteered(null) else this@MusicService.toggleLike() }
+            setLiked = { liked -> if (steeredPlayer != null) likeSteered(liked) else this@MusicService.setLiked(liked) }
+            toggleStartRadio = { steeredRemote?.startRadio() ?: this@MusicService.toggleStartRadio() }
             toggleLibrary = ::toggleLibrary
         }
         val cardPlayer = wrapSessionPlayer(player)
@@ -1238,6 +1294,7 @@ class MusicService :
                 // the same cover comes back done at once, so a new car lyric line doesn't blank the picture while it loads again
                 ).setBitmapLoader(CacheBitmapLoader(CoilBitmapLoader(this, scope)))
                 .build()
+        followSteering()
         screenOnFlow.value = powerManager?.isInteractive != false
         val originIsland = hasOriginIsland(this)
         carLyrics = CarLyrics(
@@ -2442,6 +2499,11 @@ class MusicService :
     }
 
     private fun updateNotification() {
+        val steered = steeredRemote?.now?.value
+        val liked = steered?.liked ?: (currentSong.value?.song?.liked == true)
+        val repeatMode = steered?.repeat ?: player.repeatMode
+        val shuffled = steered?.shuffle ?: player.shuffleModeEnabled
+        val hasSong = steered?.song != null || currentSong.value != null
         // the extra buttons stay in the overflow, as a custom layout the heart slid into next's spot whenever next was missing for a moment and a tap meant to skip liked the song
         mediaSession.setMediaButtonPreferences(
             listOf(
@@ -2449,25 +2511,23 @@ class MusicService :
                     .Builder()
                     .setDisplayName(
                         getString(
-                            if (currentSong.value?.song?.liked ==
-                                true
-                            ) {
+                            if (liked) {
                                 R.string.action_remove_like
                             } else {
                                 R.string.action_like
                             },
                         ),
                     )
-                    .setIconResId(if (currentSong.value?.song?.liked == true) R.drawable.ic_heart else R.drawable.ic_heart_outline)
+                    .setIconResId(if (liked) R.drawable.ic_heart else R.drawable.ic_heart_outline)
                     .setSessionCommand(CommandToggleLike)
-                    .setEnabled(currentSong.value != null)
+                    .setEnabled(hasSong)
                     .setSlots(CommandButton.SLOT_OVERFLOW)
                     .build(),
                 CommandButton
                     .Builder()
                     .setDisplayName(
                         getString(
-                            when (player.repeatMode) {
+                            when (repeatMode) {
                                 REPEAT_MODE_OFF -> R.string.repeat_mode_off
                                 REPEAT_MODE_ONE -> R.string.repeat_mode_one
                                 REPEAT_MODE_ALL -> R.string.repeat_mode_all
@@ -2475,7 +2535,7 @@ class MusicService :
                             },
                         ),
                     ).setIconResId(
-                        when (player.repeatMode) {
+                        when (repeatMode) {
                             // The player artwork is 95 x 77 dp; notifications need a 24 dp icon.
                             REPEAT_MODE_OFF -> R.drawable.notification_repeat
                             REPEAT_MODE_ONE -> R.drawable.repeat_one_on
@@ -2487,8 +2547,8 @@ class MusicService :
                     .build(),
                 CommandButton
                     .Builder()
-                    .setDisplayName(getString(if (player.shuffleModeEnabled) R.string.action_shuffle_off else R.string.action_shuffle_on))
-                    .setIconResId(if (player.shuffleModeEnabled) R.drawable.shuffle_on else R.drawable.shuffle)
+                    .setDisplayName(getString(if (shuffled) R.string.action_shuffle_off else R.string.action_shuffle_on))
+                    .setIconResId(if (shuffled) R.drawable.shuffle_on else R.drawable.shuffle)
                     .setSessionCommand(CommandToggleShuffle)
                     .setSlots(CommandButton.SLOT_OVERFLOW)
                     .build(),
@@ -2496,7 +2556,7 @@ class MusicService :
                     .setDisplayName(getString(R.string.start_radio))
                     .setIconResId(R.drawable.radio)
                     .setSessionCommand(CommandToggleStartRadio)
-                    .setEnabled(currentSong.value != null)
+                    .setEnabled(hasSong)
                     .setSlots(CommandButton.SLOT_OVERFLOW)
                     .build(),
             ),
@@ -5477,6 +5537,9 @@ class MusicService :
         crossfadePairListener = null
         crossmixPairListener?.let { (p, l) -> runCatching { p.removeListener(l) } }
         crossmixPairListener = null
+        steeredPlayer?.letGo()
+        steeredPlayer = null
+        steeredRemote = null
         activeCardPlayer?.detach()
         activeCardPlayer = null
         mediaSession.release()
@@ -6002,7 +6065,7 @@ class MusicService :
         onMediaItemTransition(player.currentMediaItem, Player.MEDIA_ITEM_TRANSITION_REASON_SEEK)
 
         try {
-            (mediaSession as MediaSession).player = wrapSessionPlayer(player)
+            giveSession(player)
         } catch (e: Exception) {
             timber.log.Timber.e(e, "Failed to swap player in MediaSession")
             // release builds drop timber, and a failed swap leaves the notification on the old song while the new one plays
@@ -6462,7 +6525,7 @@ class MusicService :
             outgoing.removeAnalyticsListener(stats)
         }
         try {
-            (mediaSession as MediaSession).player = wrapSessionPlayer(standby)
+            giveSession(standby)
         } catch (e: Exception) {
             Timber.tag(TAG).e(e, "Failed to swap player in MediaSession")
             com.mochyy.mochymusic.utils.PlaybackLogManager.log(com.mochyy.mochymusic.utils.PlaybackLogLevel.ERROR, "Notification didn't move to the better copy", e.toString())
@@ -6899,7 +6962,7 @@ class MusicService :
             crossmixPairListener = incoming to pairListener
 
             try {
-                (mediaSession as MediaSession).player = wrapSessionPlayer(incoming)
+                giveSession(incoming)
             } catch (e: Exception) {
                 Timber.tag(TAG).e(e, "Failed to swap player in MediaSession")
                 // release builds drop timber, and a failed swap leaves the notification on the old song while the new one plays

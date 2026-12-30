@@ -3,6 +3,7 @@
 package com.mochyy.mochymusic.link.remote
 
 import android.content.Context
+import android.os.PowerManager
 import android.os.SystemClock
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -71,6 +72,7 @@ class RemoteControl @Inject constructor(
     private val _reachable = MutableStateFlow(true)
     val reachable: StateFlow<Boolean> = _reachable.asStateFlow()
     private val handoff = Mutex()
+    private val power = context.getSystemService(PowerManager::class.java)
 
     // the volume slider's latest spot; only the newest waits while one is on its way, so a drag isn't a request every frame
     private val wantedVolume = MutableSharedFlow<Float>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
@@ -453,12 +455,16 @@ class RemoteControl @Inject constructor(
     }
 
     private suspend fun call(target: RemoteTarget, path: String, body: JSONObject?): JSONObject? {
-        val live = host.liveDevice(target.id)
-        if (live == null) {
+        host.liveDevice(target.id)?.let { return host.tell(it, path, body) }
+        val paired = host.devices.value.firstOrNull { it.id == target.id }
+        val address = paired?.host
+        if (paired == null || address == null || paired.port <= 0) {
             _reachable.value = false
             return null
         }
-        return host.tell(live, path, body)
+        val answer = host.tell(LiveDevice(paired.id, paired.name, paired.kind, address, paired.port, paired.key, System.currentTimeMillis()), path, body)
+        if (answer == null) _reachable.value = false else host.markLive(paired, address, paired.port)
+        return answer
     }
 
     private suspend fun callPatiently(target: RemoteTarget, path: String): JSONObject? {
@@ -481,10 +487,10 @@ class RemoteControl @Inject constructor(
         combine(_target, host.foreground) { target, shown -> target to shown }
             .distinctUntilChanged()
             .collectLatest { (target, shown) ->
-                if (target == null || !shown) return@collectLatest
+                if (target == null) return@collectLatest
                 while (true) {
-                    refresh(target)
-                    delay(PollMs)
+                    if (shown || (LinkPlayer.musicRunning && power?.isInteractive != false)) refresh(target)
+                    delay(if (shown) PollMs else if (_now.value?.playing == true) HiddenPollMs else RestingPollMs)
                 }
             }
     }
@@ -502,6 +508,8 @@ class RemoteControl @Inject constructor(
 
     private companion object {
         const val PollMs = 1_000L
+        const val HiddenPollMs = 3_000L
+        const val RestingPollMs = 10_000L
         const val PatientTries = 3
         const val PatientRestMs = 400L
         const val VolumeEveryMs = 120L
