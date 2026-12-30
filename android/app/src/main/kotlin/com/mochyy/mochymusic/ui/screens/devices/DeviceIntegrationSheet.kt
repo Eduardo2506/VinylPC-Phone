@@ -128,7 +128,7 @@ private fun ColumnScope.DeviceIntegrationContent(link: DevicesLink) {
                     steering = target?.id == device.id,
                     now = now,
                     onControl = {
-                        if (link.remote.isSteering(device.id)) link.remote.stop() else link.remote.start(device, handOver = true)
+                        if (link.remote.isSteering(device.id)) link.remote.stop() else link.remote.control(device)
                     },
                     onOpen = { sheets.showDeviceSheet(link, device.id) },
                 )

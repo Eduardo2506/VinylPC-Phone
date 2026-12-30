@@ -126,6 +126,7 @@ pub enum PaneTab {
 
 // a genre opened from a home row has no tile colour to carry over, so it gets the tiles' plain grey
 const GENRE_GREY: Color = Color::hex(0x333333);
+const MIRROR_DRIFT: f64 = 0.8;
 
 pub struct Shell {
     pub tab: Tab,
@@ -256,6 +257,7 @@ pub struct Shell {
     picture_landed: bool,
     liked_ids: HashSet<String>,
     mirror_pushed_at: f32,
+    mirror_told: (f64, bool),
     mirror_sig: u64,
     home: Home,
     library: LibraryPage,
@@ -454,6 +456,7 @@ impl Shell {
             picture_landed: false,
             liked_ids: HashSet::new(),
             mirror_pushed_at: -10.0,
+            mirror_told: (0.0, false),
             mirror_sig: 0,
             home: Home::new(),
             library: LibraryPage::new(),
@@ -606,11 +609,14 @@ impl Shell {
         for b in song_id.bytes() {
             sig = (sig ^ b as u64).wrapping_mul(0x517c_c1b7_2722_0a95);
         }
-        let changed = sig != self.mirror_sig;
+        let (heard, moving) = (self.player.position(), self.playing() && self.local_playback_ready());
+        let told = self.mirror_told.0 + if self.mirror_told.1 { (now - self.mirror_pushed_at) as f64 } else { 0.0 };
+        let changed = sig != self.mirror_sig || (moving && (heard - told).abs() > MIRROR_DRIFT);
         let interval = if changed { 0.25 } else if self.playing() { 5.0 } else { 30.0 };
         if force || (now - self.mirror_pushed_at) >= interval {
             self.mirror_sig = sig;
             self.mirror_pushed_at = now;
+            self.mirror_told = (heard, moving);
             self.backend.link_update_player(remote::build_mirror(self));
         }
     }
@@ -1133,6 +1139,7 @@ impl Shell {
         self.pump_mcp();
         self.tick_playback(time);
         self.tick_clock(time);
+        self.push_player_mirror(false);
         #[cfg(any(target_os = "linux", target_os = "macos"))]
         self.sync_mpris();
         #[cfg(any(target_os = "linux", windows))]

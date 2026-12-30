@@ -89,6 +89,16 @@ pub(crate) struct Radio {
     pub continuation: Option<String>,
 }
 
+pub(crate) struct Before {
+    queue: Vec<SongItem>,
+    index: usize,
+    unshuffled: Option<Vec<SongItem>>,
+    shuffle: bool,
+    radio: Option<Radio>,
+    position: f64,
+    playing: bool,
+}
+
 // what autoplay and the stream requests are waiting on
 #[derive(Default)]
 pub(crate) struct PlayQueue {
@@ -113,6 +123,7 @@ pub(crate) struct PlayQueue {
     pub handoff_error: Option<String>,
     pub handoff_finished: bool,
     pub handoff_seek: Option<(Receiver<bool>, bool)>,
+    pub before_handoff: Option<Before>,
     // what was last written down for "Save last state": song, index, queue length and paused, and when
     pub saved: Option<(String, usize, usize, bool)>,
     pub saved_at: f32,
@@ -341,6 +352,35 @@ impl Shell {
     // fresh asks youtube for a new link instead of the one it gave last time, for a retry
     fn start_index(&mut self, index: usize, fresh: bool) {
         self.start_index_with_handoff(index, fresh, None);
+    }
+
+    pub(crate) fn remember_for_handoff(&mut self) {
+        self.play.before_handoff = self.current.as_ref().filter(|_| self.steer.is_none()).map(|_| Before {
+            queue: self.queue.clone(),
+            index: self.index,
+            unshuffled: self.unshuffled.clone(),
+            shuffle: self.shuffle,
+            radio: self.play.radio.clone(),
+            position: self.position(),
+            playing: self.playing(),
+        });
+    }
+
+    pub(crate) fn return_from_handoff(&mut self) -> bool {
+        let Some(before) = self.play.before_handoff.take() else { return false };
+        let Some(song) = before.queue.get(before.index).cloned() else { return false };
+        self.queue = before.queue;
+        self.index = before.index;
+        self.unshuffled = before.unshuffled;
+        self.shuffle = before.shuffle;
+        self.play.radio = before.radio;
+        self.play.seek_on_load = (before.position >= 1.0).then(|| (song.id.clone(), before.position));
+        if before.playing {
+            self.start_index(before.index, false);
+        } else {
+            self.begin_song(song);
+        }
+        true
     }
 
     fn start_index_with_handoff(&mut self, index: usize, fresh: bool, transfer: Option<(String, bool)>) {

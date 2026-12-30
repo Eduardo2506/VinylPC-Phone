@@ -52,6 +52,9 @@ pub(super) fn handle_command(shell: &mut Shell, cmd: serde_json::Value) {
             }
             let index = cmd.get("index").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
             let pos = cmd.get("position").and_then(|v| v.as_f64()).unwrap_or(0.0);
+            if cmd["handoff"].is_string() {
+                shell.remember_for_handoff();
+            }
             shell.play.seek_on_load = None;
             // The state message may still be queued while a paired phone brings playback back.
             if shell.steer.is_some() {
@@ -73,6 +76,7 @@ pub(super) fn handle_command(shell: &mut Shell, cmd: serde_json::Value) {
         }
         "finishHandoff" if shell.play.handoff.as_deref() == cmd["handoff"].as_str() && shell.play.handoff.is_some() => {
             if let (Some(position), Some(playing)) = (cmd.pointer("/activate/0").and_then(|v| v.as_f64()), cmd.pointer("/activate/1").and_then(|v| v.as_bool())) {
+                shell.play.before_handoff = None;
                 if shell.play.handoff_staged {
                     shell.player.set_paused(true);
                     shell.play.handoff_seek = Some((shell.player.seek_for_handoff(position), playing));
@@ -89,6 +93,7 @@ pub(super) fn handle_command(shell: &mut Shell, cmd: serde_json::Value) {
             shell.play.handoff_error = None;
             shell.player.mute_transfer(false);
             shell.play.handoff_finished = true;
+            shell.return_from_handoff();
         }
         "next" => {
             let songs: Vec<SongItem> = cmd
@@ -140,6 +145,9 @@ fn control(shell: &mut Shell, cmd: &serde_json::Value) {
         "play" => {
             if shell.current.is_some() {
                 shell.player.set_paused(false);
+                if shell.steer.is_none() && !shell.playing() {
+                    shell.resume_or_retry();
+                }
             }
         }
         "pause" => {

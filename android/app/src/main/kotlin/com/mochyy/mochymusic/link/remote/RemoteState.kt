@@ -23,6 +23,7 @@ data class RemoteQueueItem(val index: Int, val song: MediaMetadata)
 data class RemoteNow(
     val song: MediaMetadata?,
     val playing: Boolean,
+    val ready: Boolean,
     val position: Long,
     val duration: Long,
     val liked: Boolean,
@@ -39,7 +40,7 @@ data class RemoteNow(
 ) {
     // where the song is now, carried on from the last answer while it plays
     fun positionAt(now: Long): Long {
-        if (!playing) return position
+        if (!playing || !ready) return position
         val moved = position + (now - readAt)
         return if (duration > 0) moved.coerceAtMost(duration) else moved
     }
@@ -50,6 +51,7 @@ data class RemoteNow(
             return RemoteNow(
                 song = json.optJSONObject("song")?.let(LinkSongs::fromJson),
                 playing = json.optBoolean("playing"),
+                ready = json.optBoolean("ready", true),
                 position = json.optLong("position"),
                 duration = json.optLong("duration"),
                 liked = json.optBoolean("liked"),

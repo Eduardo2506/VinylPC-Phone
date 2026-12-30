@@ -10,6 +10,7 @@ import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.di.ApplicationScope
 import com.mochyy.mochymusic.extensions.metadata
 import com.mochyy.mochymusic.extensions.toMediaItem
+import com.mochyy.mochymusic.link.DeviceKind
 import com.mochyy.mochymusic.link.LinkPlayer
 import com.mochyy.mochymusic.link.LinkSongs
 import com.mochyy.mochymusic.link.isTelevision
@@ -113,6 +114,17 @@ class RemoteControl @Inject constructor(
         }
         selectTarget(target)
         if (connection?.player?.isPlaying == true) connection.pauseHere()
+    }
+
+    fun control(device: PairedDevice) {
+        if (LinkPlayer.connection?.isPlaying?.value == true) {
+            start(device, handOver = true)
+            return
+        }
+        scope.launch(Dispatchers.Main.immediate) {
+            val there = callPatiently(RemoteTarget(device.id, device.name, device.kind), "/now")
+            start(device, handOver = there?.optBoolean("playing") != true)
+        }
     }
 
     private fun selectTarget(target: RemoteTarget) {
@@ -269,7 +281,13 @@ class RemoteControl @Inject constructor(
         scope.launch(Dispatchers.Main.immediate) {
             if (!handoff.tryLock()) return@launch
             try {
-                val coordinated = call(target, "/now", null)?.optInt("handoffVersion") == 1
+                val there = callPatiently(target, "/now")
+                if (there == null) {
+                    announce(target, null, R.string.tv_menu_sent, null)
+                    return@launch
+                }
+                val knowsHandoff = there.optInt("handoffVersion") == 1
+                val coordinated = knowsHandoff && target.kind == DeviceKind.Desktop
                 val connection = LinkPlayer.connection ?: return@launch
                 val player = connection.player
                 val current = player.currentMediaItem?.metadata ?: return@launch
@@ -280,8 +298,9 @@ class RemoteControl @Inject constructor(
                 val token = UUID.randomUUID().toString()
                 val body = JSONObject().put("songs", LinkSongs.listToJson(queue.songs)).put("index", queue.index)
                     .put("position", position).put("paused", paused)
+                if (knowsHandoff) body.put("handoff", token)
                 if (coordinated) {
-                    body.put("handoff", token).put("sourceIndex", player.currentMediaItemIndex)
+                    body.put("sourceIndex", player.currentMediaItemIndex).put("pausesItself", true)
                 }
                 val started = SystemClock.elapsedRealtime()
                 val sent = call(target, "/play", body)
@@ -290,7 +309,7 @@ class RemoteControl @Inject constructor(
                         val now = call(target, "/now", null)
                         if (now != null && now.optJSONObject("song")?.optString("id") == current.id &&
                             (!coordinated || now.optString("handoff") == token) &&
-                            now.optBoolean("playing") == !paused &&
+                            now.optBoolean("playing") == (!paused || !coordinated) &&
                             now.optLong("position") in (position - 500L)..(position + 2_000L + SystemClock.elapsedRealtime() - started) &&
                             (paused || !now.has("ready") || now.optBoolean("ready"))) {
                             return@withTimeoutOrNull now
@@ -301,7 +320,13 @@ class RemoteControl @Inject constructor(
                     null
                 }
                 if (confirmed != null) {
-                    if (!coordinated) connection.pauseHere()
+                    if (!coordinated) {
+                        connection.pauseHere()
+                        if (paused) call(target, "/control", JSONObject().put("action", "pause"))
+                    } else if (player.playWhenReady) {
+                        connection.service.transport.cancel()
+                        player.pause()
+                    }
                     selectTarget(target)
                 }
                 announce(target, confirmed, R.string.tv_menu_sent, current)
@@ -436,6 +461,14 @@ class RemoteControl @Inject constructor(
         return host.tell(live, path, body)
     }
 
+    private suspend fun callPatiently(target: RemoteTarget, path: String): JSONObject? {
+        repeat(PatientTries) { attempt ->
+            if (attempt > 0) delay(PatientRestMs)
+            call(target, path, null)?.let { return it }
+        }
+        return null
+    }
+
     private suspend fun refresh(target: RemoteTarget) {
         val answer = ask("/now", null)
         if (_target.value?.id != target.id) return
@@ -469,6 +502,8 @@ class RemoteControl @Inject constructor(
 
     private companion object {
         const val PollMs = 1_000L
+        const val PatientTries = 3
+        const val PatientRestMs = 400L
         const val VolumeEveryMs = 120L
         const val MaxSent = 300
         const val MaxBefore = 50

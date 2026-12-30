@@ -167,7 +167,7 @@ private fun ColumnScope.DeviceSheetContent(link: DevicesLink, deviceId: String, 
             if (device.remoteControl) {
                 val steering = target?.id == device.id
                 ActionRow(stringResource(if (steering) R.string.remote_stop else R.string.devices_control), enabled = steering || around != null) {
-                    if (steering) link.remote.stop() else link.remote.start(device, handOver = true)
+                    if (steering) link.remote.stop() else link.remote.control(device)
                 }
             }
             if (device.kind.isTv && device.mirrorLibrary) {

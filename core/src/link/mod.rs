@@ -687,6 +687,11 @@ pub fn song_from_wire(value: &Value) -> Option<SongItem> {
     })
 }
 
+const CHANGED_TRACKS: &str = "The other device changed tracks during the transfer. Try again.";
+const PATIENT_TRIES: u32 = 3;
+const PATIENT_LIMIT: Duration = Duration::from_secs(2);
+const PATIENT_REST: Duration = Duration::from_millis(250);
+
 impl LinkHub {
     pub fn new(library: Arc<Library>, local: Arc<LocalMusic>) -> Arc<Self> {
         let path = library.data_dir().join("Link.json");
@@ -1254,6 +1259,8 @@ impl LinkHub {
             .map(str::to_owned).unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
         let paused = body.get("paused").and_then(Value::as_bool).unwrap_or(false);
         let source_index = body.get("sourceIndex").and_then(Value::as_i64);
+        let pauses_itself = body.get("pausesItself").and_then(Value::as_bool).unwrap_or(false);
+        let asked = std::time::Instant::now();
         if previous.is_some() {
             self.remote_stop().await;
         }
@@ -1263,8 +1270,15 @@ impl LinkHub {
             let song = &songs[index].id;
             let mirror = self.wait_local_play(&token, song, position).await?;
             if let Some(source_index) = source_index {
-                let stopped = self.pause_peer(&device.id, &device.name, song, Some(source_index)).await?;
-                Ok((stopped["position"].as_i64().unwrap_or(position).max(0) as f64 / 1000.0, !paused))
+                let at = match self.pause_peer(&device.id, &device.name, song, Some(source_index)).await {
+                    Ok(stopped) => stopped["position"].as_i64().unwrap_or(position).max(0),
+                    Err(message) if pauses_itself && message != CHANGED_TRACKS => {
+                        self.note(format!("{} will pause by itself: {message}", device.name));
+                        position + if paused { 0 } else { asked.elapsed().as_millis() as i64 }
+                    }
+                    Err(message) => return Err(message),
+                };
+                Ok((at as f64 / 1000.0, !paused))
             } else {
                 Ok((mirror.position, !paused))
             }
@@ -1273,6 +1287,7 @@ impl LinkHub {
         match ready {
             Ok(_) => Response::ok(),
             Err(message) => {
+                self.note(format!("{} couldn't move its song here: {message}", device.name));
                 self.restore_remote(previous).await;
                 Response::status(409, &message)
             }
@@ -2681,7 +2696,7 @@ impl LinkHub {
             return self.remote_start(id).await.map(|view| view.name);
         }
         let start = index.min(songs.len() - 1);
-        let phone = self.call_device(id, &device.name, "/now", None).await?;
+        let phone = self.call_patiently(id, &device.name, "/now", None).await?;
         let staged = device.kind != KIND && phone["handoffVersion"].as_u64() == Some(1);
         let window = songs.as_slice();
         let expected = &window[start].id;
@@ -2700,7 +2715,7 @@ impl LinkHub {
         if staged {
             tokio::time::timeout(Duration::from_secs(18), async {
                 loop {
-                    let state = self.call_device(id, &device.name, "/now", None).await?;
+                    let state = self.call_patiently(id, &device.name, "/now", None).await?;
                     if state["ready"] == true && state["playing"] == false && state["handoff"] == token
                         && state.pointer("/song/id").and_then(Value::as_str) == Some(expected) {
                         return Ok::<(), String>(());
@@ -2740,7 +2755,7 @@ impl LinkHub {
         let started = std::time::Instant::now();
         let confirmed = tokio::time::timeout(Duration::from_secs(20), async {
             loop {
-                let now = self.call_device(id, &device.name, "/now", None).await?;
+                let now = self.call_patiently(id, &device.name, "/now", None).await?;
                 if handover_ready(&now, expected, next, requested_ms, (device.kind == KIND).then_some(token.as_str()), started.elapsed()) {
                     return Ok::<_, String>(());
                 }
@@ -2789,9 +2804,9 @@ impl LinkHub {
             "position": position as f64 / 1000.0, "handoff": token, "staged": true }));
         let result = async {
             self.wait_local_play(&token, &first.id, position).await?;
-            let latest = self.call_device(id, &device.name, "/now", None).await?;
+            let latest = self.call_patiently(id, &device.name, "/now", None).await?;
             if latest.pointer("/song/id").and_then(Value::as_str) != Some(first.id.as_str()) || latest["index"] != now["index"] {
-                return Err("The other device changed tracks during the transfer. Try again.".into());
+                return Err(CHANGED_TRACKS.into());
             }
             let playing = latest["playWhenReady"].as_bool().or_else(|| latest["playing"].as_bool()).unwrap_or(false);
             let stopped = if playing { self.pause_peer(id, &device.name, &first.id, now["index"].as_i64()).await? } else { latest };
@@ -2806,13 +2821,13 @@ impl LinkHub {
     }
 
     async fn pause_peer(&self, id: &str, name: &str, song: &str, index: Option<i64>) -> Result<Value, String> {
-        self.call_device(id, name, "/control", Some(json!({ "action": "pause", "expectedSong": song, "expectedIndex": index }))).await?;
+        self.call_patiently(id, name, "/control", Some(json!({ "action": "pause", "expectedSong": song, "expectedIndex": index }))).await?;
         tokio::time::timeout(Duration::from_secs(4), async {
             loop {
-                let state = self.call_device(id, name, "/now", None).await?;
+                let state = self.call_patiently(id, name, "/now", None).await?;
                 if state.pointer("/song/id").and_then(Value::as_str) != Some(song)
                     || index.is_some_and(|index| state["index"].as_i64() != Some(index)) {
-                    return Err("The other device changed tracks during the transfer. Try again.".into());
+                    return Err(CHANGED_TRACKS.into());
                 }
                 if state["playing"].as_bool() == Some(false) && state["playWhenReady"].as_bool() != Some(true) {
                     return Ok(state);
@@ -2860,23 +2875,43 @@ impl LinkHub {
     }
 
     async fn call_device(&self, id: &str, name: &str, path: &str, body: Option<Value>) -> Result<Value, String> {
-        let live = self.live_device(id).await.ok_or_else(|| format!("{name} isn't around"))?;
+        let limit = Duration::from_secs(if path == "/play" { 23 } else { 8 });
+        self.call_within(id, name, path, body.as_ref(), limit).await.map_err(|(_, message)| message)
+    }
+
+    async fn call_patiently(&self, id: &str, name: &str, path: &str, body: Option<Value>) -> Result<Value, String> {
+        let mut tries = 1;
+        loop {
+            match self.call_within(id, name, path, body.as_ref(), PATIENT_LIMIT).await {
+                Ok(answer) => return Ok(answer),
+                Err((true, _)) if tries < PATIENT_TRIES => {
+                    tries += 1;
+                    tokio::time::sleep(PATIENT_REST).await;
+                }
+                Err((_, message)) => return Err(message),
+            }
+        }
+    }
+
+    async fn call_within(&self, id: &str, name: &str, path: &str, body: Option<&Value>, limit: Duration) -> Result<Value, (bool, String)> {
+        let live = self.live_device(id).await.ok_or_else(|| (false, format!("{name} isn't around")))?;
         let url = format!("{}{}", live.base(), path);
         let r = self
-            .signed(&self.client, url, (&live.id, &live.key), body.as_ref())
-            .timeout(Duration::from_secs(if path == "/play" { 23 } else { 8 }))
+            .signed(&self.client, url, (&live.id, &live.key), body)
+            .timeout(limit)
             .send()
             .await
-            .map_err(|_| format!("Couldn't reach {name}"))?;
+            .map_err(|_| (true, format!("Couldn't reach {name}")))?;
         let status = r.status().as_u16();
         let text = r.text().await.unwrap_or_default();
-        match status {
-            200 => Ok(serde_json::from_str(&text).unwrap_or(json!({}))),
-            403 => Err(if text.is_empty() { format!("{name} doesn't let this computer steer it") } else { text }),
-            409 if !text.is_empty() => Err(text),
-            409 => Err(format!("Open Vinyl on {name} first")),
-            _ => Err(format!("{name} said no ({status})")),
-        }
+        let refusal = match status {
+            200 => return Ok(serde_json::from_str(&text).unwrap_or(json!({}))),
+            403 if text.is_empty() => format!("{name} doesn't let this computer steer it"),
+            409 if text.is_empty() => format!("Open Vinyl on {name} first"),
+            403 | 409 => text,
+            _ => format!("{name} said no ({status})"),
+        };
+        Err((false, refusal))
     }
 
     pub async fn poll_remote(&self) {
@@ -3358,6 +3393,57 @@ mod tests {
         assert_eq!(source.lock().await["playing"], false);
         assert_eq!(rx.recv().await.unwrap()["activate"], json!([35.42, true]));
         assert!(hub.remote.read().await.is_none());
+    }
+
+    async fn asked_by_a_phone_that_misses(misses: usize, pauses_itself: bool) -> (u16, Value, bool) {
+        let (hub, mut device, _server, source) = test_phone().await;
+        let port = device.port;
+        let left = Arc::new(std::sync::atomic::AtomicUsize::new(misses));
+        let door = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        device.port = door.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            while let Ok((mut near, _)) = door.accept().await {
+                if left.try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1)).is_ok() {
+                    continue;
+                }
+                tokio::spawn(async move {
+                    let mut far = tokio::net::TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+                    let _ = tokio::io::copy_bidirectional(&mut near, &mut far).await;
+                });
+            }
+        });
+        hub.mark_live(&device.id, "127.0.0.1", device.port, None).await;
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        assert!(hub.events.set(Box::new(move |event, value| {
+            if event == "link://command" { let _ = tx.send(value); }
+        })).is_ok());
+        let response = {
+            let hub = hub.clone();
+            tokio::spawn(async move { hub.receive_play(&device, "127.0.0.1", &json!({
+                "songs": [{"id": "phone-track"}], "index": 0, "position": 35000, "sourceIndex": 4, "pausesItself": pauses_itself
+            })).await })
+        };
+        let play = rx.recv().await.unwrap();
+        hub.update_player(PlayerMirror { song: song_from_wire(&play["songs"][0]), handoff: play["handoff"].as_str().map(str::to_owned),
+            ready: true, playing: false, position: 35.1, duration: 90.0, ..PlayerMirror::default() }).await;
+        let status = response.await.unwrap().status;
+        let finished = rx.recv().await.unwrap();
+        let playing = source.lock().await["playing"] == true;
+        (status, finished["activate"].clone(), playing)
+    }
+
+    #[tokio::test]
+    async fn a_missed_call_to_the_phone_does_not_cancel_the_move() {
+        assert_eq!(asked_by_a_phone_that_misses(2, false).await, (200, json!([35.42, true]), false));
+    }
+
+    #[tokio::test]
+    async fn a_phone_that_pauses_itself_need_not_be_reached() {
+        let (status, activate, _) = asked_by_a_phone_that_misses(99, true).await;
+        assert_eq!(status, 200);
+        assert!(activate[0].as_f64().unwrap() >= 35.0 && activate[1] == true);
+        let (status, activate, playing) = asked_by_a_phone_that_misses(99, false).await;
+        assert_eq!((status, activate, playing), (409, Value::Null, true));
     }
 
     #[tokio::test]
