@@ -1026,7 +1026,7 @@ class MusicService :
                 Intent.ACTION_SCREEN_ON -> {
                     screenOnFlow.value = true
                     updateFinePositionWake()
-                    if (player.isPlaying && widgetManager.hasTickingWidgets && widgetUpdateJob == null) {
+                    if (playsForWidgets && widgetManager.hasTickingWidgets && widgetUpdateJob == null) {
                         startWidgetUpdates()
                     }
                     com.mochyy.mochymusic.ui.player.lockscreen.LockScreenController.onScreenOn(this@MusicService, player.isPlaying)
@@ -1085,9 +1085,15 @@ class MusicService :
                     .collect { steering -> showSteered(remote.takeIf { steering }) }
             }
             launch {
-                remote.now.map { Triple(it?.liked, it?.repeat, it?.shuffle) }
+                combine(remote.now, remote.reachable) { now, reachable ->
+                    listOf(now?.song?.id, now?.playing, now?.liked, now?.repeat, now?.shuffle, now?.takeIf { !it.playing }?.position, reachable)
+                }
                     .distinctUntilChanged()
-                    .collect { if (steeredPlayer != null) updateNotification() }
+                    .collect {
+                        if (steeredPlayer == null) return@collect
+                        updateNotification()
+                        followWidgets()
+                    }
             }
         }
     }
@@ -1102,6 +1108,15 @@ class MusicService :
             .onFailure { Timber.tag(TAG).e(it, "Failed to swap player in MediaSession") }
         old?.letGo()
         updateNotification()
+        followWidgets()
+    }
+
+    private val playsForWidgets: Boolean
+        get() = steeredRemote?.let { it.reachable.value && it.now.value?.playing == true } ?: player.isPlaying
+
+    private fun followWidgets() {
+        updateWidgetUI()
+        if (!playsForWidgets) stopWidgetUpdates() else if (widgetUpdateJob == null) startWidgetUpdates()
     }
 
     private fun likeSteered(wanted: Boolean?) {
@@ -1157,7 +1172,7 @@ class MusicService :
         playerCrossmixProcessors.values.forEach { it.releaseIdleBuffers() }
         if (crossmixAnalysisInit) crossmixAnalysisRepository.trimMemory()
         if (audioAnalysisInit) audioAnalysis.trimMemory()
-        scope.launch { widgetManager.trimMemory(isPlaying = player.isPlaying) }
+        scope.launch { widgetManager.trimMemory(isPlaying = playsForWidgets) }
     }
 
     private val audioDeviceCallback = object : AudioDeviceCallback() {
@@ -1546,7 +1561,7 @@ class MusicService :
 
         currentSong.debounce(1000).collect(scope) { song ->
             updateNotification()
-            updateWidgetUI(player.isPlaying)
+            updateWidgetUI()
         }
 
         combine(
@@ -3929,8 +3944,8 @@ class MusicService :
         if (events.containsAny(Player.EVENT_IS_PLAYING_CHANGED)) {
             isPlayingFlow.value = player.isPlaying
             updateFinePositionWake()
-            updateWidgetUI(player.isPlaying)
-            if (player.isPlaying) {
+            updateWidgetUI()
+            if (playsForWidgets) {
                 startWidgetUpdates()
             } else {
                 stopWidgetUpdates()
@@ -5603,25 +5618,42 @@ class MusicService :
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = mediaSession
 
+    private fun steerFromWidget(action: String?): Boolean {
+        val remote = steeredRemote ?: return false
+        val now = remote.now.value ?: return false
+        when (action) {
+            WidgetActions.PLAY_PAUSE -> remote.toggle()
+            WidgetActions.LIKE -> likeSteered(null)
+            WidgetActions.NEXT -> remote.next()
+            WidgetActions.PREVIOUS -> remote.previous()
+            WidgetActions.REPEAT -> remote.repeat(com.mochyy.mochymusic.link.remote.nextRepeat(now.repeat))
+            WidgetActions.SHUFFLE -> remote.shuffle(!now.shuffle)
+            else -> return false
+        }
+        updateWidgetUI()
+        return true
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (steerFromWidget(intent?.action)) return super.onStartCommand(intent, flags, startId)
         when (intent?.action) {
             WidgetActions.PLAY_PAUSE -> {
                 if (player.isPlaying) player.pause() else player.play()
-                updateWidgetUI(player.isPlaying)
+                updateWidgetUI()
             }
             WidgetActions.LIKE -> {
                 toggleLike()
             }
             WidgetActions.NEXT -> {
                 player.seekToNext()
-                updateWidgetUI(player.isPlaying)
+                updateWidgetUI()
             }
             WidgetActions.PREVIOUS -> {
                 player.seekToPrevious()
-                updateWidgetUI(player.isPlaying)
+                updateWidgetUI()
             }
             WidgetActions.UPDATE_WIDGET -> {
-                updateWidgetUI(player.isPlaying)
+                updateWidgetUI()
             }
             WidgetActions.REPEAT -> {
                 // off -> all -> one -> off, the same order as the repeat button in the player
@@ -5630,11 +5662,11 @@ class MusicService :
                     REPEAT_MODE_ALL -> REPEAT_MODE_ONE
                     else -> REPEAT_MODE_OFF
                 }
-                updateWidgetUI(player.isPlaying)
+                updateWidgetUI()
             }
             WidgetActions.SHUFFLE -> {
                 player.shuffleModeEnabled = !player.shuffleModeEnabled
-                updateWidgetUI(player.isPlaying)
+                updateWidgetUI()
             }
         }
 
@@ -5645,39 +5677,43 @@ class MusicService :
 
     // which lyric line the now playing widgets show; the scope is asked for each time because the service replaces it
     private val widgetLyrics by lazy {
-        WidgetLyricTracker(this, CarLyricsSource(database, lyricsHelper), { scope }) { updateWidgetUI(player.isPlaying) }
+        WidgetLyricTracker(this, CarLyricsSource(database, lyricsHelper), { scope }) { updateWidgetUI() }
     }
 
-    private fun updateWidgetUI(isPlaying: Boolean, progressOnly: Boolean = false) {
+    private fun updateWidgetUI(progressOnly: Boolean = false) {
+        val isPlaying = playsForWidgets
+        val steered = steeredRemote?.now?.value
+        val steeredSong = steered?.song?.let(com.mochyy.mochymusic.songedit.SongEdits::applyTo)
+        val position = steered?.positionAt(System.currentTimeMillis())?.coerceAtLeast(0L) ?: player.currentPosition
         // without a lyric widget placed nobody sees the lines, and following them would fetch lyrics for every song
         val lyricsShown = widgetManager.hasLyricWidgets
         // looked up on the main thread the tracker expects, before the launch so the position is the moment of the tick
-        val lyricCue = if (lyricsShown) widgetLyrics.cue(currentMediaMetadata.value, player.currentPosition) else NoLyricCue
+        val lyricCue = if (lyricsShown) widgetLyrics.cue(if (steered != null) steeredSong else currentMediaMetadata.value, position) else NoLyricCue
         scope.launch {
             try {
-                val songData = currentSong.value
-                val song = songData?.song
-                val songTitle = song?.title ?: getString(R.string.no_song_playing)
-                val artistName = songData?.artists?.joinToString(", ") { it.name } ?: getString(R.string.tap_to_open)
-                val isLiked = songData?.song?.liked == true
+                val songData = if (steeredSong == null) currentSong.value else null
+                val songTitle = steeredSong?.title ?: songData?.song?.title ?: getString(R.string.no_song_playing)
+                val artistName = steeredSong?.artists?.joinToString(", ") { it.name }
+                    ?: songData?.artists?.joinToString(", ") { it.name }
+                    ?: getString(R.string.tap_to_open)
                 val (currentLyric, nextLyric) = lyricCue
 
                 widgetManager.updateWidgets(
                     title = songTitle,
                     artist = artistName,
-                    artworkUri = song?.thumbnailUrl,
+                    artworkUri = if (steeredSong != null) steeredSong.thumbnailUrl else songData?.song?.thumbnailUrl,
                     isPlaying = isPlaying,
-                    isLiked = isLiked,
-                    duration = if (player.duration != C.TIME_UNSET) player.duration else 0,
-                    currentPosition = player.currentPosition,
+                    isLiked = steered?.liked ?: (songData?.song?.liked == true),
+                    duration = steered?.duration ?: if (player.duration != C.TIME_UNSET) player.duration else 0L,
+                    currentPosition = position,
                     currentLyric = currentLyric,
                     nextLyric = nextLyric,
                     progressOnly = progressOnly,
-                    repeatMode = player.repeatMode,
-                    shuffleEnabled = player.shuffleModeEnabled,
+                    repeatMode = steered?.repeat ?: player.repeatMode,
+                    shuffleEnabled = steered?.shuffle ?: player.shuffleModeEnabled,
                 )
                 // a lyric widget was just placed, so draw once more now that its lines get looked up
-                if (!lyricsShown && widgetManager.hasLyricWidgets) updateWidgetUI(isPlaying)
+                if (!lyricsShown && widgetManager.hasLyricWidgets) updateWidgetUI()
                 if (isPlaying && widgetManager.hasTickingWidgets && widgetUpdateJob == null) startWidgetUpdates()
             } catch (e: Exception) {
 
@@ -5699,8 +5735,8 @@ class MusicService :
                 if (!widgetManager.hasTickingWidgets) break
                 // nobody sees a widget with the screen off, and redrawing it every second there was all cost
                 var wait = WidgetProgressIntervalMs
-                if (player.isPlaying && powerManager?.isInteractive != false) {
-                    updateWidgetUI(true, progressOnly = true)
+                if (playsForWidgets && powerManager?.isInteractive != false) {
+                    updateWidgetUI(progressOnly = true)
                     // wake early for the next lyric line so it changes on time, not up to a second late
                     if (widgetManager.hasLyricWidgets) wait = widgetLyrics.wakeInMs.coerceAtMost(WidgetProgressIntervalMs)
                 }
