@@ -5,7 +5,7 @@ use super::sections::Look;
 use super::Covers;
 use crate::backend::LOCAL_LIKED_ID;
 use crate::gfx::Color;
-use crate::theme::{bold, font, ACCENT, ACCENT_INK, BORDER_SUBTLE, SURFACE, SURFACE_HOVER, TEXT, TEXT_SECONDARY, TEXT_TERTIARY};
+use crate::theme::{bold, font, ACCENT, ACCENT_INK, BORDER_SUBTLE, PILL_ACTIVE, SURFACE, SURFACE_HOVER, TEXT, TEXT_SECONDARY, TEXT_TERTIARY};
 use crate::ui::{col, div, icon, id_at, id_pair, image, row, text, text_raw, El, Ui};
 use crate::widgets::{bounce, hover};
 use vinyl_core::library::{LibrarySnapshot, PlaylistSummary};
@@ -416,6 +416,8 @@ fn track_row<'a>(ui: &mut Ui, covers: &mut Covers<'_>, song: &'a SongItem, shelf
         covers.menu = Some(YTItem::Song(song.clone()));
     }
     let dur = song.duration.filter(|&d| d > 0).map(format_duration);
+    let current = covers.sounding.is(&song.id);
+    let art = artwork::artwork(covers, artwork::song_art(song), artwork::Shape::Rounded(8.0), 40.0, 40.0);
     row()
         .id(me)
         .h(TRACK_ROW)
@@ -423,15 +425,15 @@ fn track_row<'a>(ui: &mut Ui, covers: &mut Covers<'_>, song: &'a SongItem, shelf
         .gap(10.0)
         .radius(10.0)
         .align_center()
-        .bg(SURFACE_HOVER.with_alpha(h))
+        .bg(if current { PILL_ACTIVE } else { SURFACE_HOVER.with_alpha(h) })
         .child_opt(rank.map(|n| row().w(RANK_W).no_shrink().justify_center().child(text(n.to_string(), bold(16.0, TEXT_SECONDARY).lines(1)))))
-        .child(artwork::artwork(covers, artwork::song_art(song), artwork::Shape::Rounded(8.0), 40.0, 40.0))
+        .child(covers.sounding.over(art, 40.0, 8.0, current))
         .child(
             col()
                 .grow(1.0)
                 .min_w(0.0)
                 .gap(2.0)
-                .child(text_raw(song.title.as_str(), font(13.5, TEXT).lines(1)))
+                .child(text_raw(song.title.as_str(), font(13.5, covers.sounding.ink(current)).lines(1)))
                 .child(text(song.artist_names(), font(12.0, TEXT_SECONDARY).lines(1))),
         )
         .child_opt(dur.map(|d| text(d, font(11.0, TEXT_TERTIARY).lines(1)).no_shrink()))

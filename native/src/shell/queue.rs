@@ -1,6 +1,7 @@
 // the queue in the full player in the lyrics' place, what already played, the song playing now, then what plays next with shuffle and repeat beside it
 
 use super::Shell;
+use crate::pages::sounding::Sounding;
 use crate::gfx::Color;
 use crate::theme::{bold, font, HOVER, SURFACE, TEXT};
 use crate::ui::{col, div, icon, id, id_at, image, row, sub, text, Curve, El, Id, Ui};
@@ -40,6 +41,7 @@ pub(super) fn view<'a>(shell: &mut Shell, ui: &mut Ui, scale: f32, top: f32, bot
     if let Some(i) = (shell.index + 1..shell.queue.len()).find(|i| ui.clicked(id_at("fpq-remove", *i))) {
         shell.remove_from_queue(i);
     }
+    let sounding = shell.sounding(ui);
     let list_id = id("fpq-list");
     let after = shell.index + 1;
     let ahead = shell.queue.len().saturating_sub(after).min(SHOWN);
@@ -59,13 +61,13 @@ pub(super) fn view<'a>(shell: &mut Shell, ui: &mut Ui, scale: f32, top: f32, bot
     if !history.is_empty() {
         list = list.child(heading("History", Some(clear_button(ui))));
         for item in history {
-            list = list.child(song_row(shell, ui, scale, item, 0.55, false, None));
+            list = list.child(song_row(shell, ui, &sounding, scale, item, 0.55, false, None));
         }
     }
     let now_id = sub(list_id, 1);
     list = list.child(div().id(now_id).child(heading("Now playing", None)));
     for item in now {
-        list = list.child(song_row(shell, ui, scale, item, 1.0, true, None));
+        list = list.child(song_row(shell, ui, &sounding, scale, item, 1.0, true, None));
     }
     let toggles = row().gap(8.0).child(toggle(ui, id("fpq-shuffle"), "shuffle", shell.shuffle)).child(toggle_repeat(ui, id("fpq-repeat"), shell.repeat));
     list = list.child(heading("Playing next", Some(toggles)));
@@ -74,7 +76,7 @@ pub(super) fn view<'a>(shell: &mut Shell, ui: &mut Ui, scale: f32, top: f32, bot
     }
     for (k, item) in upcoming.into_iter().enumerate() {
         let shift = ui.reorder_shift(&drag, k, item.key, PITCH);
-        list = list.child(song_row(shell, ui, scale, item, 1.0, false, Some((shift, drag.lifts(k)))));
+        list = list.child(song_row(shell, ui, &sounding, scale, item, 1.0, false, Some((shift, drag.lifts(k)))));
     }
     place_on_now(ui, shell.queue_open, list_id, now_id);
     col().w_full().h_full().pad(top, 0.0, 0.0, 0.0).child(list)
@@ -101,7 +103,8 @@ fn heading<'a>(words: &'static str, side: Option<El<'a>>) -> El<'a> {
 }
 
 // one song with its cover, name and artist, the playing one sits lit and what already played sits back a little, and one still to come has a grip and a cross under the pointer
-fn song_row<'a>(shell: &mut Shell, ui: &mut Ui, scale: f32, item: Shown, alpha: f32, playing: bool, upcoming: Option<(f32, bool)>) -> El<'a> {
+#[allow(clippy::too_many_arguments)]
+fn song_row<'a>(shell: &mut Shell, ui: &mut Ui, sounding: &Sounding, scale: f32, item: Shown, alpha: f32, playing: bool, upcoming: Option<(f32, bool)>) -> El<'a> {
     let Shown { at: i, title, artist, thumbnail, .. } = item;
     let me = id_at("fpq-row", i);
     if ui.context_clicked(me) {
@@ -117,8 +120,8 @@ fn song_row<'a>(shell: &mut Shell, ui: &mut Ui, scale: f32, item: Shown, alpha: 
         .radius(8.0)
         .bg(SURFACE)
         .clip()
-        .child_opt(picture.map(|p| image(p).size(THUMB, THUMB)))
-        .child_if(playing, || div().absolute(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).center().bg(Color::BLACK.with_alpha(0.45)).child(icon("volume", 15.0, TEXT)));
+        .child_opt(picture.map(|p| image(p).size(THUMB, THUMB)));
+    let art = sounding.over(art, THUMB, 8.0, playing);
     let words = col()
         .grow(1.0)
         .min_w(0.0)

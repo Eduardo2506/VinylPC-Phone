@@ -1,5 +1,6 @@
 // the local tab: in-place audio indexed from watched folders, individual files, or a whole-OS scan, played straight from disk with zero copying
 
+use super::rows::Rows;
 use super::shelves::Frame;
 use super::Covers;
 use crate::gfx::Color;
@@ -526,9 +527,10 @@ fn track_list<'a>(
 ) -> El<'a> {
     let show_album = usable >= 720.0;
     let album_w = (usable * 0.22).clamp(120.0, 210.0);
-    let mut list = col().w_full().gap(2.0);
     let shown = indices.len().min(500);
-    for (pos, &idx) in indices.iter().take(shown).enumerate() {
+    let rows = Rows::on_screen(ui, id("local-page"), key, shown);
+    let mut list = col().sensor(rows.list).w_full().gap(2.0).child_opt(rows.before());
+    for (pos, &idx) in indices.iter().enumerate().take(rows.to).skip(rows.from) {
         let track = &tracks[idx];
         let me = id_at(key, pos);
         let more = id_at(more_key, pos);
@@ -563,8 +565,7 @@ fn track_list<'a>(
             .radius(8.0)
             .no_shrink()
             .clip()
-            .child(thumb)
-            .child_if(active, || div().absolute(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).center().bg(Color::BLACK.with_alpha(0.55)).child(icon("volume", 15.0, TEXT)));
+            .child(thumb);
 
         let artist_str = if track.artist.is_empty() { parent_folder_name(&track.path) } else { track.artist.clone() };
         let sub_text = if !show_album && !track.album.is_empty() {
@@ -585,14 +586,14 @@ fn track_list<'a>(
                 .radius(10.0)
                 .align_center()
                 .bg(if active { PILL_ACTIVE } else { SURFACE_HOVER.with_alpha(lit) })
-                .child(row().w(26.0).no_shrink().justify_center().child(text((pos + 1).to_string(), font(11.5, TEXT_TERTIARY))))
+                .child(covers.sounding.place(active, pos + 1, 26.0))
                 .child(thumb)
                 .child(
                     col()
                         .grow(1.0)
                         .min_w(0.0)
                         .gap(2.0)
-                        .child(text(track.title.clone(), font(13.5, TEXT).lines(1)))
+                        .child(text(track.title.clone(), font(13.5, covers.sounding.ink(active)).lines(1)))
                         .child(text(sub_text, font(12.0, TEXT_SECONDARY).lines(1))),
                 )
                 .child_if(show_album, || text(track.album.clone(), font(12.0, TEXT_SECONDARY).lines(1)).w(album_w).no_shrink())
@@ -620,6 +621,7 @@ fn track_list<'a>(
                 }),
         );
     }
+    list = list.child_opt(rows.after());
     if indices.len() > shown {
         list = list.child(
             text(

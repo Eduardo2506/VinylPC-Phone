@@ -93,6 +93,7 @@ use crate::pages::home::{Feed, Home};
 use crate::pages::library::{LibraryAction, LibraryPage};
 use crate::pages::local::{LocalAction, LocalPage};
 use crate::pages::shelves::Frame;
+use crate::pages::sounding::{self, Sounding};
 use crate::pages::artist::{ArtistAction, ArtistView};
 use crate::pages::search::{SearchAction, SearchPage};
 use crate::pages::{Covers, Opened, Picks};
@@ -146,6 +147,7 @@ pub struct Shell {
     hidden: bool,
     // background restriction is active so decorative animations and decoders rest until the window is back
     restricted: bool,
+    sounding_seen: std::rc::Rc<std::cell::Cell<bool>>,
     // a track changed while hidden or restricted, so lyrics and animated covers load when the window comes back
     bg_media_pending: bool,
     // gpu texture ids retired while the renderer was not in scope
@@ -375,6 +377,7 @@ impl Shell {
             fullscreen: false,
             hidden: false,
             restricted: false,
+            sounding_seen: Default::default(),
             bg_media_pending: false,
             retired_images: Vec::new(),
             shown_pane: PaneTab::Lyrics,
@@ -1360,7 +1363,7 @@ impl Shell {
         }
         if self.playing() {
             // a 2px progress line moves less than a pixel every 250ms, so 4hz looks identical and keeps idle gpu near zero
-            push(Duration::from_millis(250));
+            push(Duration::from_millis(if self.sounding_seen.get() && settings_prefs::animations_enabled(&self.settings) { 33 } else { 250 }));
         }
         if !self.full_open && ui.has_focus() {
             push(Duration::from_millis(500));
@@ -1436,6 +1439,20 @@ impl Shell {
     }
 
     // what pill.rs and pane.rs ask for covers through
+    pub(crate) fn sounding(&self, ui: &mut Ui) -> Sounding {
+        let lively = settings_prefs::animations_enabled(&self.settings);
+        let level = ui.flag(id("sounding-level"), self.playing(), if lively { 0.35 } else { 0.0 });
+        let cover = self.current.as_ref().map(|s| s.thumbnail.as_str());
+        Sounding {
+            id: self.current.as_ref().map(|s| s.id.clone()),
+            level,
+            lively,
+            tint: sounding::tint(cover.and_then(|url| self.images.grid(url)), cover.and_then(|url| self.images.theme(url))),
+            time: ui.time(),
+            seen: self.sounding_seen.clone(),
+        }
+    }
+
     pub(crate) fn covers(&mut self, scale: f32) -> Covers<'_> {
         Covers::new(&mut self.images, &self.backend, scale)
     }
@@ -1585,6 +1602,7 @@ impl Shell {
 
     pub fn frame(&mut self, ui: &mut Ui, scene: &mut Scene, text: &mut TextSystem, time: f32) {
         let m = Metrics::new(scene.width(), scene.height(), self.mac, self.phone, self.insets);
+        self.sounding_seen.set(false);
         self.tick_playback(time);
         self.tick_clock(time);
         self.handle_clicks(ui);
@@ -2169,8 +2187,9 @@ impl Shell {
         let fade = ui.flag(fade_id, live.is_some(), if settings_prefs::animations_enabled(&self.settings) { 0.6 } else { 0.0 });
         let clicked_rect = ui.clicked_rect();
         let frame = self.page_frame(main, content_x, m);
+        let sounding = self.sounding(ui);
         let (action, picks) = {
-            let mut covers = Covers::new(&mut self.images, &self.backend, scale);
+            let mut covers = Covers::new(&mut self.images, &self.backend, scale).hearing(&sounding);
             let (el, action) = view.view(ui, &mut covers, &frame, main, live, fade);
             ui.render(scene, text, el, main);
             (action, covers.take())
@@ -2230,6 +2249,7 @@ impl Shell {
     fn tab_page(&mut self, ui: &mut Ui, scene: &mut Scene, text: &mut TextSystem, main: Rect, content_x: f32, m: &Metrics, time: f32) {
         let scale = scene.scale();
         let frame = self.page_frame(main, content_x, m);
+        let sounding = self.sounding(ui);
         let clicked_rect = ui.clicked_rect().or_else(|| ui.input.pointer.map(|(x, y)| Rect::new(x - 84.0, y - 84.0, 168.0, 168.0)));
         match self.tab {
             Tab::Home => {
@@ -2246,14 +2266,14 @@ impl Shell {
                 let cover = self.current.as_ref().map(|s| s.thumbnail.as_str()).or_else(|| self.home.first_cover());
                 self.home.backdrop(scene, main, cover.and_then(|url| self.images.theme(url)));
                 let playing = self.playing();
-                let mut covers = Covers::new(&mut self.images, &self.backend, scale);
+                let mut covers = Covers::new(&mut self.images, &self.backend, scale).hearing(&sounding);
                 let view = self.home.view(ui, &mut covers, &frame, main.h, self.current.as_ref(), playing, time);
                 ui.render(scene, text, view, main);
                 let picks = covers.take();
                 self.follow(picks, ui, clicked_rect);
             }
             Tab::Library => {
-                let mut covers = Covers::new(&mut self.images, &self.backend, scale);
+                let mut covers = Covers::new(&mut self.images, &self.backend, scale).hearing(&sounding);
                 let (view, action) = self.library.view(ui, &mut covers, &frame);
                 ui.render(scene, text, view, main);
                 let picks = covers.take();
@@ -2275,7 +2295,7 @@ impl Shell {
                 let files = self.settings.local_files.clone();
                 let playing_id = self.current.as_ref().map(|s| s.id.clone());
                 let (action, picks) = {
-                    let mut covers = Covers::new(&mut self.images, &self.backend, scale);
+                    let mut covers = Covers::new(&mut self.images, &self.backend, scale).hearing(&sounding);
                     let (view, action) = self.local.view(ui, &mut covers, &frame, &folders, &files, playing_id.as_deref());
                     ui.render(scene, text, view, main);
                     (action, covers.take())
@@ -2305,7 +2325,7 @@ impl Shell {
             }
             Tab::Stats => {
                 let picks = {
-                    let mut covers = Covers::new(&mut self.images, &self.backend, scale);
+                    let mut covers = Covers::new(&mut self.images, &self.backend, scale).hearing(&sounding);
                     let view = self.stats.view(ui, &mut covers, content_x, m.gutter, m.width);
                     ui.render(scene, text, view, main);
                     covers.take()
@@ -2316,7 +2336,7 @@ impl Shell {
                 use crate::pages::downloads::{self, Action};
                 let entries = self.backend.downloads.rows();
                 let playlists = self.backend.downloads.playlists();
-                let mut covers = Covers::new(&mut self.images, &self.backend, scene.scale());
+                let mut covers = Covers::new(&mut self.images, &self.backend, scene.scale()).hearing(&sounding);
                 let (view, action) = downloads::view(ui, &mut covers, &entries, &playlists, content_x, m.gutter, (m.width, m.height));
                 ui.render(scene, text, view, main);
                 match action {
@@ -2353,7 +2373,7 @@ impl Shell {
                 let history = self.settings.recent_searches.clone();
                 let hide_explicit = self.settings.hide_explicit;
                 let (actions, picks) = {
-                    let mut covers = Covers::new(&mut self.images, &self.backend, scale);
+                    let mut covers = Covers::new(&mut self.images, &self.backend, scale).hearing(&sounding);
                     let (view, actions) = self.search.view(ui, &mut covers, &frame, &history, self.library.snapshot(), &self.local.tracks, hide_explicit);
                     ui.render(scene, text, view, main);
                     (actions, covers.take())
@@ -2401,7 +2421,8 @@ impl Shell {
         let fade = |ui: &mut Ui, part: u64, v: f32| ui.anim(sub(id("collection-theme"), part), v, 0.6, Curve::Ease);
         let theme = Color::rgba(fade(ui, 0, target.r), fade(ui, 1, target.g), fade(ui, 2, target.b), 1.0);
         let playing_id = self.current.as_ref().map(|s| s.id.clone());
-        let sounding = self.playing();
+        let playing = self.playing();
+        let sounding = self.sounding(ui);
         let frame = self.page_frame(main, content_x, m);
         if m.phone {
             scene.fill(main, 0.0, Color::BLACK);
@@ -2414,9 +2435,9 @@ impl Shell {
             self.backend.playlist(PlaylistEdit::Move { playlist_id: pid.clone(), song_id, onto });
         }
         let action = {
-            let mut covers = Covers::new(&mut self.images, &self.backend, scale);
+            let mut covers = Covers::new(&mut self.images, &self.backend, scale).hearing(&sounding);
             page.backdrop(scene, &mut covers, main, theme);
-            let (view, action) = page.view(ui, &mut covers, &frame, main, playing_id.as_deref(), sounding, &drag);
+            let (view, action) = page.view(ui, &mut covers, &frame, main, playing_id.as_deref(), playing, &drag);
             ui.render(scene, text, view, main);
             action
         };

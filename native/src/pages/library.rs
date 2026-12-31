@@ -1,6 +1,7 @@
 // the library tab, the phone's and the tv's together, filter chips, a listening stats card, category cards with covers peeking out, pinned playlists and the chosen list, with covers picked per playlist
 
 use super::artwork::{self, Art, CoverChoice, CoverStyle, Shape};
+use super::rows::Rows;
 use super::shelves::Frame;
 use super::{Covers, Opened};
 use crate::backend::{Backend, CollectionId, PlaylistEdit, LOCAL_LIKED_ID};
@@ -265,6 +266,7 @@ impl LibraryPage {
                 }
                 let play = row()
                     .id(id("lib-liked-play"))
+                    .no_shrink()
                     .self_start()
                     .h(34.0)
                     .px(16.0)
@@ -435,12 +437,14 @@ fn song_list<'a>(
 ) -> El<'a> {
     let show_album = width >= 720.0;
     let album_w = (width * 0.24).clamp(130.0, 220.0);
-    let mut list = col().w_full().gap(2.0);
-    for (i, song) in songs.iter().enumerate().take(max) {
+    let rows = Rows::on_screen(ui, id("library"), key, songs.len().min(max));
+    let mut list = col().sensor(rows.list).w_full().gap(2.0).child_opt(rows.before());
+    for (i, song) in songs.iter().enumerate().take(rows.to).skip(rows.from) {
         let me = id_at(key, i);
         let more = id_at(more_key, i);
         let lit = hover(ui, me).max(hover(ui, more));
         let m_lit = hover(ui, more);
+        let current = covers.sounding.is(&song.id);
         if ui.clicked(me) {
             *action = LibraryAction::Play(songs.to_vec(), i);
         }
@@ -462,10 +466,10 @@ fn song_list<'a>(
                 .gap(10.0)
                 .radius(10.0)
                 .align_center()
-                .bg(SURFACE_HOVER.with_alpha(lit))
-                .child(row().w(26.0).no_shrink().justify_center().child(text((i + 1).to_string(), font(11.5, TEXT_TERTIARY))))
+                .bg(if current { PILL_ACTIVE } else { SURFACE_HOVER.with_alpha(lit) })
+                .child(covers.sounding.place(current, i + 1, 26.0))
                 .child(art)
-                .child(col().grow(1.0).min_w(0.0).gap(2.0).child(text_raw(song.title.as_str(), font(13.5, TEXT).lines(1))).child(text(song.artist_names(), font(12.0, TEXT_SECONDARY).lines(1))))
+                .child(col().grow(1.0).min_w(0.0).gap(2.0).child(text_raw(song.title.as_str(), font(13.5, covers.sounding.ink(current)).lines(1))).child(text(song.artist_names(), font(12.0, TEXT_SECONDARY).lines(1))))
                 .child_if(show_album, || {
                     row()
                         .w(album_w)
@@ -494,7 +498,7 @@ fn song_list<'a>(
                 ),
         );
     }
-    list
+    list.child_opt(rows.after())
 }
 
 // the first tile of the playlists grid, a name to type and a button to make it

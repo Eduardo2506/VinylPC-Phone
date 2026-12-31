@@ -294,8 +294,7 @@ impl CollectionPage {
                         .radius(8.0)
                         .bg(SURFACE)
                         .clip()
-                        .child_opt(thumb.map(|t| image(t).size(THUMB, THUMB)))
-                        .child_if(current, || div().absolute(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).center().bg(Color::BLACK.with_alpha(0.55)).child(icon("volume", 15.0, TEXT)));
+                        .child_opt(thumb.map(|t| image(t).size(THUMB, THUMB)));
                     let album_name = song.album.as_ref().map(|a| a.name.as_str()).filter(|n| !n.is_empty()).unwrap_or("");
                     let more_button = row()
                         .id(more)
@@ -316,14 +315,14 @@ impl CollectionPage {
                         .radius(10.0)
                         .align_center()
                         .bg(if current { PILL_ACTIVE } else { SURFACE_HOVER.with_alpha(lit) })
-                        .child(row().w(INDEX_W).no_shrink().justify_center().child(text((i + 1).to_string(), font(11.5, TEXT_TERTIARY))))
+                        .child(covers.sounding.place(current, i + 1, INDEX_W))
                         .child(art)
                         .child(
                             col()
                                 .grow(1.0)
                                 .min_w(0.0)
                                 .gap(2.0)
-                                .child(text_raw(song.title.as_str(), font(13.5, TEXT).lines(1)))
+                                .child(text_raw(song.title.as_str(), font(13.5, covers.sounding.ink(current)).lines(1)))
                                 .child(text(song.artist_names(), font(12.0, TEXT_SECONDARY).lines(1))),
                         )
                         .child_if(show_album, || text(album_name.to_string(), font(12.0, TEXT_SECONDARY).lines(1)).w(album_w).no_shrink())

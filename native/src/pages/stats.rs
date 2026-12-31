@@ -1,7 +1,7 @@
 use crate::backend::Backend;
 use crate::gfx::{Color, Rect};
 use crate::i18n::{day_label, grouped, hour_label, month_letter, month_year, tr_str, weekday_short};
-use crate::theme::{bold, font, SURFACE, SURFACE_HOVER, TEXT, TEXT_SECONDARY};
+use crate::theme::{bold, font, PILL_ACTIVE, SURFACE, SURFACE_HOVER, TEXT, TEXT_SECONDARY};
 use crate::ui::{col, div, icon, id, id_at, image, paint, row, text, text_raw, El, Ui};
 use crate::widgets::{filter_capsule, hover};
 use vinyl_core::library::stats::{Heard, Period, Stats};
@@ -212,7 +212,7 @@ fn cover<'a>(covers: &mut super::Covers<'_>, url: &str, glyph: &'static str, rou
     })
 }
 
-fn line<'a>(place: usize, art: El<'a>, name: String, detail: String) -> El<'a> {
+fn line<'a>(place: usize, art: El<'a>, name: String, detail: String, ink: Color) -> El<'a> {
     row()
         .w_full()
         .align_center()
@@ -221,7 +221,7 @@ fn line<'a>(place: usize, art: El<'a>, name: String, detail: String) -> El<'a> {
         .radius(12.0)
         .child(text_raw((place + 1).to_string(), bold(13.0, TEXT_SECONDARY)).w(18.0).no_shrink())
         .child(art)
-        .child(col().grow(1.0).min_w(0.0).gap(3.0).child(text_raw(name, bold(14.0, TEXT).lines(1))).child(text_raw(detail, font(12.0, TEXT_SECONDARY).lines(1))))
+        .child(col().grow(1.0).min_w(0.0).gap(3.0).child(text_raw(name, bold(14.0, ink).lines(1))).child(text_raw(detail, font(12.0, TEXT_SECONDARY).lines(1))))
 }
 
 fn songs<'a>(ui: &mut Ui, covers: &mut super::Covers<'_>, data: &Stats) -> El<'a> {
@@ -232,8 +232,10 @@ fn songs<'a>(ui: &mut Ui, covers: &mut super::Covers<'_>, data: &Stats) -> El<'a
             covers.picked = Some(song.clone());
         }
         let lit = hover(ui, me);
+        let current = covers.sounding.is(&song.id);
         let art = cover(covers, &song.thumbnail, "music", 9.0);
-        list = list.child(line(k, art, song.title.clone(), format!("{} · {}", song.artist_names(), played(heard))).id(me).bg(SURFACE_HOVER.with_alpha(lit)));
+        let art = covers.sounding.over(art, COVER, 9.0, current);
+        list = list.child(line(k, art, song.title.clone(), format!("{} · {}", song.artist_names(), played(heard)), covers.sounding.ink(current)).id(me).bg(if current { PILL_ACTIVE } else { SURFACE_HOVER.with_alpha(lit) }));
     }
     card().child(text("Most played songs", bold(16.0, TEXT))).child(list.margin(0.0, -8.0, 0.0, -8.0))
 }
@@ -242,7 +244,7 @@ fn artists<'a>(covers: &mut super::Covers<'_>, data: &Stats) -> El<'a> {
     let mut list = col().w_full().gap(2.0);
     for (k, (name, art, heard)) in data.top_artists.iter().enumerate() {
         let art = cover(covers, art, "artist", COVER / 2.0);
-        list = list.child(line(k, art, name.clone(), played(heard)));
+        list = list.child(line(k, art, name.clone(), played(heard), TEXT));
     }
     card().child(text("Artists you listened to the most", bold(16.0, TEXT))).child(list.margin(0.0, -8.0, 0.0, -8.0))
 }

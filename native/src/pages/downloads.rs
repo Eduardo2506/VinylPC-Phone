@@ -53,6 +53,7 @@ pub(crate) fn view<'a>(ui: &mut Ui, covers: &mut super::Covers<'_>, downloads: &
     }
     for (index, download) in downloads.iter().enumerate() {
         let song = &download.song;
+        let current = covers.sounding.is(&song.id);
         let art_id = id(&format!("download-art-{}", song.id));
         let play = id(&format!("download-play-{}", song.id));
         let remove = id(&format!("download-remove-{}", song.id));
@@ -61,7 +62,7 @@ pub(crate) fn view<'a>(ui: &mut Ui, covers: &mut super::Covers<'_>, downloads: &
         let import_lyric = id(&format!("download-import-lyrics-{}", song.id));
         let can_import = !crate::system::MOBILE && left + right + 590.0 <= viewport.0;
         let mut details = col().min_w(0.0).grow(1.0).gap(5.0)
-            .child(text(song.title.clone(), bold(15.0, TEXT).lines(1)))
+            .child(text(song.title.clone(), bold(15.0, covers.sounding.ink(current)).lines(1)))
             .child(text(song.artist_names(), font(12.0, TEXT_SECONDARY).lines(1)));
         let remove_label = match &download.status {
             Status::Downloading { bytes, total } => {
@@ -116,7 +117,8 @@ pub(crate) fn view<'a>(ui: &mut Ui, covers: &mut super::Covers<'_>, downloads: &
             Status::Downloading { .. } => {}
         }
         let visible = ui.rect(art_id).map_or(index < 8, |rect| rect.bottom() > 0.0 && rect.y < viewport.1);
-        let art = cover(covers, if visible { download.cover_file.as_deref() } else { None }, "download", 44.0).id(art_id);
+        let art = cover(covers, if visible { download.cover_file.as_deref() } else { None }, "download", 44.0);
+        let art = covers.sounding.over(art, 44.0, 8.0, current).id(art_id);
         page = page.child(row().w_full().align_center().gap(12.0).px(14.0).py(12.0)
             .radius(14.0).bg(SURFACE)
             .child(art).child(details)

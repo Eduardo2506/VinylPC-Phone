@@ -8,9 +8,11 @@ pub mod hero;
 pub mod home;
 pub mod library;
 pub mod local;
+pub mod rows;
 pub mod search;
 pub mod sections;
 pub mod shelves;
+pub mod sounding;
 pub mod stats;
 
 use crate::backend::{Backend, CollectionId};
@@ -31,11 +33,17 @@ pub struct Covers<'c> {
     pub artist: Option<(String, String)>,
     // a genre row's header someone clicked, its browse id, params and name
     pub category: Option<(String, Option<String>, String)>,
+    pub sounding: sounding::Sounding,
 }
 
 impl<'c> Covers<'c> {
     pub fn new(images: &'c mut Images, backend: &'c Backend, scale: f32) -> Self {
-        Self { images, backend, scale, picked: None, opened: None, menu: None, artist: None, category: None }
+        Self { images, backend, scale, picked: None, opened: None, menu: None, artist: None, category: None, sounding: sounding::Sounding::default() }
+    }
+
+    pub fn hearing(mut self, sounding: &sounding::Sounding) -> Self {
+        self.sounding = sounding.clone();
+        self
     }
 
     // everything someone asked for while the page was built, handed back once it's drawn

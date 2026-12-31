@@ -6,7 +6,7 @@ use super::shelves::Frame;
 use super::Covers;
 use crate::backend::SearchOutcome;
 use crate::gfx::{Color, Fill, Rect};
-use crate::theme::{bold, font, ACCENT, ACCENT_INK, BORDER_SUBTLE, SURFACE, SURFACE_HOVER, TEXT, TEXT_SECONDARY, TEXT_TERTIARY};
+use crate::theme::{bold, font, ACCENT, ACCENT_INK, BORDER_SUBTLE, PILL_ACTIVE, SURFACE, SURFACE_HOVER, TEXT, TEXT_SECONDARY, TEXT_TERTIARY};
 use crate::ui::{col, div, icon, id, id_at, paint, row, sub, text, text_raw, Curve, El, Painter, Ui};
 use crate::widgets::{bounce, filter_capsule, hover, text_field, TextFieldOpts};
 use vinyl_core::library::{LibrarySnapshot, PlaylistSummary};
@@ -970,6 +970,7 @@ fn result_row<'a>(ui: &mut Ui, covers: &mut Covers<'_>, item: &'a YTItem, me: cr
     if ui.context_clicked(me) || ui.clicked(more) {
         covers.menu = Some(item.clone());
     }
+    let current = matches!(item, YTItem::Song(song) if covers.sounding.is(&song.id));
     let art = artwork::artwork(covers, artwork::item_art(item), artwork::shape(item, 8.0), 40.0, 40.0);
     let explicit = item_explicit(item);
     let duration = item_duration(item);
@@ -986,9 +987,9 @@ fn result_row<'a>(ui: &mut Ui, covers: &mut Covers<'_>, item: &'a YTItem, me: cr
         .gap(10.0)
         .radius(10.0)
         .align_center()
-        .bg(SURFACE_HOVER.with_alpha(lit))
-        .child(art)
-        .child(col().grow(1.0).min_w(0.0).gap(2.0).child(text(item_title(item), font(13.5, TEXT).lines(1))).child(sub_row))
+        .bg(if current { PILL_ACTIVE } else { SURFACE_HOVER.with_alpha(lit) })
+        .child(covers.sounding.over(art, 40.0, 8.0, current))
+        .child(col().grow(1.0).min_w(0.0).gap(2.0).child(text(item_title(item), font(13.5, covers.sounding.ink(current)).lines(1))).child(sub_row))
         .child_opt(duration.map(|d| text(d, font(11.0, TEXT_TERTIARY).lines(1)).no_shrink()))
         .child_if(lit > 0.01, || {
             row()
